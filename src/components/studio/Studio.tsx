@@ -1,6 +1,7 @@
 "use client";
 
 import { startBulkLockKeepalive } from "@/lib/bulk-lock-keepalive";
+import { isUsageChargeEventId, toggleUsageChargeDone } from "@/lib/usage-charges";
 import {
   deletionNoticeText,
   findBoardDeletion,
@@ -3307,6 +3308,17 @@ export function Studio() {
                 if (ev.leadId) openInfo(ev.leadId);
               }}
               onToggleTask={(ev, done) => {
+                if (isUsageChargeEventId(ev.id) && ev.leadId) {
+                  const lead = board.leads.find((l) => l.id === ev.leadId);
+                  if (!lead) return;
+                  const customFields = toggleUsageChargeDone(
+                    lead.customFields,
+                    ev.date,
+                    done,
+                  );
+                  void onUpdateLeadCrm(ev.leadId, { customFields });
+                  return;
+                }
                 if (ev.taskId) {
                   void api
                     .updateTask(ev.taskId, {

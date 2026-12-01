@@ -15,6 +15,7 @@ import {
   todayIsoDate,
   type CalendarEvent,
 } from "@/lib/follow-ups";
+import { calendarEventsFromUsageCharges } from "@/lib/usage-charges";
 import {
   CalendarIcon,
   CheckIcon,
@@ -488,8 +489,9 @@ export function CalendarView({
       ...calendarEventsFromContacts(contacts),
       ...calendarEventsFromTasks(tasks, leadLabels, contactLabels, mirrored),
       ...calendarEventsFromLegacyJournalTasks(leads, contacts, mirrored),
+      ...calendarEventsFromUsageCharges(leads, today),
     ];
-  }, [leads, contacts, tasks]);
+  }, [leads, contacts, tasks, today]);
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     for (const ev of events) {
