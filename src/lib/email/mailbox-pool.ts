@@ -11,12 +11,26 @@ export const ALLOWED_SMTP_PORTS = [465, 587];
 /** Proven reachable from Cloudflare Workers (Hostinger SMTP is not). */
 export const DEFAULT_SMTP_HOST = "smtp.zoho.eu";
 export const DEFAULT_SMTP_PORT = 465;
+export const DEFAULT_RESEND_CAP = 25;
+export type MailboxKind = "smtp" | "resend";
+
+export function mailboxKind(raw: unknown): MailboxKind {
+  return raw === "resend" ? "resend" : "smtp";
+}
+
+/** Platform monthly send meter applies to Resend; BYO SMTP is self-capped. */
+export function skipMonthlySendMeter(
+  mailbox: { kind?: MailboxKind } | null | undefined,
+): boolean {
+  return mailboxKind(mailbox?.kind) === "smtp" && mailbox != null;
+}
 
 /** Server-side mailbox row (includes encrypted password — never send to client). */
 export interface SmtpMailbox {
   id: string;
   workspaceId: string;
   profileId: string;
+  kind: MailboxKind;
   fromName: string | null;
   fromEmail: string;
   host: string;
@@ -42,6 +56,7 @@ export type CapSource = "override" | "ramp" | "fixed";
 export interface PublicMailbox {
   id: string;
   profileId: string;
+  kind: MailboxKind;
   fromName: string | null;
   fromEmail: string;
   host: string;
@@ -187,12 +202,13 @@ export function toPublicMailbox(
   return {
     id: m.id,
     profileId: m.profileId,
+    kind: mailboxKind(m.kind),
     fromName: m.fromName,
     fromEmail: m.fromEmail,
     host: m.host,
     port: m.port,
     username: m.username,
-    hasPass: Boolean(m.passEnc),
+    hasPass: mailboxKind(m.kind) === "smtp" && Boolean(m.passEnc),
     enabled: m.enabled,
     dailyCap: m.dailyCap,
     rampStart: m.rampStart,

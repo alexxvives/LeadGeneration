@@ -10,12 +10,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { D1Store } from "@/lib/db/d1-store";
 import {
   DEFAULT_RAMP_STEPS,
+  DEFAULT_RESEND_CAP,
   DEFAULT_SMTP_HOST,
   DEFAULT_SMTP_PORT,
   effectiveCap,
+  mailboxKind,
   madridDay,
   pickMailboxCandidates,
   rampCapFor,
+  skipMonthlySendMeter,
   type SmtpMailbox,
 } from "@/lib/email/mailbox-pool";
 import { SmtpError, dotStuff, smtpSend, type SmtpConnect } from "@/lib/email/smtp-client";
@@ -68,6 +71,7 @@ function mb(id: string, over: Partial<SmtpMailbox> = {}): SmtpMailbox {
     id,
     workspaceId: "ws",
     profileId: "p1",
+    kind: "smtp",
     fromName: null,
     fromEmail: `${id}@x.com`,
     host: DEFAULT_SMTP_HOST,
@@ -132,6 +136,25 @@ r = pickMailboxCandidates({
 });
 assert.deepEqual(r.ok && r.candidates.map((m) => m.id), ["a"], "disabled sticky falls back");
 console.log("PASS rotation + sticky");
+
+assert.equal(skipMonthlySendMeter(null), false, "no pool still meters");
+assert.equal(skipMonthlySendMeter(mb("r", { kind: "resend" })), false, "resend member still meters");
+assert.equal(skipMonthlySendMeter(mb("s")), true, "smtp skips monthly meter");
+r = pickMailboxCandidates({
+  mailboxes: [mb("res", { kind: "resend", dailyCap: 25 }), mb("s", { dailyCap: 5 })],
+  usedToday: { res: 3, s: 0 },
+  today: T,
+});
+assert.equal(r.ok && r.candidates[0]!.id, "s", "least-used SMTP before heavier Resend");
+r = pickMailboxCandidates({
+  mailboxes: [mb("res", { kind: "resend", dailyCap: 25 }), mb("s")],
+  usedToday: { res: 10 },
+  today: T,
+  stickyId: "res",
+});
+assert.deepEqual(r.ok && r.candidates.map((m) => m.id), ["res"], "Resend follow-up stays on Resend");
+console.log("PASS resend rotation + monthly meter flag");
+
 
 // ── D1: reservation atomicity + service ───────────────────────────────
 function d1(sql: DatabaseSync) {
@@ -228,13 +251,45 @@ assert.equal(await other.deleteMailbox(m1.id), false);
 // pool profile → reservation rotates and respects caps; p2 has no pool.
 const none = await reserveMailboxForSend(ctx, "p2", "L1");
 assert.deepEqual(none, { pool: false }, "profile without pool keeps its normal transport");
+const resOnly = await createMailbox(
+  ctx,
+  MailboxInputSchema.parse({
+    profileId: "p2",
+    kind: "resend",
+    fromEmail: "info@itslumia.com",
+    fromName: "LUMIA",
+  }),
+);
+assert.equal(resOnly.kind, "resend");
+assert.equal(resOnly.fromEmail, "info@itslumia.com");
+assert.equal(resOnly.hasPass, false);
+assert.equal(resOnly.dailyCap, DEFAULT_RESEND_CAP);
+assert.ok(!JSON.stringify(resOnly).includes("passEnc"));
+const onlyRes = await reserveMailboxForSend(ctx, "p2", "lead-resend-only");
+assert.ok(onlyRes.pool && onlyRes.ok, "only-Resend pool still reserves");
+assert.equal(onlyRes.ok && onlyRes.mailbox.kind, "resend");
+assert.equal(onlyRes.ok && onlyRes.creds, null, "Resend member has no SMTP creds");
+assert.equal(skipMonthlySendMeter(onlyRes.ok ? onlyRes.mailbox : null), false);
+assert.equal(mailboxKind(onlyRes.ok && onlyRes.mailbox.kind), "resend");
+await assert.rejects(
+  () =>
+    createMailbox(
+      ctx,
+      MailboxInputSchema.parse({
+        profileId: "p2",
+        kind: "resend",
+        fromEmail: "info@itslumia.com",
+      }),
+    ),
+  /already has a Resend/,
+);
 const seen: string[] = [];
 for (let i = 0; i < 4; i++) {
   const res = await reserveMailboxForSend(ctx, "p1", `lead${i}`);
   assert.ok(res.pool && res.ok);
   if (res.pool && res.ok) {
     seen.push(res.mailbox.id);
-    assert.ok(["s3cret-pass", "pw2"].includes(res.creds.pass), "creds decrypt");
+    assert.ok(res.creds && ["s3cret-pass", "pw2"].includes(res.creds.pass), "creds decrypt");
   }
 }
 assert.equal(new Set(seen).size, 2, "both mailboxes used");

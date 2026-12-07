@@ -9,14 +9,16 @@ import { NotFoundError } from "@/lib/errors";
 import { parseRecipientEmail } from "@/lib/email/address";
 import { checkSendRate } from "@/lib/email/rate-limit";
 import { decryptSecret, encryptSecret } from "@/lib/email/token-crypto";
-import { sendViaMailbox, type MailboxSendInput } from "@/lib/email/sender";
+import { sendEmail, sendViaMailbox, type MailboxSendInput } from "@/lib/email/sender";
 import {
   ALLOWED_SMTP_PORTS,
+  DEFAULT_RESEND_CAP,
   DEFAULT_SMTP_HOST,
   DEFAULT_SMTP_PORT,
   MAX_DAILY_CAP,
   effectiveCap,
   isIsoDay,
+  mailboxKind,
   madridDay,
   pickMailboxCandidates,
   poolCapacity,
@@ -26,6 +28,7 @@ import {
 } from "@/lib/email/mailbox-pool";
 import {
   profileIdsFromJson,
+  profileSendSettingsToWorkspaceEmail,
   resolveProfileSendSettings,
 } from "@/lib/email/profile-send-settings";
 
@@ -36,7 +39,7 @@ export const MailboxInputSchema = z
   .object({
     profileId: z.string().min(1).max(100),
     fromName: z.string().trim().max(120).nullable().optional(),
-    fromEmail: z.string().trim().min(3).max(254),
+    fromEmail: z.string().trim().min(3).max(254).optional(),
     host: z
       .string()
       .trim()
@@ -52,10 +55,11 @@ export const MailboxInputSchema = z
     /** Omit/empty on update to keep the stored password. */
     password: z.string().max(500).optional(),
     enabled: z.boolean().default(true),
-    dailyCap: cap.default(30),
+    dailyCap: cap.optional(),
     rampStart: z.string().refine(isIsoDay, "Use YYYY-MM-DD").nullable().optional(),
     rampSteps: z.array(cap).min(1).max(8).nullable().optional(),
     capOverride: cap.nullable().optional(),
+    kind: z.enum(["smtp", "resend"]).default("smtp"),
   })
   .strict();
 
@@ -96,7 +100,50 @@ export async function listPool(
 }
 
 export async function createMailbox(ctx: Ctx, input: MailboxInput): Promise<PublicMailbox> {
-  await assertProfile(ctx, input.profileId);
+  const ws = await assertProfile(ctx, input.profileId);
+  const kind = mailboxKind(input.kind);
+  if (kind === "resend") {
+    const existing = (await ctx.db.listMailboxes(input.profileId)).some(
+      (m) => mailboxKind(m.kind) === "resend",
+    );
+    if (existing) {
+      throw new MailboxInputError(
+        "This profile already has a Resend member in the pool. Edit its cap instead of adding another.",
+      );
+    }
+    const settings = resolveProfileSendSettings(ws, input.profileId).settings;
+    const email =
+      parseRecipientEmail(input.fromEmail) ||
+      parseRecipientEmail(settings.fromEmail);
+    if (!email) {
+      throw new MailboxInputError(
+        "Set the profile From email in Sending identity before adding Resend to the pool.",
+      );
+    }
+    const now = nowIso();
+    const m: SmtpMailbox = {
+      id: newId("mbx"),
+      workspaceId: ctx.workspaceId,
+      profileId: input.profileId,
+      kind: "resend",
+      fromName: input.fromName?.trim() || settings.fromName || null,
+      fromEmail: email,
+      host: "resend",
+      port: 0,
+      username: email,
+      passEnc: "",
+      enabled: input.enabled,
+      dailyCap: input.dailyCap ?? DEFAULT_RESEND_CAP,
+      rampStart: input.rampStart ?? null,
+      rampSteps: input.rampSteps ?? null,
+      capOverride: input.capOverride ?? null,
+      lastSentAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await ctx.db.saveMailbox(m);
+    return toPublicMailbox(m, 0, madridDay());
+  }
   const email = parseRecipientEmail(input.fromEmail);
   if (!email) throw new MailboxInputError("Enter a valid mailbox email");
   if (!input.password?.trim()) throw new MailboxInputError("Password is required");
@@ -106,6 +153,7 @@ export async function createMailbox(ctx: Ctx, input: MailboxInput): Promise<Publ
     id: newId("mbx"),
     workspaceId: ctx.workspaceId,
     profileId: input.profileId,
+    kind: "smtp",
     fromName: input.fromName?.trim() || null,
     fromEmail: email,
     host: input.host,
@@ -113,7 +161,7 @@ export async function createMailbox(ctx: Ctx, input: MailboxInput): Promise<Publ
     username,
     passEnc: encryptSecret(input.password),
     enabled: input.enabled,
-    dailyCap: input.dailyCap,
+    dailyCap: input.dailyCap ?? 30,
     rampStart: input.rampStart ?? null,
     rampSteps: input.rampSteps ?? null,
     capOverride: input.capOverride ?? null,
@@ -142,8 +190,28 @@ export async function updateMailbox(
     fromEmail,
     patch.username !== undefined ? patch.username : (fromEmail !== cur.fromEmail ? fromEmail : cur.username),
   );
+  if (mailboxKind(cur.kind) === "resend") {
+    const next: SmtpMailbox = {
+      ...cur,
+      kind: "resend",
+      fromName: patch.fromName !== undefined ? patch.fromName?.trim() || null : cur.fromName,
+      fromEmail,
+      username: fromEmail,
+      enabled: patch.enabled ?? cur.enabled,
+      dailyCap: patch.dailyCap ?? cur.dailyCap,
+      rampStart: patch.rampStart !== undefined ? patch.rampStart : cur.rampStart,
+      rampSteps: patch.rampSteps !== undefined ? patch.rampSteps : cur.rampSteps,
+      capOverride: patch.capOverride !== undefined ? patch.capOverride : cur.capOverride,
+      updatedAt: nowIso(),
+    };
+    await ctx.db.saveMailbox(next);
+    const day = madridDay();
+    const counts = await ctx.db.mailboxSendCounts(day, [id]);
+    return toPublicMailbox(next, counts[id] ?? 0, day);
+  }
   const next: SmtpMailbox = {
     ...cur,
+    kind: "smtp",
     fromName: patch.fromName !== undefined ? patch.fromName?.trim() || null : cur.fromName,
     fromEmail,
     host: patch.host ?? cur.host,
@@ -196,7 +264,7 @@ export type PoolReservation =
       pool: true;
       ok: true;
       mailbox: SmtpMailbox;
-      creds: MailboxSendInput;
+      creds: MailboxSendInput | null;
       day: string;
     };
 
@@ -228,6 +296,9 @@ export async function reserveMailboxForSend(
   for (const m of pick.candidates) {
     const limit = effectiveCap(m, day).cap;
     if (await ctx.db.reserveMailboxSend(m.id, day, limit)) {
+      if (mailboxKind(m.kind) === "resend") {
+        return { pool: true, ok: true, mailbox: m, creds: null, day };
+      }
       try {
         const creds = credsOf(m);
         return { pool: true, ok: true, mailbox: m, creds, day };
@@ -263,6 +334,33 @@ export async function testMailbox(
     return { ok: false, error: `Rate limit reached (${rate.limit}/min). Try again shortly.` };
   }
   const { replyTo } = await sendProfileFor(ctx, m.profileId);
+  if (mailboxKind(m.kind) === "resend") {
+    const ws = await ctx.db.getWorkspace(ctx.workspaceId);
+    const sendIdentity = ws
+      ? profileSendSettingsToWorkspaceEmail(
+          resolveProfileSendSettings(ws, m.profileId).settings,
+        )
+      : undefined;
+    const res = await sendEmail(
+      {
+        to,
+        subject: `HERMES mail — mailbox test (${m.fromEmail})`,
+        body: [
+          `This is a test from the HERMES mail mailbox pool, sent via Resend as ${m.fromEmail}.`,
+          "",
+          "If you received it, this Resend member works. Test sends don't count toward the daily cap.",
+          "",
+          "— HERMES mail",
+        ].join("\n"),
+        tags: [
+          { name: "hermes_ws", value: ctx.workspaceId.slice(0, 256) },
+          { name: "hermes_test", value: "1" },
+        ],
+      },
+      sendIdentity,
+    );
+    return res.ok ? { ok: true, from: m.fromEmail } : { ok: false, error: res.error };
+  }
   let creds: MailboxSendInput;
   try {
     creds = credsOf(m);

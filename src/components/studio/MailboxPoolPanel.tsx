@@ -6,6 +6,7 @@ import { MailIcon } from "@/components/icons";
 import { Spinner } from "@/components/ui";
 import {
   DEFAULT_RAMP_STEPS,
+  DEFAULT_RESEND_CAP,
   DEFAULT_SMTP_HOST,
   DEFAULT_SMTP_PORT,
   type PublicMailbox,
@@ -123,6 +124,33 @@ export function MailboxPoolPanel({
     setDraft(emptyDraft());
     setEditor("new");
     setError(null);
+  };
+
+  const addResend = async () => {
+    if (!profileId || !canEdit) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/mailboxes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profileId,
+          kind: "resend",
+          dailyCap: DEFAULT_RESEND_CAP,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error ?? "Could not add Resend to the pool");
+        return;
+      }
+      await load();
+    } catch {
+      setError("Network error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const openEdit = (m: PublicMailbox) => {
@@ -271,9 +299,10 @@ export function MailboxPoolPanel({
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-mist-100">Mailbox pool</h3>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-mist-500">
-            Rotate SMTP mailboxes for this profile, with a hard daily cap
-            (Madrid time). When any mailbox is added, cold sends leave Resend
-            and go only through the pool — there is no fallback.
+            Rotate this profile&apos;s senders, with a hard daily cap
+            (Madrid time). Include the existing Resend inbox alongside SMTP
+            mailboxes so they can warm up in parallel. There is no automatic
+            fallback between members.
           </p>
         </div>
         {hasPool && capacity ? (
@@ -299,8 +328,9 @@ export function MailboxPoolPanel({
       {!loading && !hasPool && editor !== "new" ? (
         <p className="mt-4 rounded-lg border border-dashed border-white/10 px-4 py-3 text-sm text-mist-400">
           No mailboxes yet. This profile still sends through the provider above
-          (Resend, Maileroo, or a single SMTP). Add a mailbox only when the
-          inbox is ready — LUMIA stays on Resend until then.
+          (Resend, Maileroo, or a single SMTP). Add the Resend inbox to the
+          pool before the first SMTP mailbox if you want them to run in
+          parallel.
         </p>
       ) : null}
 
@@ -315,8 +345,14 @@ export function MailboxPoolPanel({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-mist-100">
-                  {m.fromName ? `${m.fromName} ` : null}
-                  <span className="text-mist-200">{m.fromEmail}</span>
+                  {m.kind === "resend" ? (
+                    <>Resend · {m.fromEmail}</>
+                  ) : (
+                    <>
+                      {m.fromName ? `${m.fromName} ` : null}
+                      <span className="text-mist-200">{m.fromEmail}</span>
+                    </>
+                  )}
                   {!m.enabled ? (
                     <span className="ml-2 rounded-full border border-white/10 px-2 py-0.5 text-[11px] font-normal text-mist-500">
                       Disabled
@@ -324,7 +360,8 @@ export function MailboxPoolPanel({
                   ) : null}
                 </p>
                 <p className="mt-0.5 text-[11px] text-mist-500">
-                  {m.host}:{m.port} · today {m.sentToday}/{m.effectiveCap}
+                  {m.kind === "resend" ? "Profile Resend inbox" : `${m.host}:${m.port}`}
+                  {" · "}today {m.sentToday}/{m.effectiveCap}
                   {m.capSource === "ramp"
                     ? " (ramp)"
                     : m.capSource === "override"
@@ -388,6 +425,7 @@ export function MailboxPoolPanel({
                 saving={saving}
                 canEdit={canEdit}
                 isNew={false}
+                isResend={m.kind === "resend"}
                 onCancel={() => setEditor(null)}
                 onSave={() => void save()}
               />
@@ -441,19 +479,32 @@ export function MailboxPoolPanel({
             saving={saving}
             canEdit={canEdit}
             isNew
+            isResend={false}
             onCancel={() => setEditor(null)}
             onSave={() => void save()}
           />
         </div>
       ) : (
-        <button
-          type="button"
-          disabled={!canEdit}
-          onClick={openNew}
-          className="mt-4 inline-flex min-h-9 items-center rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100"
-        >
-          Add mailbox
-        </button>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {!mailboxes.some((m) => m.kind === "resend") ? (
+            <button
+              type="button"
+              disabled={!canEdit || saving}
+              onClick={() => void addResend()}
+              className="inline-flex min-h-9 items-center rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-mist-200 hover:border-aurora-400/40 hover:text-mist-100 disabled:opacity-50"
+            >
+              Add Resend to pool
+            </button>
+          ) : null}
+          <button
+            type="button"
+            disabled={!canEdit}
+            onClick={openNew}
+            className="inline-flex min-h-9 items-center rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100"
+          >
+            Add SMTP mailbox
+          </button>
+        </div>
       )}
 
       {error ? <p className="mt-3 text-sm text-rose-300">{error}</p> : null}
@@ -467,6 +518,7 @@ function MailboxForm({
   saving,
   canEdit,
   isNew,
+  isResend = false,
   onCancel,
   onSave,
 }: {
@@ -475,6 +527,7 @@ function MailboxForm({
   saving: boolean;
   canEdit: boolean;
   isNew: boolean;
+  isResend?: boolean;
   onCancel: () => void;
   onSave: () => void;
 }) {
@@ -508,10 +561,12 @@ function MailboxForm({
             autoComplete="off"
           />
           <span className="mt-1 block text-[11px] leading-snug text-mist-500">
-            Used as both the From address and the SMTP username. Zoho rejects
-            sends when they differ.
+            {isResend
+              ? "Uses this profile’s Resend API key and From address."
+              : "Used as both the From address and the SMTP username. Zoho rejects sends when they differ."}
           </span>
         </label>
+        {isResend ? null : (
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-mist-100">Password</span>
           <PasswordField
@@ -531,6 +586,7 @@ function MailboxForm({
             autoComplete="new-password"
           />
         </label>
+        )}
         <label className="flex items-end gap-2 pb-1">
           <input
             type="checkbox"
@@ -541,6 +597,8 @@ function MailboxForm({
           />
           <span className="text-sm text-mist-200">Enabled for sending</span>
         </label>
+        {isResend ? null : (
+        <>
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-mist-100">SMTP host</span>
           <input
@@ -567,6 +625,8 @@ function MailboxForm({
             465 SSL (recommended) or 587 STARTTLS.
           </span>
         </label>
+        </>
+        )}
       </div>
 
       <div className="rounded-lg border border-white/8 bg-ink-950/40 px-3 py-3">

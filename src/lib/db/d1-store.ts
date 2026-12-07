@@ -339,6 +339,7 @@ type MailboxRow = {
   last_sent_at: string | null;
   created_at: string;
   updated_at: string;
+  kind?: string | null;
 };
 
 function parseRampSteps(raw: string | null): number[] | null {
@@ -358,6 +359,7 @@ function rowToMailbox(r: MailboxRow): SmtpMailbox {
     id: r.id,
     workspaceId: r.workspace_id,
     profileId: r.profile_id,
+    kind: r.kind === "resend" ? "resend" : "smtp",
     fromName: r.from_name,
     fromEmail: r.from_email,
     host: r.host,
@@ -2339,15 +2341,16 @@ export class D1Store implements LeadRepository {
         `INSERT INTO smtp_mailboxes (
            id, workspace_id, profile_id, from_name, from_email, host, port,
            username, pass_enc, enabled, daily_cap, ramp_start, ramp_steps,
-           cap_override, last_sent_at, created_at, updated_at
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           cap_override, last_sent_at, created_at, updated_at, kind
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET
            from_name = excluded.from_name, from_email = excluded.from_email,
            host = excluded.host, port = excluded.port,
            username = excluded.username, pass_enc = excluded.pass_enc,
            enabled = excluded.enabled, daily_cap = excluded.daily_cap,
            ramp_start = excluded.ramp_start, ramp_steps = excluded.ramp_steps,
-           cap_override = excluded.cap_override, updated_at = excluded.updated_at
+           cap_override = excluded.cap_override, updated_at = excluded.updated_at,
+           kind = excluded.kind
          WHERE smtp_mailboxes.workspace_id = excluded.workspace_id`,
       )
       .bind(
@@ -2368,6 +2371,7 @@ export class D1Store implements LeadRepository {
         m.lastSentAt,
         m.createdAt,
         m.updatedAt,
+        m.kind === "resend" ? "resend" : "smtp",
       )
       .run();
   }
@@ -2440,7 +2444,7 @@ export class D1Store implements LeadRepository {
 
   async workspaceHasMailboxes(): Promise<boolean> {
     const row = await this.db
-      .prepare(`SELECT 1 AS x FROM smtp_mailboxes WHERE workspace_id = ? LIMIT 1`)
+      .prepare(`SELECT 1 AS x FROM smtp_mailboxes WHERE workspace_id = ? AND ifnull(kind, 'smtp') = 'smtp' LIMIT 1`)
       .bind(this.workspaceId)
       .first<{ x: number }>();
     return Boolean(row);

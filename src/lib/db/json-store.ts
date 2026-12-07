@@ -1297,7 +1297,9 @@ export class JsonStore implements LeadRepository {
   }
 
   async workspaceHasMailboxes(): Promise<boolean> {
-    return [...JsonStore.mailboxes.values()].some((m) => m.workspaceId === this.workspaceId);
+    return [...JsonStore.mailboxes.values()].some(
+      (m) => m.workspaceId === this.workspaceId && (m.kind ?? "smtp") === "smtp",
+    );
   }
 
   async lastMailboxForLead(leadId: string): Promise<string | null> {

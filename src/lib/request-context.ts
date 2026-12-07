@@ -187,7 +187,7 @@ export async function getWorkspaceSummary(ctx: Ctx): Promise<WorkspaceSummary> {
       leadsLimit: plan.leadCreditsPerMonth,
       sendsUsed: fresh.sendsUsedThisMonth,
       sendsLimit: plan.sendsPerMonth,
-      // Own SMTP mailboxes are a BYO sender: capped per mailbox, not by plan.
+      // BYO SMTP mailboxes (not the Resend pool member) skip the plan meter.
       unlimitedSends:
         Boolean(plan.unlimitedSends) || (await ctx.db.workspaceHasMailboxes()),
       resetsAt: fresh.resetsAt,

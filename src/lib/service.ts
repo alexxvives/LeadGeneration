@@ -39,6 +39,7 @@ import {
 } from "@/lib/sender-profile";
 import { sendEmail, sendViaMailbox } from "@/lib/email/sender";
 import { reserveMailboxForSend, sendProfileFor } from "@/lib/mailbox-service";
+import { mailboxKind, skipMonthlySendMeter } from "@/lib/email/mailbox-pool";
 import { parseRecipientEmail, sanitizeEmailList } from "@/lib/email/address";
 import {
   activeProfileIdFromJson,
@@ -1972,6 +1973,11 @@ async function sendClaimedOutreach(
     clearCachedVerify(toEmail);
   }
 
+  let monthlySendQuota: {
+    planId: ReturnType<typeof getPlan>["id"];
+    limit: number;
+    used: number;
+  } | null = null;
   if (ctx.metered) {
     const ws = await db.getWorkspace(ctx.workspaceId);
     if (ws) {
@@ -1979,21 +1985,11 @@ async function sendClaimedOutreach(
       const plan = getPlan(fresh.planId);
       // Insider = BYO sender — no platform send quota.
       if (!plan.unlimitedSends) {
-        // Own SMTP mailboxes (pool) are a BYO sender: capped per mailbox,
-        // not by the platform monthly meter.
-        const overMonthly = fresh.sendsUsedThisMonth >= plan.sendsPerMonth;
-        const hasPool =
-          overMonthly &&
-          (await profileHasMailboxPool(ctx, outreach.leadId));
-        if (overMonthly && !hasPool) {
-          await releaseClaim();
-          throw new QuotaError({
-            kind: "sends",
-            planId: fresh.planId,
-            limit: plan.sendsPerMonth,
-            used: fresh.sendsUsedThisMonth,
-          });
-        }
+        monthlySendQuota = {
+          planId: fresh.planId,
+          limit: plan.sendsPerMonth,
+          used: fresh.sendsUsedThisMonth,
+        };
       }
     }
   }
@@ -2044,11 +2040,35 @@ async function sendClaimedOutreach(
     return { ok: false, error: reservation.error };
   }
   const poolMailbox = reservation.pool && reservation.ok ? reservation : null;
+  // Resend (pool member or no pool) still uses the monthly plan meter.
+  // SMTP pool sends are BYO and skip it. No automatic fallback.
+  if (
+    monthlySendQuota &&
+    monthlySendQuota.used >= monthlySendQuota.limit &&
+    !skipMonthlySendMeter(poolMailbox?.mailbox)
+  ) {
+    if (poolMailbox) {
+      await db
+        .releaseMailboxSend(poolMailbox.mailbox.id, poolMailbox.day)
+        .catch(() => undefined);
+    }
+    await releaseClaim();
+    throw new QuotaError({
+      kind: "sends",
+      planId: monthlySendQuota.planId,
+      limit: monthlySendQuota.limit,
+      used: monthlySendQuota.used,
+    });
+  }
   let poolMaybeDelivered = false;
-  const result = poolMailbox
+  const useSmtp =
+    poolMailbox &&
+    mailboxKind(poolMailbox.mailbox.kind) === "smtp" &&
+    poolMailbox.creds;
+  const result = useSmtp && poolMailbox
     ? await sendViaMailbox(
         sendInput,
-        poolMailbox.creds,
+        poolMailbox.creds!,
         poolProfile.replyTo || env.replyTo() || null,
       ).then((r) => {
         poolMaybeDelivered = Boolean(r.maybeDelivered);
@@ -2416,13 +2436,6 @@ export async function setOutreachDeliveryStatus(
   }
 
   return outreach;
-}
-
-async function profileHasMailboxPool(ctx: Ctx, leadId: string): Promise<boolean> {
-  const lead = await ctx.db.getLead(leadId);
-  const boardProfileId = lead ? await profileIdForLead(ctx.db, lead) : null;
-  const { profileId } = await sendProfileFor(ctx, boardProfileId);
-  return profileId ? (await ctx.db.listMailboxes(profileId)).length > 0 : false;
 }
 
 function resolveSendIdentity(ws: Workspace, profileId?: string | null) {
