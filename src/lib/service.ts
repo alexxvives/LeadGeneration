@@ -37,7 +37,8 @@ import {
   resolveSignature,
   subjectForLang,
 } from "@/lib/sender-profile";
-import { sendEmail } from "@/lib/email/sender";
+import { sendEmail, sendViaMailbox } from "@/lib/email/sender";
+import { reserveMailboxForSend, sendProfileFor } from "@/lib/mailbox-service";
 import { parseRecipientEmail, sanitizeEmailList } from "@/lib/email/address";
 import {
   activeProfileIdFromJson,
@@ -1978,7 +1979,13 @@ async function sendClaimedOutreach(
       const plan = getPlan(fresh.planId);
       // Insider = BYO sender — no platform send quota.
       if (!plan.unlimitedSends) {
-        if (fresh.sendsUsedThisMonth >= plan.sendsPerMonth) {
+        // Own SMTP mailboxes (pool) are a BYO sender: capped per mailbox,
+        // not by the platform monthly meter.
+        const overMonthly = fresh.sendsUsedThisMonth >= plan.sendsPerMonth;
+        const hasPool =
+          overMonthly &&
+          (await profileHasMailboxPool(ctx, outreach.leadId));
+        if (overMonthly && !hasPool) {
           await releaseClaim();
           throw new QuotaError({
             kind: "sends",
@@ -2011,21 +2018,49 @@ async function sendClaimedOutreach(
   const sendIdentity = wsForEmail
     ? resolveSendIdentity(wsForEmail, boardProfileId)
     : undefined;
-  const result = await sendEmail(
-    {
-      to: toEmail,
-      subject: outreach.subject,
-      body: cleanBody,
-      tags: [
-        { name: "hermes_ws", value: ctx.workspaceId.slice(0, 256) },
-        { name: "hermes_outreach", value: outreachId.slice(0, 256) },
-        // Back-compat for in-flight sends / older webhook configs
-        { name: "leadify_ws", value: ctx.workspaceId.slice(0, 256) },
-        { name: "leadify_outreach", value: outreachId.slice(0, 256) },
-      ],
-    },
-    sendIdentity,
+  const sendInput = {
+    to: toEmail,
+    subject: outreach.subject,
+    body: cleanBody,
+    tags: [
+      { name: "hermes_ws", value: ctx.workspaceId.slice(0, 256) },
+      { name: "hermes_outreach", value: outreachId.slice(0, 256) },
+      // Back-compat for in-flight sends / older webhook configs
+      { name: "leadify_ws", value: ctx.workspaceId.slice(0, 256) },
+      { name: "leadify_outreach", value: outreachId.slice(0, 256) },
+    ],
+  };
+
+  // Mailbox pool (SMTP, rotation + daily caps). When a profile has one, cold
+  // sends never touch Resend — no fallback.
+  const poolProfile = await sendProfileFor(ctx, boardProfileId);
+  const reservation = await reserveMailboxForSend(
+    ctx,
+    poolProfile.profileId,
+    outreach.leadId,
   );
+  if (reservation.pool && !reservation.ok) {
+    await releaseClaim(reservation.error);
+    return { ok: false, error: reservation.error };
+  }
+  const poolMailbox = reservation.pool && reservation.ok ? reservation : null;
+  let poolMaybeDelivered = false;
+  const result = poolMailbox
+    ? await sendViaMailbox(
+        sendInput,
+        poolMailbox.creds,
+        poolProfile.replyTo || env.replyTo() || null,
+      ).then((r) => {
+        poolMaybeDelivered = Boolean(r.maybeDelivered);
+        return r;
+      })
+    : await sendEmail(sendInput, sendIdentity);
+  if (poolMailbox && !result.ok && !poolMaybeDelivered) {
+    // Nothing was delivered — give the slot back.
+    await db
+      .releaseMailboxSend(poolMailbox.mailbox.id, poolMailbox.day)
+      .catch(() => undefined);
+  }
 
   // Production (metered): never treat demo/no-transport as a real send.
   if (result.ok && result.provider === "demo" && ctx.metered) {
@@ -2050,6 +2085,12 @@ async function sendClaimedOutreach(
       deliveryStatus: "sent",
       sentAt: nowIso(),
       error: null,
+      ...(poolMailbox
+        ? {
+            mailboxId: poolMailbox.mailbox.id,
+            mailboxEmail: poolMailbox.mailbox.fromEmail,
+          }
+        : {}),
       updatedAt: nowIso(),
     });
     const lead = leadForProfile ?? (await db.getLead(outreach.leadId));
@@ -2132,6 +2173,17 @@ export async function sendTestEmail(
   }
 
   const ws = await ensureProfileSendSettingsMigrated(ctx);
+  const testPool = await sendProfileFor(ctx, null);
+  if (
+    testPool.profileId &&
+    (await ctx.db.listMailboxes(testPool.profileId)).length > 0
+  ) {
+    return {
+      ok: false,
+      error:
+        "This profile sends through its mailbox pool. Use the Test button on a mailbox in Settings → Sending → Mailbox pool.",
+    };
+  }
   const sendIdentity = ws ? resolveSendIdentity(ws) : undefined;
   const result = await sendEmail(
     {
@@ -2364,6 +2416,13 @@ export async function setOutreachDeliveryStatus(
   }
 
   return outreach;
+}
+
+async function profileHasMailboxPool(ctx: Ctx, leadId: string): Promise<boolean> {
+  const lead = await ctx.db.getLead(leadId);
+  const boardProfileId = lead ? await profileIdForLead(ctx.db, lead) : null;
+  const { profileId } = await sendProfileFor(ctx, boardProfileId);
+  return profileId ? (await ctx.db.listMailboxes(profileId)).length > 0 : false;
 }
 
 function resolveSendIdentity(ws: Workspace, profileId?: string | null) {

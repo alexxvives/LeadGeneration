@@ -9,6 +9,7 @@ import {
 } from "@/components/studio/EmailSettingsForm";
 import { DomainHealthPanel } from "@/components/studio/DomainHealthChecklist";
 import { EmailVerifySettings } from "@/components/studio/EmailVerifySettings";
+import { MailboxPoolPanel } from "@/components/studio/MailboxPoolPanel";
 import { Spinner } from "@/components/ui";
 import {
   loadOutreachProfiles,
@@ -252,6 +253,8 @@ export function SendSetupPanel({
           />
         </div>
       </div>
+
+      <MailboxPoolPanel profileId={profileId} canEdit={canEdit} />
 
       <div className="rounded-xl2 border border-white/10 p-5">
         <h3 className="text-sm font-semibold text-mist-100">Send a test email</h3>

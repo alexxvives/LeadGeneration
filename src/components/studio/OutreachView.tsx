@@ -185,6 +185,47 @@ function byQueue(a: LeadWithOutreach, b: LeadWithOutreach): number {
   return byCompany(a, b);
 }
 
+
+type PoolCapacity = { cap: number; sent: number; remaining: number };
+
+/** Today's mailbox-pool capacity for the board's outreach profile, if any. */
+function usePoolCapacity(profileId: string | null): PoolCapacity | null {
+  const [cap, setCap] = useState<PoolCapacity | null>(null);
+  useEffect(() => {
+    if (!profileId) {
+      setCap(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/mailboxes?profileId=${encodeURIComponent(profileId)}`, {
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { mailboxes?: unknown[]; capacity?: PoolCapacity } | null) => {
+        if (cancelled) return;
+        if (data?.mailboxes && data.mailboxes.length > 0 && data.capacity) {
+          setCap(data.capacity);
+        } else {
+          setCap(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCap(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileId]);
+  return cap;
+}
+
+function poolDayHint(sent: number, cap: number, remaining: number): string {
+  if (remaining <= 0) {
+    return `${sent} sent today · mailbox pool at cap (${cap}/day)`;
+  }
+  return `${sent} sent today · ${remaining} of ${cap} left in the mailbox pool`;
+}
+
 function contactedDayHint(sentToday: number, softCap: number): string {
   if (sentToday >= softCap) {
     return `${sentToday} sent today · over ~${softCap}/day suggest`;
@@ -368,7 +409,21 @@ export function OutreachView({
   }, [leadId, onEnsureDetail]);
 
   const softCap = warmupStatus(loadWarmupProfile(warmupScopeId)).softCap;
-  const overSoftCap = sendsToday >= softCap;
+  const poolCap = usePoolCapacity(warmupScopeId);
+  const [poolUsedOffset, setPoolUsedOffset] = useState(0);
+  useEffect(() => {
+    setPoolUsedOffset(0);
+  }, [warmupScopeId, poolCap?.cap, poolCap?.sent]);
+  const poolView = poolCap
+    ? {
+        sent: poolCap.sent + poolUsedOffset,
+        cap: poolCap.cap,
+        remaining: Math.max(0, poolCap.remaining - poolUsedOffset),
+      }
+    : null;
+  const overSoftCap = poolView
+    ? poolView.remaining <= 0
+    : sendsToday >= softCap;
   const draftBusy = drafting !== null || busySet.has("draft-all");
 
   const runDraft = async (mode: "remaining" | "redraft") => {
@@ -387,6 +442,7 @@ export function OutreachView({
   };
 
   const advanceAfterSend = (ok: boolean, sentLeadId: string) => {
+    if (ok && poolView) setPoolUsedOffset((n) => n + 1);
     if (!ok) return;
     // The user opened another lead while this send was in flight. Stay there.
     if (focusIdRef.current !== sentLeadId) return;
@@ -524,9 +580,15 @@ export function OutreachView({
         className={`shrink-0 text-xs ${
           overSoftCap ? "text-amber-300/90" : "text-mist-500"
         }`}
-        title="Soft recommend for this board’s inbox (Settings → mailbox age). Warning only — not a hard block."
+        title={
+          poolView
+            ? "Hard daily cap for this profile’s mailbox pool (Settings → Sending → Mailbox pool). Sends are refused when every mailbox is at cap."
+            : "Soft recommend for this board’s inbox (Settings → mailbox age). Warning only — not a hard block."
+        }
       >
-        {contactedDayHint(sendsToday, softCap)}
+        {poolView
+          ? poolDayHint(poolView.sent, poolView.cap, poolView.remaining)
+          : contactedDayHint(sendsToday, softCap)}
       </p>
 
       {backfilling ? (

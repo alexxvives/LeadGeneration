@@ -599,6 +599,9 @@ export interface Outreach {
   deliveryStatus: DeliveryStatus;
   sentAt: string | null;
   error: string | null;
+  /** SMTP pool mailbox that sent this email (follow-ups reuse it). */
+  mailboxId?: string | null;
+  mailboxEmail?: string | null;
   createdAt: string;
   updatedAt: string;
 }

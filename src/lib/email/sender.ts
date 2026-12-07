@@ -6,6 +6,7 @@ import {
   toEmailHtmlDocument,
 } from "@/lib/outreach/rich-text";
 import { formatMailbox } from "@/lib/email/address";
+import { SmtpError, smtpSend, type SmtpConnect } from "@/lib/email/smtp-client";
 import {
   normalizeEasyEmailProvider,
   type EasyEmailProvider,
@@ -280,4 +281,65 @@ async function sendWithSmtp(opts: {
 
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+export interface MailboxSendInput {
+  fromName: string | null;
+  fromEmail: string;
+  host: string;
+  port: number;
+  user: string;
+  pass: string;
+}
+
+/**
+ * Send one email through a pooled SMTP mailbox (Workers sockets, no Resend).
+ * Reply-To (and the unsubscribe mailto) point at `replyTo` when set.
+ * `maybeDelivered` is true only when the server never confirmed after DATA.
+ */
+export async function sendViaMailbox(
+  input: SendInput,
+  mb: MailboxSendInput,
+  replyTo: string | null,
+  connect?: SmtpConnect,
+): Promise<SendResult & { maybeDelivered?: boolean }> {
+  try {
+    const body = finalizeBody(input.body, replyTo || mb.fromEmail);
+    const { text, html } = bodyParts(body);
+    const nodemailer = await import("nodemailer");
+    const builder = nodemailer.createTransport({
+      streamTransport: true,
+      buffer: true,
+      newline: "windows",
+    });
+    const unsub = `mailto:${replyTo || mb.fromEmail}?subject=unsubscribe`;
+    const built = (await builder.sendMail({
+      from: formatMailbox(mb.fromEmail, mb.fromName),
+      to: input.to,
+      subject: input.subject,
+      text,
+      ...(html ? { html } : {}),
+      ...(replyTo ? { replyTo } : {}),
+      headers: { "List-Unsubscribe": `<${unsub}>` },
+    })) as unknown as { message: Buffer; messageId: string };
+    await smtpSend({
+      host: mb.host,
+      port: mb.port,
+      user: mb.user,
+      pass: mb.pass,
+      mailFrom: mb.fromEmail,
+      rcptTo: input.to,
+      message: new Uint8Array(built.message),
+      heloName: mb.fromEmail.split("@")[1],
+      connect,
+    });
+    return { ok: true, provider: "smtp", id: built.messageId };
+  } catch (err) {
+    return {
+      ok: false,
+      provider: "smtp",
+      error: errMsg(err),
+      maybeDelivered: err instanceof SmtpError && err.phase === "data-end",
+    };
+  }
 }

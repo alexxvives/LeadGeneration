@@ -33,6 +33,7 @@ import {
   syncOwnerFromAssignees,
 } from "@/lib/tasks";
 import { leadHydrateLane } from "@/lib/lead-lanes";
+import type { SmtpMailbox } from "@/lib/email/mailbox-pool";
 import type { LeadListFilter, LeadRepository } from "./index";
 import { LOCAL_WORKSPACE_ID } from "./index";
 
@@ -1246,6 +1247,64 @@ export class JsonStore implements LeadRepository {
       data.outreach[idx] = { ...data.outreach[idx], ...patch };
       return { data, result: data.outreach[idx] };
     });
+  }
+
+  // SMTP mailbox pool — local demo mode only (in-memory, not persisted).
+  private static mailboxes = new Map<string, SmtpMailbox>();
+  private static mailboxDaily = new Map<string, number>();
+
+  async listMailboxes(profileId: string): Promise<SmtpMailbox[]> {
+    return [...JsonStore.mailboxes.values()]
+      .filter((m) => m.workspaceId === this.workspaceId && m.profileId === profileId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async getMailbox(id: string): Promise<SmtpMailbox | null> {
+    const m = JsonStore.mailboxes.get(id);
+    return m && m.workspaceId === this.workspaceId ? m : null;
+  }
+
+  async saveMailbox(m: SmtpMailbox): Promise<void> {
+    JsonStore.mailboxes.set(m.id, { ...m, workspaceId: this.workspaceId });
+  }
+
+  async deleteMailbox(id: string): Promise<boolean> {
+    if (!(await this.getMailbox(id))) return false;
+    JsonStore.mailboxes.delete(id);
+    return true;
+  }
+
+  async mailboxSendCounts(day: string, ids: string[]): Promise<Record<string, number>> {
+    const out: Record<string, number> = {};
+    for (const id of ids) out[id] = JsonStore.mailboxDaily.get(`${id}|${day}`) ?? 0;
+    return out;
+  }
+
+  async reserveMailboxSend(mailboxId: string, day: string, cap: number): Promise<boolean> {
+    const key = `${mailboxId}|${day}`;
+    const n = JsonStore.mailboxDaily.get(key) ?? 0;
+    if (cap <= 0 || n >= cap) return false;
+    JsonStore.mailboxDaily.set(key, n + 1);
+    const m = JsonStore.mailboxes.get(mailboxId);
+    if (m) m.lastSentAt = new Date().toISOString();
+    return true;
+  }
+
+  async releaseMailboxSend(mailboxId: string, day: string): Promise<void> {
+    const key = `${mailboxId}|${day}`;
+    const n = JsonStore.mailboxDaily.get(key) ?? 0;
+    if (n > 0) JsonStore.mailboxDaily.set(key, n - 1);
+  }
+
+  async workspaceHasMailboxes(): Promise<boolean> {
+    return [...JsonStore.mailboxes.values()].some((m) => m.workspaceId === this.workspaceId);
+  }
+
+  async lastMailboxForLead(leadId: string): Promise<string | null> {
+    const rows = (await this.listOutreach())
+      .filter((o) => o.leadId === leadId && o.status === "sent" && o.mailboxId)
+      .sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""));
+    return rows[0]?.mailboxId ?? null;
   }
 
   claimOutreachForSend(id: string): Promise<Outreach | null> {

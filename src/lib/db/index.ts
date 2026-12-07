@@ -13,6 +13,7 @@ import type {
   Task,
   Workspace,
 } from "@/lib/types";
+import type { SmtpMailbox } from "@/lib/email/mailbox-pool";
 import type { LeadHydrateLane } from "@/lib/lead-lanes";
 import { JsonStore } from "./json-store";
 import { D1Store, type D1Database } from "./d1-store";
@@ -248,6 +249,19 @@ export interface LeadRepository {
    * (or reclaim stuck `sending`). Returns null if another sender already claimed it.
    */
   claimOutreachForSend(id: string): Promise<Outreach | null>;
+
+  // SMTP mailbox pool (per outreach profile; daily counts are Madrid days).
+  listMailboxes(profileId: string): Promise<SmtpMailbox[]>;
+  getMailbox(id: string): Promise<SmtpMailbox | null>;
+  saveMailbox(m: SmtpMailbox): Promise<void>;
+  deleteMailbox(id: string): Promise<boolean>;
+  mailboxSendCounts(day: string, ids: string[]): Promise<Record<string, number>>;
+  /** Atomically take a send slot; false when the cap is reached. */
+  reserveMailboxSend(mailboxId: string, day: string, cap: number): Promise<boolean>;
+  releaseMailboxSend(mailboxId: string, day: string): Promise<void>;
+  lastMailboxForLead(leadId: string): Promise<string | null>;
+  /** Any SMTP pool mailbox in this workspace (BYO sender → no platform send meter). */
+  workspaceHasMailboxes(): Promise<boolean>;
   getOutreach(id: string): Promise<Outreach | null>;
   getOutreachByLead(leadId: string): Promise<Outreach | null>;
   listOutreach(): Promise<Outreach[]>;

@@ -30,6 +30,7 @@ import {
   parseAssigneesJson,
   syncOwnerFromAssignees,
 } from "@/lib/tasks";
+import type { SmtpMailbox } from "@/lib/email/mailbox-pool";
 import type { LeadListFilter, LeadRepository } from "./index";
 import { LOCAL_WORKSPACE_ID } from "./index";
 import { normalizeLookupEmail } from "@/lib/email/address";
@@ -314,9 +315,65 @@ type OutreachRow = {
   delivery_status: string | null;
   sent_at: string | null;
   error: string | null;
+  mailbox_id?: string | null;
+  mailbox_email?: string | null;
   created_at: string;
   updated_at: string;
 };
+
+type MailboxRow = {
+  id: string;
+  workspace_id: string;
+  profile_id: string;
+  from_name: string | null;
+  from_email: string;
+  host: string;
+  port: number;
+  username: string;
+  pass_enc: string;
+  enabled: number;
+  daily_cap: number;
+  ramp_start: string | null;
+  ramp_steps: string | null;
+  cap_override: number | null;
+  last_sent_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+function parseRampSteps(raw: string | null): number[] | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as unknown;
+    if (!Array.isArray(v)) return null;
+    const out = v.filter((n): n is number => typeof n === "number" && n >= 0);
+    return out.length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+function rowToMailbox(r: MailboxRow): SmtpMailbox {
+  return {
+    id: r.id,
+    workspaceId: r.workspace_id,
+    profileId: r.profile_id,
+    fromName: r.from_name,
+    fromEmail: r.from_email,
+    host: r.host,
+    port: r.port,
+    username: r.username,
+    passEnc: r.pass_enc,
+    enabled: isSqliteOn(r.enabled),
+    dailyCap: r.daily_cap,
+    rampStart: r.ramp_start,
+    rampSteps: parseRampSteps(r.ramp_steps),
+    capOverride: r.cap_override,
+    lastSentAt: r.last_sent_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
 
 /** Leftover NOT NULL column from the old 14-day TTL; unused (ADR 0028). */
 const BOARD_INVITE_EXPIRES_AT_UNUSED = "9999-12-31T23:59:59.000Z";
@@ -560,6 +617,8 @@ function rowToOutreach(r: OutreachRow): Outreach {
     deliveryStatus: (r.delivery_status as DeliveryStatus) ?? "unknown",
     sentAt: r.sent_at,
     error: r.error,
+    mailboxId: r.mailbox_id ?? null,
+    mailboxEmail: r.mailbox_email ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -2240,6 +2299,8 @@ export class D1Store implements LeadRepository {
     if ("deliveryStatus" in patch) row.delivery_status = patch.deliveryStatus ?? "unknown";
     if ("sentAt" in patch) row.sent_at = patch.sentAt ?? null;
     if ("error" in patch) row.error = patch.error ?? null;
+    if ("mailboxId" in patch) row.mailbox_id = patch.mailboxId ?? null;
+    if ("mailboxEmail" in patch) row.mailbox_email = patch.mailboxEmail ?? null;
     if ("createdAt" in patch) row.created_at = patch.createdAt;
     if ("updatedAt" in patch) row.updated_at = patch.updatedAt;
 
@@ -2250,6 +2311,153 @@ export class D1Store implements LeadRepository {
       .bind(...values, id, this.workspaceId)
       .run();
     return this.getOutreach(id);
+  }
+
+  // ── SMTP mailbox pool ──────────────────────────────────────────────
+  async listMailboxes(profileId: string): Promise<SmtpMailbox[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM smtp_mailboxes WHERE workspace_id = ? AND profile_id = ?
+         ORDER BY created_at ASC, id ASC`,
+      )
+      .bind(this.workspaceId, profileId)
+      .all<MailboxRow>();
+    return results.map(rowToMailbox);
+  }
+
+  async getMailbox(id: string): Promise<SmtpMailbox | null> {
+    const row = await this.db
+      .prepare(`SELECT * FROM smtp_mailboxes WHERE id = ? AND workspace_id = ?`)
+      .bind(id, this.workspaceId)
+      .first<MailboxRow>();
+    return row ? rowToMailbox(row) : null;
+  }
+
+  async saveMailbox(m: SmtpMailbox): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO smtp_mailboxes (
+           id, workspace_id, profile_id, from_name, from_email, host, port,
+           username, pass_enc, enabled, daily_cap, ramp_start, ramp_steps,
+           cap_override, last_sent_at, created_at, updated_at
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(id) DO UPDATE SET
+           from_name = excluded.from_name, from_email = excluded.from_email,
+           host = excluded.host, port = excluded.port,
+           username = excluded.username, pass_enc = excluded.pass_enc,
+           enabled = excluded.enabled, daily_cap = excluded.daily_cap,
+           ramp_start = excluded.ramp_start, ramp_steps = excluded.ramp_steps,
+           cap_override = excluded.cap_override, updated_at = excluded.updated_at
+         WHERE smtp_mailboxes.workspace_id = excluded.workspace_id`,
+      )
+      .bind(
+        m.id,
+        this.workspaceId,
+        m.profileId,
+        m.fromName,
+        m.fromEmail,
+        m.host,
+        m.port,
+        m.username,
+        m.passEnc,
+        m.enabled ? 1 : 0,
+        m.dailyCap,
+        m.rampStart,
+        m.rampSteps ? JSON.stringify(m.rampSteps) : null,
+        m.capOverride,
+        m.lastSentAt,
+        m.createdAt,
+        m.updatedAt,
+      )
+      .run();
+  }
+
+  async deleteMailbox(id: string): Promise<boolean> {
+    const owned = await this.getMailbox(id);
+    if (!owned) return false;
+    await this.db.batch([
+      this.db.prepare(`DELETE FROM smtp_mailbox_daily WHERE mailbox_id = ?`).bind(id),
+      this.db
+        .prepare(`DELETE FROM smtp_mailboxes WHERE id = ? AND workspace_id = ?`)
+        .bind(id, this.workspaceId),
+    ]);
+    return true;
+  }
+
+  async mailboxSendCounts(
+    day: string,
+    ids: string[],
+  ): Promise<Record<string, number>> {
+    if (ids.length === 0) return {};
+    const marks = ids.map(() => "?").join(",");
+    const { results } = await this.db
+      .prepare(
+        `SELECT mailbox_id, count FROM smtp_mailbox_daily
+         WHERE day = ? AND mailbox_id IN (${marks})`,
+      )
+      .bind(day, ...ids)
+      .all<{ mailbox_id: string; count: number }>();
+    const out: Record<string, number> = {};
+    for (const r of results) out[r.mailbox_id] = r.count;
+    return out;
+  }
+
+  /** Atomically take one send slot; false when `cap` is already reached. */
+  async reserveMailboxSend(
+    mailboxId: string,
+    day: string,
+    cap: number,
+  ): Promise<boolean> {
+    if (cap <= 0) return false;
+    const res = await this.db
+      .prepare(
+        `INSERT INTO smtp_mailbox_daily (mailbox_id, day, count) VALUES (?, ?, 1)
+         ON CONFLICT(mailbox_id, day) DO UPDATE SET count = count + 1
+         WHERE count < ?`,
+      )
+      .bind(mailboxId, day, cap)
+      .run();
+    const changed = (res as { meta?: { changes?: number } }).meta?.changes ?? 0;
+    if (!changed) return false;
+    await this.db
+      .prepare(
+        `UPDATE smtp_mailboxes SET last_sent_at = ? WHERE id = ? AND workspace_id = ?`,
+      )
+      .bind(new Date().toISOString(), mailboxId, this.workspaceId)
+      .run();
+    return true;
+  }
+
+  async releaseMailboxSend(mailboxId: string, day: string): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE smtp_mailbox_daily SET count = count - 1
+         WHERE mailbox_id = ? AND day = ? AND count > 0`,
+      )
+      .bind(mailboxId, day)
+      .run();
+  }
+
+  async workspaceHasMailboxes(): Promise<boolean> {
+    const row = await this.db
+      .prepare(`SELECT 1 AS x FROM smtp_mailboxes WHERE workspace_id = ? LIMIT 1`)
+      .bind(this.workspaceId)
+      .first<{ x: number }>();
+    return Boolean(row);
+  }
+
+  /** Mailbox that last sent to this lead (follow-ups stay on it). */
+  async lastMailboxForLead(leadId: string): Promise<string | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT mailbox_id FROM outreach
+         WHERE lead_id = ? AND workspace_id = ? AND status = 'sent'
+           AND mailbox_id IS NOT NULL
+         ORDER BY sent_at DESC LIMIT 1`,
+      )
+      .bind(leadId, this.workspaceId)
+      .first<{ mailbox_id: string }>();
+    return row?.mailbox_id ?? null;
   }
 
   async claimOutreachForSend(id: string): Promise<Outreach | null> {
