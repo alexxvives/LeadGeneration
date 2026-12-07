@@ -9,19 +9,22 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2026-10-19 (manual unresponsive)
+## ⏱️ Status — updated 2026-12-07 (Europe/Madrid)
 
 **Live:** https://leadgeneration.alexxvives.workers.dev  
-**Version:** `9aeab198-3c09-4749-8391-673286e00120`  
-**Migrations:** none.
+**Version:** `2673a020-e0d9-47a0-bbaa-1398b1db9d7b`  
+**Rollback:** `c853d6d3-3a29-4b73-82aa-b7d9150b51de`  
+**Commit:** `9fbca81`  
+**Migrations:** `0048_smtp_mailbox_pool` applied remote (additive). smtp_mailboxes is empty — LUMIA still on Resend.
 
 ### This pass
-- Unresponsive stays empty until a lead is dragged onto it.
-- Board backfill shows a progress ring in the header instead of the loading sentence.
+- Per-profile SMTP mailbox pool (Zoho `smtp.zoho.eu:465`): rotation, Madrid-day caps, optional 5/10/20/30 ramp, Settings UI, outreach remaining-capacity hint.
+- No mailboxes configured. AKADEMO unchanged (Resend).
 
 ### Next
-1. Confirm Avante Oposiciones shows on AKADEMO after a hard refresh.
-2. Re-send the reset LUMIA queue from Outreach.
+1. Alex adds LUMIA mailboxes in Settings → Sending → Mailbox pool (LUMIA profile) when Zoho inboxes exist.
+2. Confirm Reply-To is `info@itslumia.com` on that profile before the first pool send.
+3. Browser-check the new Settings panel and outreach cap hint.
 
 ---
 
