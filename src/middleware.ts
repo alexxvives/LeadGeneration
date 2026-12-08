@@ -48,6 +48,15 @@ const authMiddleware = auth((req) => {
 
   if (isPublic(pathname)) return NextResponse.next();
 
+  // Routine mode of "Buscar emails": the route itself requires either a
+  // session or the EMAIL_FINDER_TOKEN bearer (constant-time compare).
+  if (
+    /^\/api\/boards\/[^/]+\/find-emails$/.test(pathname) &&
+    /^Bearer\s+\S+/i.test(req.headers.get("authorization") ?? "")
+  ) {
+    return NextResponse.next();
+  }
+
   // Headless smoke bypass — never when a D1 binding exists (audit C2.7).
   // Binding resolution is async; sync path only allows non-production.
   const smokeKey = env.smokeApiKey();

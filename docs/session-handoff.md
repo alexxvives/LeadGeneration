@@ -9,23 +9,14 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2026-12-07 (Europe/Madrid)
+## ⏱️ Status — updated 2026-12-08 (Europe/Madrid)
 
-**Live:** https://leadgeneration.alexxvives.workers.dev  
-**Version:** `b03f89b8-252e-44d1-9176-386532155081`  
-**Rollback:** `2673a020-e0d9-47a0-bbaa-1398b1db9d7b`  
-**Commit:** `84ab0c3`  
-**Migrations:** `0049_mailbox_kind` applied remote. LUMIA profile `op_imztg7md` has a Resend pool member (`mbx_op_imztg7md_resend`, cap 25, enabled). Reply-To set to `info@itslumia.com` (was empty).
-
-### This pass
-- Resend can sit in the mailbox pool alongside SMTP so LUMIA keeps ~25/day via Resend while Zoho warms up.
-- AKADEMO has no pool (unchanged).
-
-### Next
-1. Alex adds Zoho SMTP mailboxes in Settings → Sending → Mailbox pool (LUMIA profile) when the inboxes exist.
-2. Browser-check the Resend pool card and outreach cap hint.
-
----
+**Feature:** "Buscar emails" — non-AI email finder for New leads with a website and no email.
+- Code: `src/lib/email-finder/{ssrf,extract,crawl,batch}.ts`; API `POST /api/boards/:id/find-emails?limit=N` (session, or `Authorization: Bearer <EMAIL_FINDER_TOKEN>` for routines; token file on the box: `/home/box/secrets/hermes_email_finder_token`).
+- UI: "Buscar emails" button on the Leads view (desktop title row next to Export Excel; phone toolbar icon), loops batches of 25 with Stop.
+- Marker `customFields.__email_finder` = JSON `{status, at, source}`; statuses found / no_email / skipped_social / skipped_prior_send / unreachable; retried after 30 days.
+- Skips leads with a sent/sending outreach row or an "Email sent" note, and social/marketplace hosts (incl. topdoctors, doctoralia).
+- Found → `draftOutreach` (board profile language). Never sends.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

@@ -54,6 +54,7 @@ import { VerifyLimitModal } from "./VerifyLimitModal";
 import { crmStageLabel, Spinner } from "@/components/ui";
 import { CheckIcon } from "@/components/icons";
 import { ExportButton } from "./ExportButton";
+import { FindEmailsButton } from "./FindEmailsButton";
 import { isSystemCustomField } from "@/lib/lead-ownership";
 import { PipelineFocusToggle, PipelineView } from "./PipelineView";
 import {
@@ -2657,7 +2658,11 @@ export function Studio() {
                 </button>
             ) : null}
             {view === "leads" && hasLeads ? (
-              <span className="inline-flex">
+              <span className="inline-flex items-center gap-2">
+                <FindEmailsButton
+                  boardId={filterBoardId}
+                  onFinished={() => void refresh()}
+                />
                 <ExportButton boardId={filterBoardId} />
               </span>
             ) : null}
@@ -2991,6 +2996,13 @@ export function Studio() {
               stage={pipelineFilter}
               onStage={setPipelineFilter}
             />
+            {hasLeads ? (
+              <FindEmailsButton
+                compact
+                boardId={filterBoardId}
+                onFinished={() => void refresh()}
+              />
+            ) : null}
             {hasLeads ? <ExportButton compact boardId={filterBoardId} /> : null}
             {board ? (
               <>
