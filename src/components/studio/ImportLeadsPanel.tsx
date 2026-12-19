@@ -307,7 +307,7 @@ async function rowsFromMatrix(matrix: string[][]): Promise<ImportLeadRow[]> {
   return out;
 }
 
-async function parseFile(file: File): Promise<ImportLeadRow[]> {
+async function parseMatrix(file: File): Promise<string[][]> {
   const name = file.name.toLowerCase();
   if (name.endsWith(".csv") || name.endsWith(".tsv") || file.type.includes("csv")) {
     const text = await file.text();
@@ -333,7 +333,7 @@ async function parseFile(file: File): Promise<ImportLeadRow[]> {
       cells.push(cur);
       return cells;
     });
-    return rowsFromMatrix(matrix);
+    return matrix;
   }
 
   if (name.endsWith(".xls") && !name.endsWith(".xlsx")) {
@@ -363,7 +363,7 @@ async function parseFile(file: File): Promise<ImportLeadRow[]> {
       for (let i = 0; i < max; i++) vals[i] = vals[i] ?? "";
       matrix[rowNumber - 1] = vals;
     });
-    return rowsFromMatrix(matrix.filter(Boolean));
+    return matrix.filter(Boolean);
   }
 
   throw new Error("Use a .csv or .xlsx file.");
@@ -381,6 +381,14 @@ export function ImportLeadsPanel({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [preview, setPreview] = useState<{
+    fileName: string;
+    headers: string[];
+    rows: string[][];
+    cols: ColMap;
+    leads: ImportLeadRow[];
+  } | null>(null);
   const { bulkLocked: editLocked, hint: lockHint } = useBoardLockUi();
 
   async function handleFile(file: File | null) {
@@ -388,11 +396,23 @@ export function ImportLeadsPanel({
     setBusy(true);
     setErr(null);
     try {
-      const leads = await parseFile(file);
+      const matrix = await parseMatrix(file);
+      if (matrix.length < 2) {
+        throw new Error("No data rows found after the header.");
+      }
+      const headers = matrix[0]!.map((h) => cellStr(h));
+      const cols = await resolveColMap(headers, matrix);
+      const leads = await rowsFromMatrix(matrix);
       if (leads.length === 0) {
         throw new Error("No data rows found after the header.");
       }
-      await onPickFile(leads, file.name);
+      setPreview({
+        fileName: file.name,
+        headers,
+        rows: matrix.slice(1, 6),
+        cols,
+        leads,
+      });
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Import failed");
     } finally {
@@ -401,14 +421,51 @@ export function ImportLeadsPanel({
     }
   }
 
+  async function confirmImport() {
+    if (!preview) return;
+    setBusy(true);
+    try {
+      await onPickFile(preview.leads, preview.fileName);
+      setPreview(null);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Import failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const mappedLabel = (col: number) =>
+    col >= 0 ? preview?.headers[col] || `Column ${col + 1}` : "—";
+
   return (
-    <div className="mt-6 rounded-xl2 border border-dashed border-white/15 bg-ink-900/30 px-5 py-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div
+      className={`mt-6 rounded-xl2 border border-dashed px-5 py-5 transition-colors ${
+        dragOver
+          ? "border-aurora-400 bg-aurora-400/10"
+          : "border-stroke-strong bg-ink-900/30"
+      }`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+        setDragOver(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const file = e.dataTransfer.files?.[0] ?? null;
+        void handleFile(file);
+      }}
+    >
+      <div className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-mist-100">Already have a list?</p>
           <p className="mt-1 text-xs leading-relaxed text-mist-500">
-            Drop a CSV or Excel file. We use AI to map columns (any language), then
-            you choose which board they go to.
+            Drop a CSV or Excel file, or choose one. We map columns (any language),
+            then you confirm a 5-row preview before import.
           </p>
         </div>
         <BulkLockable>
@@ -417,7 +474,7 @@ export function ImportLeadsPanel({
             disabled={busy || editLocked}
             onClick={() => inputRef.current?.click()}
             title={editLocked ? lockHint : undefined}
-            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-aurora-400 px-5 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-aurora-400 px-5 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
           >
             {busy ? <Spinner className="h-4 w-4" /> : null}
             {busy ? "Reading…" : "Import CSV / Excel"}
@@ -431,6 +488,59 @@ export function ImportLeadsPanel({
           onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
         />
       </div>
+      {preview ? (
+        <div className="mt-4 overflow-x-auto rounded-xl border border-stroke">
+          <p className="border-b border-stroke px-3 py-2 text-xs text-mist-400">
+            Preview of {preview.fileName} · {preview.leads.length} rows · Company →{" "}
+            {mappedLabel(preview.cols.company)}, Email → {mappedLabel(preview.cols.emails)}
+          </p>
+          <table className="w-full min-w-[28rem] text-left text-xs">
+            <thead className="text-mist-500">
+              <tr>
+                <th className="px-3 py-2 font-medium">Company</th>
+                <th className="px-3 py-2 font-medium">Email</th>
+                <th className="px-3 py-2 font-medium">Phone</th>
+                <th className="px-3 py-2 font-medium">Location</th>
+              </tr>
+            </thead>
+            <tbody>
+              {preview.rows.map((row, i) => (
+                <tr key={i} className="border-t border-stroke">
+                  <td className="max-w-[10rem] truncate px-3 py-2 text-mist-100">
+                    {preview.cols.company >= 0 ? cellStr(row[preview.cols.company]) : "—"}
+                  </td>
+                  <td className="max-w-[10rem] truncate px-3 py-2 text-mist-300">
+                    {preview.cols.emails >= 0 ? cellStr(row[preview.cols.emails]) : "—"}
+                  </td>
+                  <td className="max-w-[8rem] truncate px-3 py-2 text-mist-300">
+                    {preview.cols.phones >= 0 ? cellStr(row[preview.cols.phones]) : "—"}
+                  </td>
+                  <td className="max-w-[8rem] truncate px-3 py-2 text-mist-300">
+                    {preview.cols.location >= 0 ? cellStr(row[preview.cols.location]) : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex justify-end gap-2 border-t border-stroke px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setPreview(null)}
+              className="rounded-full px-3 py-1.5 text-sm text-mist-400 hover:text-mist-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void confirmImport()}
+              className="rounded-full bg-aurora-400 px-4 py-1.5 text-sm font-medium text-on-accent disabled:opacity-50"
+            >
+              Confirm import
+            </button>
+          </div>
+        </div>
+      ) : null}
       {err && <p className="mt-3 text-sm text-rose-300">{err}</p>}
     </div>
   );

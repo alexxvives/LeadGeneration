@@ -25,6 +25,7 @@ import {
 } from "@/components/studio/GettingStartedWizard";
 import {
   BoardPicker,
+  MobileBoardButton,
   loadStoredBoardFilter,
   storeBoardFilter,
 } from "@/components/studio/BoardPicker";
@@ -229,7 +230,7 @@ function StudioNavSheet({
       />
       <div
         ref={panelRef}
-        className="absolute inset-y-0 left-0 flex w-[min(20rem,100%)] flex-col border-r border-white/10 bg-ink-950 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] shadow-2xl"
+        className="absolute inset-y-0 left-0 flex w-[min(20rem,100%)] flex-col border-r border-stroke bg-ink-950 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] shadow-2xl"
       >
         {children}
       </div>
@@ -665,7 +666,7 @@ export function StudioShell({
         className={`flex flex-col ${variant === "sheet" ? "gap-0.5" : "gap-1"}`}
       >
         <p
-          className={`px-3 text-[0.9rem] uppercase tracking-wider text-mist-500 ${
+          className={`px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-mist-500 ${
             variant === "sheet" ? "mb-0 mt-0.5" : "mb-0.5"
           } ${variant === "sheet" || wide ? "block" : "hidden"}`}
         >
@@ -700,14 +701,14 @@ export function StudioShell({
     <div className="relative flex h-dvh flex-col overflow-hidden lg:flex-row">
       <div className="pointer-events-none fixed inset-0 -z-10 aurora-glow opacity-40" />
 
-      <header className="sticky top-0 z-40 flex shrink-0 items-center gap-2 border-b border-white/5 bg-ink-950/90 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-40 flex shrink-0 items-center gap-2 border-b border-stroke bg-ink-950/90 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
         <button
           type="button"
           aria-expanded={navOpen}
           aria-controls="studio-nav-sheet"
           aria-label={navOpen ? "Close menu" : "Open menu"}
           onClick={() => setNavOpen((v) => !v)}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-mist-100 transition-colors hover:border-white/20"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stroke text-mist-100 transition-colors hover:border-stroke-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
         >
           {navOpen ? (
             <XIcon className="h-4 w-4" />
@@ -724,6 +725,14 @@ export function StudioShell({
             <span className="truncate">{viewTitle}</span>
             <span id="studio-phone-live" className="inline-flex shrink-0" />
           </p>
+          {showBoardChrome ? (
+            <MobileBoardButton
+              boards={boards}
+              activeBoardId={activeBoardId}
+              onChange={setBoardFilter}
+              variant="bar"
+            />
+          ) : null}
           <div
             id="studio-phone-search"
             className="flex shrink-0 items-center justify-end"
@@ -732,7 +741,7 @@ export function StudioShell({
       </header>
 
       <aside
-        className={`sticky top-0 z-30 hidden h-dvh shrink-0 flex-col border-r border-white/5 bg-ink-950/90 py-3 backdrop-blur-xl transition-[width] duration-200 ease-out lg:flex ${
+        className={`sticky top-0 z-30 hidden h-dvh shrink-0 flex-col border-r border-stroke bg-ink-950/90 py-3 backdrop-blur-xl transition-[width] duration-200 ease-out lg:flex ${
           wide ? "relative w-[16.5rem] px-3" : "relative w-16"
         }`}
       >
@@ -769,14 +778,22 @@ export function StudioShell({
           {renderNavItems("rail")}
         </nav>
 
-        <div className="mt-auto border-t border-white/5 pt-3">
-          {wide && showBoardChrome ? (
-            <div className="mb-2">
-              <BoardPicker
-                boards={boards}
-                activeBoardId={activeBoardId}
-                onChange={setBoardFilter}
-              />
+        <div className="mt-auto border-t border-stroke pt-3">
+          {showBoardChrome ? (
+            <div className={wide ? "mb-2" : "mb-2 flex justify-center"}>
+              {wide ? (
+                <BoardPicker
+                  boards={boards}
+                  activeBoardId={activeBoardId}
+                  onChange={setBoardFilter}
+                />
+              ) : (
+                <MobileBoardButton
+                  boards={boards}
+                  activeBoardId={activeBoardId}
+                  onChange={setBoardFilter}
+                />
+              )}
             </div>
           ) : null}
 
@@ -786,7 +803,7 @@ export function StudioShell({
               className={`relative block rounded-xl border p-2 transition-colors ${
                 settingsActive
                   ? "border-aurora-400/30 bg-aurora-400/10"
-                  : "border-white/8 bg-white/[0.03] hover:border-white/15 hover:bg-white/[0.05]"
+                  : "border-stroke bg-white/[0.03] hover:border-stroke-strong hover:bg-white/[0.05]"
               }`}
               title="Open settings"
             >
@@ -906,7 +923,7 @@ export function StudioShell({
           <nav className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain pb-3 [mask-image:linear-gradient(to_bottom,transparent,#000_0.75rem,#000_calc(100%-1.25rem),transparent)]">
             {renderNavItems("sheet")}
           </nav>
-          <div className="mt-2 shrink-0 border-t border-white/5 pt-2">
+          <div className="mt-2 shrink-0 border-t border-stroke pt-2">
             {showBoardChrome ? (
               <div className="mb-2">
                 <BoardPicker
@@ -938,7 +955,7 @@ export function StudioShell({
               className={`block rounded-xl border p-2 transition-colors ${
                 settingsActive
                   ? "border-aurora-400/30 bg-aurora-400/10"
-                  : "border-white/8 bg-white/[0.03] hover:border-white/15 hover:bg-white/[0.05]"
+                  : "border-stroke bg-white/[0.03] hover:border-stroke-strong hover:bg-white/[0.05]"
               }`}
               title="Open settings"
             >

@@ -26,6 +26,7 @@ export function PitchEditor({
   onBlur,
   placeholder,
   compact,
+  fill = false,
   disabled = false,
 }: {
   value: string;
@@ -35,6 +36,8 @@ export function PitchEditor({
   placeholder?: string;
   /** Shorter editor (e.g. sign-off). */
   compact?: boolean;
+  /** Grow to fill a flex parent (Outreach composer). */
+  fill?: boolean;
   disabled?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -98,9 +101,9 @@ export function PitchEditor({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border border-white/10 bg-ink-900/60 focus-within:border-aurora-400/60 ${
-        disabled ? "opacity-70" : ""
-      }`}
+      className={`overflow-hidden rounded-lg border border-stroke bg-ink-900/60 focus-within:border-aurora-400/60 ${
+        fill ? "flex min-h-0 flex-1 flex-col" : ""
+      } ${disabled ? "opacity-70" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-1 border-b border-white/5 px-2 py-1.5">
         <ToolbarBtn
@@ -196,7 +199,11 @@ export function PitchEditor({
           onBlur?.();
         }}
         className={`pitch-editor px-4 py-3 text-sm leading-relaxed text-mist-100 outline-none empty:before:pointer-events-none empty:before:text-mist-500 empty:before:content-[attr(data-placeholder)] [&_*]:!bg-transparent [&_:not([data-ph])]:!text-inherit [&_[data-ph]]:!text-aurora-300 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 ${
-          compact ? "min-h-[4.5rem]" : "min-h-[5.5rem]"
+          fill
+            ? "min-h-[8rem] flex-1 overflow-y-auto"
+            : compact
+              ? "min-h-[4.5rem]"
+              : "min-h-[5.5rem]"
         } ${disabled ? "cursor-not-allowed" : "cursor-text"}`}
       />
     </div>

@@ -22,8 +22,8 @@ Search  →  Enrich  →  Draft  →  Send
    "dentist clinics") and an optional **location**. Submitting creates a `Run`.
    After a successful search (or demo load), the app navigates to **Pipeline**.
 2. **Enrich** — Each web result is turned into a `Lead`: company name, website,
-   emails, phones, an "about" blurb. Fit score is still computed internally
-   but is not shown in the studio (unreliable as a ranking UI). (See
+   emails, phones, an "about" blurb. Fit score is shown on lead cards, the
+   leads table, and the Outreach context strip. (See
    [`search-and-enrichment.md`](search-and-enrichment.md).)
 3. **Draft** — An `Outreach` email is **auto-generated for every lead** as part
    of the run (lead email-status becomes `queued`). CRM stage stays **New** until
@@ -147,16 +147,17 @@ Search  →  Enrich  →  Draft  →  Send
     like Calendar). **Add Task** in a lead or collaborator drawer still writes
     the green journal line and creates the matching `Task` row.
 
-  - **Outreach** (`?view=outreach`) — uncontacted ready leads in a list on
-    the left. Each row has a trash icon; it asks once, then deletes that
-    lead. Click one to open it on the right: company facts (address or
-    phone, location, website, about) and the draft (to, subject, body).
-    Facts and draft sit side by side from `lg`. Previous and next sit
-    centered in the top bar, across the whole view. **Send and
-    next** and **Next** sit centered under the draft. **Send and next** sends
-    that email and opens the following lead, unless another lead was opened
-    while the send was in flight — then the queue stays on that lead.
-    **Next** skips without sending.
+  - **Outreach** (`?view=outreach`) — uncontacted ready leads in a compact
+    queue rail from `lg`. Each row has a trash icon; it asks once, then
+    deletes that lead. The composer shows a context strip (board, From
+    sender/pool, company, fit) and **Lead history** for facts. Below `lg`
+    the queue hides behind a pager and Queue sheet so the composer keeps
+    the full height. Previous and next sit in the top bar on desktop and
+    in the sticky pager on phones. **Send and next** and **Next** sit
+    under the draft. **Send and next** sends that email and opens the
+    following lead, unless another lead was opened while the send was in
+    flight — then the queue stays on that lead. **Next** skips without
+    sending. The From pill links to Settings.
     Phone-only leads show the number and a call button instead of a draft.
     **Save** or **Skip details** marks the call connected and the lead leaves;
     **Missed call** journals the miss and the lead stays. The same miss path
@@ -194,7 +195,7 @@ Search  →  Enrich  →  Draft  →  Send
     must **Take control**. Desktop shows a compact **Live · name · Take**
     pill beside the title. Below `lg` a pulsating dot sits next to the
     phone top-bar title (tap to see who and take control). Search is the
-    top-bar icon; the board picker lives in the overlay menu.
+    top-bar icon; the active board pill sits in the same top bar.
     Day cells use that same split on phone and desktop: text for notes and
     tasks, icon plus count for the rest.
     The lead drawer

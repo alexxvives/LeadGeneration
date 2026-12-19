@@ -254,7 +254,7 @@ function MonthChevron({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-mist-300 transition-colors hover:bg-white/5 hover:text-mist-100 sm:h-9 sm:w-9"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-mist-300 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:h-9 sm:w-9"
       aria-label={dir === "prev" ? "Previous month" : "Next month"}
       {...bind}
     >
@@ -477,6 +477,12 @@ export function CalendarView({
     month: now.getMonth(),
   });
   const [selected, setSelected] = useState(today);
+  const [calView, setCalView] = useState<"agenda" | "month">("month");
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 639px)").matches) {
+      setCalView("agenda");
+    }
+  }, []);
 
   const events = useMemo(() => {
     const leadLabels = new Map(leads.map((l) => [l.id, l.company]));
@@ -596,43 +602,99 @@ export function CalendarView({
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4 lg:flex-row lg:items-stretch lg:overflow-hidden">
       <section className="glass flex w-full min-w-0 shrink-0 flex-col rounded-xl2 p-3 sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-hidden">
-        <div className="mb-2 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1 sm:mb-3">
-          <span />
-          <div className="flex min-w-0 items-center justify-center gap-0.5 sm:gap-1">
-            <MonthChevron dir="prev" onClick={() => shiftMonth(-1)} />
-            <div className="flex min-w-0 items-center gap-0.5">
-              <GlassMenu
-                label={new Date(cursor.year, cursor.month, 1).toLocaleString(
-                  "en-GB",
-                  { month: "short" },
-                )}
-                ariaLabel="Month"
-                options={MONTH_OPTIONS}
-                value={String(cursor.month)}
-                onChange={(v) => jumpTo(cursor.year, Number(v))}
-              />
-              <GlassMenu
-                label={String(cursor.year)}
-                ariaLabel="Year"
-                options={years}
-                value={String(cursor.year)}
-                onChange={(v) => jumpTo(Number(v), cursor.month)}
-              />
+        <div className="mb-2 flex shrink-0 flex-col gap-2 sm:mb-3">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
+            <span />
+            <div className="flex min-w-0 items-center justify-center gap-0.5 sm:gap-1">
+              <MonthChevron dir="prev" onClick={() => shiftMonth(-1)} />
+              <div className="flex min-w-0 items-center gap-0.5">
+                <GlassMenu
+                  label={new Date(cursor.year, cursor.month, 1).toLocaleString(
+                    "en-GB",
+                    { month: "short" },
+                  )}
+                  ariaLabel="Month"
+                  options={MONTH_OPTIONS}
+                  value={String(cursor.month)}
+                  onChange={(v) => jumpTo(cursor.year, Number(v))}
+                />
+                <GlassMenu
+                  label={String(cursor.year)}
+                  ariaLabel="Year"
+                  options={years}
+                  value={String(cursor.year)}
+                  onChange={(v) => jumpTo(Number(v), cursor.month)}
+                />
+              </div>
+              <MonthChevron dir="next" onClick={() => shiftMonth(1)} />
             </div>
-            <MonthChevron dir="next" onClick={() => shiftMonth(1)} />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={goToday}
+                className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-stroke px-3 py-1.5 text-xs font-medium text-mist-300 transition-colors hover:border-aurora-400/40 hover:text-mist-100 sm:min-h-8"
+              >
+                Today
+              </button>
+            </div>
           </div>
-          <div className="flex justify-end">
+          <div className="inline-flex self-center rounded-full border border-stroke p-0.5 sm:hidden">
             <button
               type="button"
-              onClick={goToday}
-              className="shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-xs font-medium text-mist-300 transition-colors hover:border-aurora-400/40 hover:text-mist-100"
+              onClick={() => setCalView("agenda")}
+              className={`min-h-11 rounded-full px-4 text-xs font-medium ${
+                calView === "agenda" ? "bg-aurora-400 text-on-accent" : "text-mist-300"
+              }`}
             >
-              Today
+              Agenda
+            </button>
+            <button
+              type="button"
+              onClick={() => setCalView("month")}
+              className={`min-h-11 rounded-full px-4 text-xs font-medium ${
+                calView === "month" ? "bg-aurora-400 text-on-accent" : "text-mist-300"
+              }`}
+            >
+              Month
             </button>
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-col lg:min-h-0 lg:flex-1">
+        {calView === "agenda" ? (
+          <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto sm:hidden">
+            {Array.from(byDate.entries())
+              .filter(([iso]) => iso.startsWith(`${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}`))
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([iso, dayEvs]) => (
+                <li key={iso}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(iso)}
+                    className={`flex min-h-11 w-full flex-col rounded-xl border px-3 py-2 text-left ${
+                      selected === iso
+                        ? "border-aurora-400/50 bg-aurora-400/10"
+                        : "border-stroke"
+                    }`}
+                  >
+                    <span className="text-sm font-medium text-mist-100">
+                      {formatNoteDate(iso)}
+                    </span>
+                    <span className="text-xs text-mist-400">
+                      {dayEvs.length} item{dayEvs.length === 1 ? "" : "s"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            {Array.from(byDate.keys()).filter((iso) =>
+              iso.startsWith(`${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}`),
+            ).length === 0 ? (
+              <li className="px-1 py-6 text-center text-sm text-mist-400">
+                Nothing scheduled this month.
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+        <div className={`flex min-h-0 flex-col lg:min-h-0 lg:flex-1 ${calView === "agenda" ? "hidden sm:flex" : ""}`}>
           <div
             role="grid"
             aria-label={`Calendar for ${monthLabel(cursor.year, cursor.month)}`}
@@ -645,7 +707,7 @@ export function CalendarView({
               <div
                 key={d}
                 role="columnheader"
-                className="min-w-0 px-0.5 py-1 text-center text-[10px] font-medium uppercase tracking-wider text-mist-500 sm:px-1 sm:text-[11px]"
+                className="min-w-0 px-0.5 py-1 text-center text-[11px] font-medium uppercase tracking-wider text-mist-500 sm:px-1"
               >
                   <span className="sm:hidden">{d[0]}</span>
                   <span className="hidden sm:inline">{d}</span>
@@ -731,7 +793,7 @@ export function CalendarView({
           </div>
         </div>
 
-        <ul className="mt-2 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[10px] text-mist-400 sm:mt-3 sm:gap-x-4 sm:gap-y-2 sm:text-[11px]">
+        <ul className="mt-2 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-mist-400 sm:mt-3 sm:gap-x-4 sm:gap-y-2">
           <LegendItem label="Follow up">
             <CalendarDaysIcon size={14} className="flex text-violet-300" aria-hidden />
           </LegendItem>
@@ -753,7 +815,7 @@ export function CalendarView({
               aria-hidden
             />
           </LegendItem>
-          <LegendItem label="Seguimiento">
+          <LegendItem label="Post-sale">
             <span className="cal-chip-alert inline-flex h-3.5 w-3.5 items-center justify-center rounded-sm" aria-hidden>
               <FlagMark />
             </span>

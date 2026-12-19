@@ -1,6 +1,6 @@
 # 0037. Studio overlay nav below `lg`
 
-- Status: accepted
+- Status: accepted (board chrome amended by 0043)
 - Date: 2026-09-13
 
 ## Context

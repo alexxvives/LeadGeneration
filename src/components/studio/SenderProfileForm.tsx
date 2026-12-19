@@ -351,8 +351,22 @@ export function SenderProfileForm() {
 
   if (!profile) {
     return (
-      <div className="rounded-xl2 border border-white/10 p-5 text-sm text-mist-500">
-        Loading profiles…
+      <div
+        className="space-y-4 rounded-xl2 border border-stroke p-5"
+        role="status"
+        aria-busy="true"
+        aria-label="Loading profiles"
+      >
+        <div className="h-10 w-56 max-w-full rounded-lg shimmer" />
+        <div className="h-3 w-80 max-w-full rounded shimmer" />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-3">
+            <div className="h-10 w-full rounded-lg shimmer" />
+            <div className="h-10 w-full rounded-lg shimmer" />
+            <div className="h-40 w-full rounded-lg shimmer" />
+          </div>
+          <div className="h-56 w-full rounded-xl2 shimmer" />
+        </div>
       </div>
     );
   }
@@ -542,7 +556,7 @@ export function SenderProfileForm() {
                 persist(next, null);
               }}
               aria-label="Outreach profile name"
-              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-mist-100 outline-none"
+              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
             />
             {profiles.length > 1 ? (
               <button
@@ -622,7 +636,7 @@ export function SenderProfileForm() {
               }}
               onBlur={() => saveOnBlur("subject")}
               placeholder="Quick note for {company}"
-              className="w-full rounded-lg border border-white/10 bg-ink-900/60 outline-none focus-within:border-aurora-400/60"
+              className="w-full rounded-lg border border-white/10 bg-ink-900/60 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus-within:border-aurora-400/60"
             />
           </label>
 
@@ -663,7 +677,7 @@ export function SenderProfileForm() {
                   }}
                   placeholder="https://yourcompany.com"
                   autoFocus
-                  className="min-w-0 flex-1 rounded-md border border-white/10 bg-ink-950/60 px-3 py-2 text-sm text-mist-100 outline-none placeholder:text-mist-500 focus:border-aurora-400/60"
+                  className="min-w-0 flex-1 rounded-md border border-white/10 bg-ink-950/60 px-3 py-2 text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-500 focus:border-aurora-400/60"
                 />
                 <button
                   type="button"

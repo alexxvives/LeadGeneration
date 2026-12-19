@@ -374,8 +374,8 @@ export function PurchasePath({
         className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-mist-300 hover:border-white/30 hover:text-mist-100"
       >
         {activation
-          ? `Activado el ${formatDateEu(activation)} · Editar`
-          : "Fecha de activación · Añadir"}
+          ? `Activated ${formatDateEu(activation)} · Edit`
+          : "Activation date · Add"}
       </button>
       <Column live>
         {t.followUps.map((step) => {
@@ -392,7 +392,7 @@ export function PurchasePath({
             />
           );
         })}
-        <EndTile label="Listo" on={allDone} />
+        <EndTile label="Done" on={allDone} />
       </Column>
     </div>
   );
@@ -416,7 +416,7 @@ export function ActivationDialog({
     <div className="fixed inset-0 z-[1300] flex items-end justify-center sm:items-center">
       <button
         type="button"
-        aria-label="Cancelar"
+        aria-label="Cancel"
         className="absolute inset-0 bg-ink-950/70"
         onClick={onCancel}
       />
@@ -431,13 +431,13 @@ export function ActivationDialog({
         className="relative w-full max-w-sm rounded-t-3xl border border-white/10 bg-ink-900 p-5 shadow-2xl sm:rounded-3xl"
       >
         <h3 id="activation-title" className="font-display text-lg text-mist-100">
-          ¿Cuándo se activó el software?
+          When was the software activated?
         </h3>
         <p className="mt-1 text-xs text-mist-400">
-          Los seguimientos se calculan desde esta fecha y se crean como tareas destacadas en el calendario.
+          Follow-ups are calculated from this date and created as highlighted tasks on the calendar.
         </p>
         <div className="mt-4">
-          <DatePicker value={value} onChange={setValue} label="Fecha de activación" />
+          <DatePicker value={value} onChange={setValue} label="Activation date" />
         </div>
         {preview ? (
           <ul className="mt-3 space-y-1 text-xs text-mist-300">
@@ -455,14 +455,14 @@ export function ActivationDialog({
             onClick={onCancel}
             className="rounded-xl px-3 py-2 text-sm text-mist-300 hover:bg-white/5"
           >
-            Cancelar
+            Cancel
           </button>
           <button
             type="submit"
             disabled={!valid}
             className="rounded-xl bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent disabled:opacity-50"
           >
-            Guardar
+            Save
           </button>
         </div>
       </form>

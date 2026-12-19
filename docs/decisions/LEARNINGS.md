@@ -4,6 +4,16 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-19 — Nested History button broke Outreach hydration
+- The phone lead header was a `<button>` that contained the History
+  `<button>`. HTML forbids that nest, and Next reported a hydration error.
+  History now sits beside the expand control.
+
+### 2026-12-19 — Slim board list hid Fit as zero
+- `attachOutreach` slim rows forced `fitScore: 0` because Fit was unused in
+  the studio. Wave 2 cards, the leads table, and the Outreach context strip
+  show Fit, so the slim payload now keeps the stored score.
+
 ### 2026-12-19 — Settings subject field could not type spaces
 - `canonicalTemplateSource` trimmed `subjectTemplate` for the controlled input, so
   every trailing space vanished on the next render. Editors now show the raw

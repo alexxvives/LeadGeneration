@@ -63,13 +63,13 @@ export function BoardPicker({
 
   return (
     <div ref={wrapRef} className="relative mb-1">
-      <p className="mb-1 px-1 text-[10px] uppercase tracking-wider text-mist-500">
+      <p className="mb-1 px-1 text-xs uppercase tracking-wider text-mist-500">
         Board
       </p>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-1.5 text-left transition-colors hover:border-white/15 hover:bg-white/[0.05]"
+        className="flex w-full items-center gap-2 rounded-lg border border-stroke bg-white/[0.03] px-2.5 py-1.5 text-left transition-colors hover:border-stroke-strong hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
         aria-expanded={open}
         aria-haspopup="listbox"
       >
@@ -87,7 +87,7 @@ export function BoardPicker({
       {open && (
         <ul
           role="listbox"
-          className="absolute bottom-full left-0 right-0 z-40 mb-1 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-ink-900 py-1 shadow-xl"
+          className="absolute bottom-full left-0 right-0 z-40 mb-1 max-h-64 overflow-y-auto rounded-xl border border-stroke bg-ink-900 py-1 shadow-xl"
         >
           {boards.length === 0 ? (
             <li className="px-3 py-2 text-sm text-mist-500">No boards yet</li>
@@ -109,10 +109,10 @@ export function BoardPicker({
                   <span className="min-w-0 truncate">
                     {b.name}
                     {b.shared ? (
-                      <span className="ml-1.5 text-[10px] text-amber-400">Shared</span>
+                      <span className="ml-1.5 text-xs text-amber-400">Shared</span>
                     ) : null}
                     {profileName(b.outreachProfileId) ? (
-                      <span className="ml-1.5 text-[10px] text-mist-500">
+                      <span className="ml-1.5 text-xs text-mist-500">
                         · {profileName(b.outreachProfileId)}
                       </span>
                     ) : null}
@@ -154,8 +154,8 @@ export function MobileBoardButton({
         onClick={() => setOpen(true)}
         className={
           variant === "bar"
-            ? "inline-flex h-11 max-w-[10rem] items-center gap-1.5 rounded-xl border border-white/8 bg-white/[0.03] px-2.5 text-aurora-300 transition-colors hover:border-white/15 hover:bg-white/[0.05]"
-            : "mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/8 bg-white/[0.03] text-aurora-300 transition-colors hover:border-white/15 hover:bg-white/[0.05]"
+            ? "inline-flex h-11 max-w-[11rem] items-center gap-1.5 rounded-xl border border-stroke bg-white/[0.03] px-2.5 text-aurora-300 transition-colors hover:border-stroke-strong hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+            : "mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-stroke bg-white/[0.03] text-aurora-300 transition-colors hover:border-stroke-strong hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
         }
         aria-label={active ? `Board: ${active.name}` : "Select board"}
         title={active?.name ?? "Select board"}

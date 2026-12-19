@@ -10,6 +10,7 @@ import { BillingActions } from "@/components/studio/BillingActions";
 import { SenderProfileForm } from "@/components/studio/SenderProfileForm";
 import { SendSetupPanel } from "@/components/studio/SendSetupPanel";
 import { DeleteAccountPanel } from "@/components/studio/DeleteAccountPanel";
+import { SettingsContextHeader } from "@/components/studio/SettingsContextHeader";
 import { isAdminSession } from "@/lib/admin";
 import { auth } from "@/auth";
 import Link from "next/link";
@@ -71,7 +72,7 @@ export default async function SettingsPage() {
   const adminTools = isAdmin ? (
     <section className="mt-8">
       <h2 className="kicker mb-3">Admin tools</h2>
-      <div className="rounded-xl2 border border-white/10 p-5">
+      <div className="rounded-xl2 border border-stroke p-5">
         <p className="font-medium text-mist-100">{userEmail ?? "Admin"}</p>
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
           <Link href="/app?view=admin" className="text-aurora-300 hover:underline">
@@ -98,6 +99,8 @@ export default async function SettingsPage() {
           <ThemeToggle />
         </div>
       </div>
+
+      <SettingsContextHeader />
 
       {adminTools}
 
@@ -148,7 +151,7 @@ export default async function SettingsPage() {
         <h2 className="kicker mb-3">
           Plan &amp; usage
         </h2>
-        <div className="rounded-xl2 border border-white/10 p-5">
+        <div className="rounded-xl2 border border-stroke p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="font-display text-xl font-semibold">{plan.name} plan</p>
@@ -221,7 +224,7 @@ export default async function SettingsPage() {
         <h2 className="kicker mb-3">
           Resources
         </h2>
-        <div className="overflow-hidden rounded-xl2 border border-white/10">
+        <div className="overflow-hidden rounded-xl2 border border-stroke">
           <Link
             href="/how-it-works"
             className="flex items-center gap-4 p-5 transition-colors hover:bg-white/[0.03]"

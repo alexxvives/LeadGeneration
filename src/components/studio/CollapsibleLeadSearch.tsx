@@ -53,7 +53,7 @@ export function CollapsibleLeadSearch({
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search leads…"
         data-testid="lead-search-input"
-        className="h-full w-full rounded-xl border border-white/10 bg-ink-900/60 py-0 pl-3 pr-3 text-sm text-mist-100 outline-none placeholder:text-mist-600 focus:border-aurora-400/50"
+        className="h-full w-full rounded-xl border border-white/10 bg-ink-900/60 py-0 pl-3 pr-3 text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-600 focus:border-aurora-400/50"
       />
     </label>
   );
@@ -77,7 +77,7 @@ export function CollapsibleLeadSearch({
           }}
           placeholder="Search leads…"
           data-testid="lead-search-input"
-          className="h-11 w-full rounded-xl border border-white/10 bg-ink-900/60 py-0 pl-3 pr-10 text-sm text-mist-100 outline-none placeholder:text-mist-600 focus:border-aurora-400/50"
+          className="h-11 w-full rounded-xl border border-white/10 bg-ink-900/60 py-0 pl-3 pr-10 text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-600 focus:border-aurora-400/50"
         />
       </label>
       <button
