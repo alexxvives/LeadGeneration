@@ -3,6 +3,8 @@ import { getDb, LOCAL_WORKSPACE_ID } from "@/lib/db";
 import { getD1Binding } from "@/lib/cf";
 import { setOutreachDeliveryStatus, type Ctx } from "@/lib/service";
 import { collectResendWebhookSecrets } from "@/lib/email/profile-send-settings";
+import { verifySvixSignature } from "@/lib/email/svix";
+import { normalizeLookupEmail } from "@/lib/email/address";
 import type { DeliveryStatus } from "@/lib/types";
 import { authRequired, env } from "@/lib/config";
 
@@ -83,23 +85,32 @@ async function handleResendEvent(
   const binding = await getD1Binding();
   const probe = getDb(binding, LOCAL_WORKSPACE_ID);
 
-  // Candidate Svix secrets: workspace + per-profile BYO keys, then platform.
-  // Multiple profiles may use different Resend accounts — try every stored secret.
+  // Candidate Svix secrets: tagged workspace first, then every BYO workspace
+  // (untagged inbound replies), then the platform secret.
   const platformSecret = env.resendWebhookSecret();
-  const candidates: string[] = [];
-  let secretWorkspaceId: string | null = null;
+  const candidates: { secret: string; workspaceId: string | null }[] = [];
+  const seen = new Set<string>();
+  const pushSecret = (secret: string, workspaceId: string | null) => {
+    if (!secret || seen.has(secret)) return;
+    seen.add(secret);
+    candidates.push({ secret, workspaceId });
+  };
+
   if (tagWs) {
     const ws = await probe.getWorkspace(tagWs);
     if (ws) {
-      for (const s of collectResendWebhookSecrets(ws)) candidates.push(s);
-      if (candidates.length > 0) secretWorkspaceId = tagWs;
+      for (const s of collectResendWebhookSecrets(ws)) pushSecret(s, tagWs);
+    }
+  } else {
+    const all = await probe.listWorkspaces();
+    for (const ws of all) {
+      for (const s of collectResendWebhookSecrets(ws)) pushSecret(s, ws.id);
     }
   }
-  if (platformSecret && !candidates.includes(platformSecret)) {
-    candidates.push(platformSecret);
-  }
+  if (platformSecret) pushSecret(platformSecret, null);
 
   let verified = !authRequired() && candidates.length === 0;
+  let secretWorkspaceId: string | null = tagWs;
   if (candidates.length === 0) {
     if (authRequired()) {
       console.error("[webhooks/resend] no signing secret for event", {
@@ -109,9 +120,10 @@ async function handleResendEvent(
       return NextResponse.json({ ok: true, ignored: "no_signing_secret" });
     }
   } else {
-    for (const secret of candidates) {
-      if (await verifySvix(raw, headers, secret)) {
+    for (const candidate of candidates) {
+      if (await verifySvixSignature(raw, headers, candidate.secret)) {
         verified = true;
+        if (candidate.workspaceId) secretWorkspaceId = candidate.workspaceId;
         break;
       }
     }
@@ -154,8 +166,8 @@ async function handleResendEvent(
   const toList = Array.isArray(toRaw) ? toRaw : toRaw ? [toRaw] : [];
   const matchEmails =
     type === "email.received"
-      ? [body.data?.from].filter(Boolean).map((s) => String(s).toLowerCase())
-      : toList.map((s) => s.toLowerCase());
+      ? [normalizeLookupEmail(body.data?.from)].filter(Boolean)
+      : toList.map((s) => normalizeLookupEmail(s)).filter(Boolean);
 
   if (matchEmails.length === 0) {
     return NextResponse.json({ ok: true, matched: 0 });
@@ -224,31 +236,4 @@ function mapEvent(type: string): DeliveryStatus | null {
     default:
       return null;
   }
-}
-
-async function verifySvix(
-  raw: string,
-  headers: Headers,
-  secret: string,
-): Promise<boolean> {
-  const msgId = headers.get("svix-id");
-  const timestamp = headers.get("svix-timestamp");
-  const signature = headers.get("svix-signature");
-  if (!msgId || !timestamp || !signature) return false;
-
-  const ts = Number(timestamp);
-  if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) return false;
-
-  const key = secret.startsWith("whsec_")
-    ? Buffer.from(secret.slice(6), "base64")
-    : Buffer.from(secret);
-  const toSign = `${msgId}.${timestamp}.${raw}`;
-  const { createHmac } = await import("crypto");
-  const expected = createHmac("sha256", key).update(toSign).digest("base64");
-  const parts = signature.split(" ");
-  for (const part of parts) {
-    const [ver, sig] = part.split(",");
-    if (ver === "v1" && sig === expected) return true;
-  }
-  return false;
 }

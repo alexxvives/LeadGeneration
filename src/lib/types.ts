@@ -123,7 +123,8 @@ export type OutreachStatus =
   | "sending"
   | "rejected" // verify undeliverable cleanup (not a human "reject draft")
   | "sent"
-  | "failed"; // transport error — retry via Send
+  | "failed" // transport error — retry via Send
+  | "uncertain"; // maybe delivered (SMTP timeout after DATA) — never auto-retry
 
 /**
  * Post-send delivery outcome. Manual stub today; Resend/SMTP webhooks can write

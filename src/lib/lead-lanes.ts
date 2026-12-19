@@ -32,7 +32,8 @@ export function isOutreachReadyStatus(
     status === "draft" ||
     status === "approved" ||
     status === "sending" ||
-    status === "failed"
+    status === "failed" ||
+    status === "uncertain"
   );
 }
 

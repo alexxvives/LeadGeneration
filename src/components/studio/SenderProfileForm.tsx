@@ -131,10 +131,13 @@ function withCanonicalTemplate(
     pitch: string;
     previewLang: OutreachLang;
     signature?: string;
+    /** Live typing must keep spaces; trim only on blur/save. */
+    trim?: boolean;
   },
 ): OutreachProfile {
-  const subject = opts.subject.trim();
-  const pitch = opts.pitch.trim();
+  const trim = opts.trim !== false;
+  const subject = trim ? opts.subject.trim() : opts.subject;
+  const pitch = trim ? opts.pitch.trim() : opts.pitch;
   const prev = canonicalTemplateSource(profile);
   // Keep the existing source slot stable while editing. Only detect language
   // for a brand-new empty template (never from the preview flag).
@@ -148,8 +151,8 @@ function withCanonicalTemplate(
     templateLang: opts.previewLang,
     signature: opts.signature ?? profile.signature,
     subjectTemplate: subject,
-    subjects: subject ? { [lang]: subject } : {},
-    pitches: pitch ? { [lang]: pitch } : {},
+    subjects: subject.trim() ? { [lang]: subject } : {},
+    pitches: pitch.trim() ? { [lang]: pitch } : {},
   };
 }
 
@@ -612,6 +615,7 @@ export function SenderProfileForm() {
                     subject: e.target.value,
                     pitch: pitchValue,
                     previewLang,
+                    trim: false,
                   }),
                   "subject",
                 );
@@ -691,6 +695,7 @@ export function SenderProfileForm() {
                     subject: subjectValue,
                     pitch: html,
                     previewLang,
+                    trim: false,
                   }),
                   "pitch",
                 );

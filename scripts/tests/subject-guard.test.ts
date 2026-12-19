@@ -65,7 +65,7 @@ const stubLead = (company: string): Lead =>
     location: null,
     emails: [],
     phones: [],
-  }) as Lead;
+  }) as unknown as Lead;
 
 assert.equal(
   applySubjectTemplate("Propuesta para {company}", stubLead("Farmacia Encants Sagrada Familia")),

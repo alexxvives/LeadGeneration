@@ -15,7 +15,9 @@ export function outreachToAfterLeadEmailEdit(
   prevEmails: string[],
   nextEmails: string[],
 ): string | null | undefined {
-  if (status === "sent" || status === "sending") return undefined;
+  if (status === "sent" || status === "sending" || status === "uncertain") {
+    return undefined;
+  }
   const to = norm(currentTo);
   if (!to) return undefined;
   const next = nextEmails.map((e) => e.trim()).filter(Boolean);

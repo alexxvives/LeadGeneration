@@ -100,7 +100,7 @@ July root `AUDIT_REPORT.md` is superseded for prioritization (many P0s fixed).
 | HYG-4 | Full-table dedupe on search/import (PERF-02) | todo | P1 |
 | HYG-5 | Async search queue (PERF-01) | todo | P1 |
 | HYG-6 | Strip Pro/Gmail + Zeruh alias (SEND-01) | done | ADR 0026 |
-| HYG-7 | Conditional quota gate + encrypt BYO keys (SEND-02, SEC-01) | todo | P2 |
+| HYG-7 | Conditional quota gate + encrypt BYO keys (SEND-02, SEC-01) | done | Wave 1: SMTP pool skips Resend meter; `enc:v1:` at rest |
 | HYG-8 | `NODE_ENV` only via config.ts (LAY-03) | done | `env.isProduction()` |
 
 ---

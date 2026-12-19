@@ -34,6 +34,7 @@ import type { SmtpMailbox } from "@/lib/email/mailbox-pool";
 import type { LeadListFilter, LeadRepository } from "./index";
 import { LOCAL_WORKSPACE_ID } from "./index";
 import { normalizeLookupEmail } from "@/lib/email/address";
+import { openSecret, sealSecret } from "@/lib/email/secret-at-rest";
 
 /**
  * Minimal D1 type stubs — keeps this file type-safe without adding
@@ -420,15 +421,15 @@ function rowToWorkspace(r: WorkspaceRow): Workspace {
     fromEmail: r.from_email ?? null,
     replyTo: r.reply_to ?? null,
     physicalAddress: r.physical_address ?? null,
-    resendApiKey: r.resend_api_key ?? null,
+    resendApiKey: openSecret(r.resend_api_key ?? null),
     resendWebhookId: r.resend_webhook_id ?? null,
-    resendWebhookSecret: r.resend_webhook_secret ?? null,
-    mailerooApiKey: r.maileroo_api_key ?? null,
+    resendWebhookSecret: openSecret(r.resend_webhook_secret ?? null),
+    mailerooApiKey: openSecret(r.maileroo_api_key ?? null),
     smtpHost: r.smtp_host ?? null,
     smtpPort:
       typeof r.smtp_port === "number" && r.smtp_port > 0 ? r.smtp_port : null,
     smtpUser: r.smtp_user ?? null,
-    smtpPass: r.smtp_pass ?? null,
+    smtpPass: openSecret(r.smtp_pass ?? null),
     easyEmailProvider: normalizeEasyEmailProvider(r.easy_email_provider),
     preferredSendPath:
       r.preferred_send_path === "easy" || r.preferred_send_path === "pro"
@@ -439,7 +440,7 @@ function rowToWorkspace(r: WorkspaceRow): Workspace {
     findLeadsEnabled: !isSqliteOff(r.find_leads_enabled),
     connectedMailbox: parseConnectedMailbox(r.connected_mailbox_json),
     outreachProfilesJson: r.outreach_profiles_json ?? null,
-    profileSendSettingsJson: r.profile_send_settings_json ?? null,
+    profileSendSettingsJson: openSecret(r.profile_send_settings_json ?? null),
   };
 }
 
@@ -773,16 +774,16 @@ export class D1Store implements LeadRepository {
     if ("fromEmail" in patch) row.from_email = patch.fromEmail ?? null;
     if ("replyTo" in patch) row.reply_to = patch.replyTo ?? null;
     if ("physicalAddress" in patch) row.physical_address = patch.physicalAddress ?? null;
-    if ("resendApiKey" in patch) row.resend_api_key = patch.resendApiKey ?? null;
+    if ("resendApiKey" in patch) row.resend_api_key = sealSecret(patch.resendApiKey);
     if ("resendWebhookId" in patch) row.resend_webhook_id = patch.resendWebhookId ?? null;
     if ("resendWebhookSecret" in patch) {
-      row.resend_webhook_secret = patch.resendWebhookSecret ?? null;
+      row.resend_webhook_secret = sealSecret(patch.resendWebhookSecret);
     }
-    if ("mailerooApiKey" in patch) row.maileroo_api_key = patch.mailerooApiKey ?? null;
+    if ("mailerooApiKey" in patch) row.maileroo_api_key = sealSecret(patch.mailerooApiKey);
     if ("smtpHost" in patch) row.smtp_host = patch.smtpHost ?? null;
     if ("smtpPort" in patch) row.smtp_port = patch.smtpPort ?? null;
     if ("smtpUser" in patch) row.smtp_user = patch.smtpUser ?? null;
-    if ("smtpPass" in patch) row.smtp_pass = patch.smtpPass ?? null;
+    if ("smtpPass" in patch) row.smtp_pass = sealSecret(patch.smtpPass);
     if ("easyEmailProvider" in patch) {
       row.easy_email_provider = normalizeEasyEmailProvider(patch.easyEmailProvider);
     }
@@ -804,7 +805,7 @@ export class D1Store implements LeadRepository {
       row.outreach_profiles_json = patch.outreachProfilesJson ?? null;
     }
     if ("profileSendSettingsJson" in patch) {
-      row.profile_send_settings_json = patch.profileSendSettingsJson ?? null;
+      row.profile_send_settings_json = sealSecret(patch.profileSendSettingsJson);
     }
 
     if (Object.keys(row).length === 0) return this.getWorkspace(id);
@@ -1237,26 +1238,31 @@ export class D1Store implements LeadRepository {
       .run();
     // Conditional upsert: only overwrite our own row or an expired one, so two
     // users starting a bulk action at once can't both win.
-    const res = await this.db
-      .prepare(
-        `INSERT INTO board_locks (board_id, user_id, user_name, kind, locked_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(board_id) DO UPDATE SET
-           user_id = excluded.user_id,
-           user_name = excluded.user_name,
-           kind = excluded.kind,
-           locked_at = excluded.locked_at,
-           expires_at = excluded.expires_at
-         WHERE board_locks.user_id = excluded.user_id OR board_locks.expires_at <= ?`,
-      )
-      .bind(lock.boardId, lock.userId, lock.userName, lock.kind ?? null, lock.lockedAt, lock.expiresAt, nowIso)
-      .run();
+    const tryWrite = () =>
+      this.db
+        .prepare(
+          `INSERT INTO board_locks (board_id, user_id, user_name, kind, locked_at, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(board_id) DO UPDATE SET
+             user_id = excluded.user_id,
+             user_name = excluded.user_name,
+             kind = excluded.kind,
+             locked_at = excluded.locked_at,
+             expires_at = excluded.expires_at
+           WHERE board_locks.user_id = excluded.user_id OR board_locks.expires_at <= ?`,
+        )
+        .bind(lock.boardId, lock.userId, lock.userName, lock.kind ?? null, lock.lockedAt, lock.expiresAt, nowIso)
+        .run();
+    const res = await tryWrite();
     if (res.meta.changes > 0) return null;
     const holder = await this.getBoardLock(lock.boardId);
     if (holder && holder.userId !== lock.userId) return holder;
-    // Holder vanished between the two statements — take it.
-    await this.upsertBoardLock(lock);
-    return null;
+    // Holder vanished between the two statements — retry the conditional write.
+    // Never fall back to unconditional upsertBoardLock (that can steal a lock
+    // another user acquired in the gap).
+    const retry = await tryWrite();
+    if (retry.meta.changes > 0) return null;
+    return (await this.getBoardLock(lock.boardId)) ?? holder;
   }
 
   async renewBoardLock(boardId: string, userId: string, expiresAt: string): Promise<boolean> {
@@ -2393,16 +2399,21 @@ export class D1Store implements LeadRepository {
     ids: string[],
   ): Promise<Record<string, number>> {
     if (ids.length === 0) return {};
-    const marks = ids.map(() => "?").join(",");
-    const { results } = await this.db
-      .prepare(
-        `SELECT mailbox_id, count FROM smtp_mailbox_daily
-         WHERE day = ? AND mailbox_id IN (${marks})`,
-      )
-      .bind(day, ...ids)
-      .all<{ mailbox_id: string; count: number }>();
     const out: Record<string, number> = {};
-    for (const r of results) out[r.mailbox_id] = r.count;
+    // D1 caps bound parameters at 100; keep chunks well under that (day + ids).
+    const CHUNK = 50;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const chunk = ids.slice(i, i + CHUNK);
+      const marks = chunk.map(() => "?").join(",");
+      const { results } = await this.db
+        .prepare(
+          `SELECT mailbox_id, count FROM smtp_mailbox_daily
+           WHERE day = ? AND mailbox_id IN (${marks})`,
+        )
+        .bind(day, ...chunk)
+        .all<{ mailbox_id: string; count: number }>();
+      for (const r of results) out[r.mailbox_id] = r.count;
+    }
     return out;
   }
 
@@ -2475,7 +2486,8 @@ export class D1Store implements LeadRepository {
            AND (
              status IN ('draft', 'approved', 'failed')
              OR (status = 'sending' AND updated_at < ?)
-           )`,
+           )
+           AND status != 'uncertain'`,
       )
       .bind(now, id, this.workspaceId, stuckBefore)
       .run();
@@ -2764,6 +2776,24 @@ export class D1Store implements LeadRepository {
     stmts.push(
       this.db
         .prepare(`DELETE FROM boards WHERE workspace_id = ?`)
+        .bind(this.workspaceId),
+    );
+    stmts.push(
+      this.db
+        .prepare(
+          `DELETE FROM smtp_mailbox_daily WHERE mailbox_id IN
+           (SELECT id FROM smtp_mailboxes WHERE workspace_id = ?)`,
+        )
+        .bind(this.workspaceId),
+    );
+    stmts.push(
+      this.db
+        .prepare(`DELETE FROM smtp_mailboxes WHERE workspace_id = ?`)
+        .bind(this.workspaceId),
+    );
+    stmts.push(
+      this.db
+        .prepare(`DELETE FROM idempotency_keys WHERE workspace_id = ?`)
         .bind(this.workspaceId),
     );
     if (stmts.length > 0) {

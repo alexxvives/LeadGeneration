@@ -43,6 +43,16 @@ export async function POST(req: Request) {
   const db = getDb(binding);
   const priceIds = env.stripePriceIds();
 
+  // Dedupe Stripe retries of the same event.id (at-least-once delivery).
+  const claimed = await db.claimIdempotencyKey(
+    `stripe:${event.id}`,
+    "stripe_webhook",
+    7 * 24 * 60 * 60_000,
+  );
+  if (!claimed) {
+    return NextResponse.json({ received: true, duplicate: true });
+  }
+
   async function applyPlan(
     customerId: string | null,
     planId: PlanId,

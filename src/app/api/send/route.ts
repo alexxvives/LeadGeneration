@@ -36,7 +36,13 @@ export async function POST(req: Request) {
         result.error?.includes("already") ||
         result.error?.includes("in progress") ||
         result.error?.includes("not ready");
-      const status = result.rateLimited ? 429 : conflict ? 409 : 400;
+      const status = result.forbidden
+        ? 403
+        : result.rateLimited
+          ? 429
+          : conflict
+            ? 409
+            : 400;
       return NextResponse.json(
         {
           ...result,

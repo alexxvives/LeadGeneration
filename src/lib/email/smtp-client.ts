@@ -115,6 +115,7 @@ class Session {
   constructor(
     public socket: SmtpSocket,
     private timeoutMs: number,
+    private phase: { current: SmtpError["phase"] },
   ) {
     this.reader = socket.readable.getReader();
     this.writer = socket.writable.getWriter();
@@ -137,13 +138,15 @@ class Session {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, rej) => {
       timer = setTimeout(
-        () => rej(new SmtpError("SMTP server timed out", "connect")),
+        () => rej(new SmtpError("SMTP server timed out", this.phase.current)),
         this.timeoutMs,
       );
     });
     try {
       const r = await Promise.race([this.reader.read(), timeout]);
-      if (r.done) throw new SmtpError("SMTP connection closed unexpectedly", "connect");
+      if (r.done) {
+        throw new SmtpError("SMTP connection closed unexpectedly", this.phase.current);
+      }
       return dec.decode(r.value, { stream: true });
     } finally {
       if (timer) clearTimeout(timer);
@@ -193,11 +196,15 @@ function fail(r: Reply, phase: SmtpError["phase"], what: string): never {
 }
 
 /** Send one message. Resolves with the server's final reply text. */
-async function smtpSendInner(opts: SmtpSendOptions): Promise<{ reply: string }> {
+async function smtpSendInner(
+  opts: SmtpSendOptions,
+  phase: { current: SmtpError["phase"] },
+): Promise<{ reply: string }> {
   const mailFrom = assertAddress(opts.mailFrom);
   const rcptTo = assertAddress(opts.rcptTo);
   const connect = opts.connect ?? workersConnect;
   const implicitTls = opts.port === 465;
+  phase.current = "connect";
   let socket: SmtpSocket;
   try {
     socket = await connect(opts.host, opts.port, implicitTls ? "on" : "starttls");
@@ -207,26 +214,31 @@ async function smtpSendInner(opts: SmtpSendOptions): Promise<{ reply: string }> 
       "connect",
     );
   }
-  const s = new Session(socket, opts.timeoutMs ?? 20_000);
+  const s = new Session(socket, opts.timeoutMs ?? 20_000, phase);
   const helo = opts.heloName?.replace(/[^a-zA-Z0-9.-]/g, "") || "hermes.local";
   try {
+    phase.current = "greeting";
     const greet = await s.reply();
     if (greet.code !== 220) fail(greet, "greeting", "SMTP greeting");
 
+    phase.current = "ehlo";
     let ehlo = await s.cmd(`EHLO ${helo}`);
     if (ehlo.code !== 250) fail(ehlo, "ehlo", "EHLO rejected");
 
     if (!implicitTls) {
+      phase.current = "tls";
       if (!ehlo.lines.some((l) => /^STARTTLS\b/i.test(l))) {
         throw new SmtpError("Server does not offer STARTTLS", "tls");
       }
       const st = await s.cmd("STARTTLS");
       if (st.code !== 220) fail(st, "tls", "STARTTLS rejected");
       s.upgradeTls();
+      phase.current = "ehlo";
       ehlo = await s.cmd(`EHLO ${helo}`);
       if (ehlo.code !== 250) fail(ehlo, "ehlo", "EHLO rejected after TLS");
     }
 
+    phase.current = "auth";
     const mechs = ehlo.lines
       .filter((l) => /^AUTH\b/i.test(l))
       .join(" ")
@@ -246,14 +258,17 @@ async function smtpSendInner(opts: SmtpSendOptions): Promise<{ reply: string }> 
       throw new SmtpError("Server offers no supported AUTH method (PLAIN/LOGIN)", "auth");
     }
 
+    phase.current = "envelope";
     const mf = await s.cmd(`MAIL FROM:<${mailFrom}>`);
     if (mf.code !== 250) fail(mf, "envelope", "Sender rejected");
     const rt = await s.cmd(`RCPT TO:<${rcptTo}>`);
     if (rt.code !== 250 && rt.code !== 251) fail(rt, "envelope", "Recipient rejected");
+    phase.current = "data";
     const d = await s.cmd("DATA");
     if (d.code !== 354) fail(d, "data", "DATA rejected");
 
     await s.write(dotStuff(opts.message));
+    phase.current = "data-end";
     let done: Reply;
     try {
       done = await s.reply();
@@ -275,15 +290,24 @@ async function smtpSendInner(opts: SmtpSendOptions): Promise<{ reply: string }> 
 export async function smtpSend(
   opts: SmtpSendOptions & { totalTimeoutMs?: number },
 ): Promise<{ reply: string }> {
+  const phase: { current: SmtpError["phase"] } = { current: "connect" };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, rej) => {
     timer = setTimeout(
-      () => rej(new SmtpError("SMTP exchange timed out", "connect")),
+      () =>
+        rej(
+          new SmtpError(
+            phase.current === "data-end"
+              ? "SMTP exchange timed out after DATA; the message may have been delivered"
+              : "SMTP exchange timed out",
+            phase.current,
+          ),
+        ),
       opts.totalTimeoutMs ?? 45_000,
     );
   });
   try {
-    return await Promise.race([smtpSendInner(opts), limit]);
+    return await Promise.race([smtpSendInner(opts, phase), limit]);
   } finally {
     if (timer) clearTimeout(timer);
   }

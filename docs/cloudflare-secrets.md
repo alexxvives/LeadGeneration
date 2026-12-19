@@ -70,6 +70,15 @@ Workers AI itself uses the `AI` binding in `wrangler.jsonc` — **no secret**.
 
 **Do not set `SMOKE_API_KEY` in production** — it bypasses auth for the smoke harness.
 
+Optional routine token for `POST /api/boards/:id/find-emails`:
+
+| Secret | Purpose |
+|--------|---------|
+| `EMAIL_FINDER_TOKEN` | Bearer token for unattended finder batches |
+| `EMAIL_FINDER_WORKSPACE_ID` | When set, the token may only touch boards in that workspace. Leave unset to keep existing unscoped routine calls working. |
+
+BYO Resend / Maileroo / SMTP secrets are stored encrypted at rest (`enc:v1:` via `AUTH_SECRET`). Existing plaintext D1 values still decrypt as plaintext on read.
+
 ## Verify (safe — names only)
 
 ```bash

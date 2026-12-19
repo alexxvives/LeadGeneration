@@ -1542,7 +1542,7 @@ export function Studio() {
               ? "rejected"
               : outreach.status === "sent"
                 ? "sent"
-                : outreach.status === "failed"
+                : outreach.status === "failed" || outreach.status === "uncertain"
                   ? "failed"
                   : "queued";
         patchLeadLocal(leadId, {

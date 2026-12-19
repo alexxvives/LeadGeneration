@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getD1Binding } from "@/lib/cf";
 import { getGeocodeCache, setGeocodeCache } from "@/lib/geocode-cache";
+import { getCtx } from "@/lib/request-context";
+import { isAuthError } from "@/lib/errors";
 
 /**
  * Server-side geocoding proxy.
@@ -25,8 +27,17 @@ export type LocationSuggestion = {
 
 type Coords = { lat: number; lng: number };
 /** Process-local hot cache (demo / within one isolate). */
+const CACHE_CAP = 200;
 const coordCache = new Map<string, Coords | null>();
 const suggestCache = new Map<string, LocationSuggestion[]>();
+
+function cacheSet<K, V>(map: Map<K, V>, key: K, value: V): void {
+  if (map.size >= CACHE_CAP && !map.has(key)) {
+    const first = map.keys().next().value;
+    if (first !== undefined) map.delete(first);
+  }
+  map.set(key, value);
+}
 
 const NOMINATIM_HEADERS = {
   Accept: "application/json",
@@ -54,6 +65,15 @@ function photonLabel(p: PhotonFeature["properties"]): string {
 }
 
 export async function GET(req: Request) {
+  try {
+    await getCtx();
+  } catch (err) {
+    if (isAuthError(err)) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    throw err;
+  }
+
   const params = new URL(req.url).searchParams;
   const q = params.get("q")?.trim() ?? "";
   const suggest = params.get("suggest") === "1";
@@ -74,7 +94,7 @@ export async function GET(req: Request) {
         signal: AbortSignal.timeout(8_000),
       });
       if (!res.ok) {
-        suggestCache.set(key, []);
+        cacheSet(suggestCache, key, []);
         return NextResponse.json({ suggestions: [] });
       }
       const data = (await res.json()) as { features: PhotonFeature[] };
@@ -89,10 +109,10 @@ export async function GET(req: Request) {
         suggestions.push({ label, value: label, lat, lng });
       }
 
-      suggestCache.set(key, suggestions);
+      cacheSet(suggestCache, key, suggestions);
       return NextResponse.json({ suggestions });
     } catch {
-      suggestCache.set(key, []);
+      cacheSet(suggestCache, key, []);
       return NextResponse.json({ suggestions: [] });
     }
   }
@@ -105,7 +125,7 @@ export async function GET(req: Request) {
   const d1 = await getD1Binding();
   const durable = await getGeocodeCache(d1, key);
   if (durable !== undefined) {
-    coordCache.set(key, durable);
+    cacheSet(coordCache, key, durable);
     return NextResponse.json({ coords: durable });
   }
 
@@ -116,7 +136,7 @@ export async function GET(req: Request) {
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) {
-      coordCache.set(key, null);
+      cacheSet(coordCache, key, null);
       await setGeocodeCache(d1, key, null);
       return NextResponse.json({ coords: null });
     }
@@ -124,11 +144,11 @@ export async function GET(req: Request) {
     const coords = data[0]
       ? { lat: Number(data[0].lat), lng: Number(data[0].lon) }
       : null;
-    coordCache.set(key, coords);
+    cacheSet(coordCache, key, coords);
     await setGeocodeCache(d1, key, coords);
     return NextResponse.json({ coords });
   } catch {
-    coordCache.set(key, null);
+    cacheSet(coordCache, key, null);
     await setGeocodeCache(d1, key, null);
     return NextResponse.json({ coords: null });
   }

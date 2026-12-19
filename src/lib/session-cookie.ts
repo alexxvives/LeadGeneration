@@ -61,6 +61,20 @@ function serializeCookie(
   return parts.join("; ");
 }
 
+/** Expire every Auth.js session cookie variant on this response. */
+export function clearSessionCookies(req: Request, res: NextResponse): void {
+  const secure = preferSecureCookies(req);
+  for (const name of allSessionCookieNames(secure)) {
+    res.headers.append(
+      "Set-Cookie",
+      serializeCookie(name, "", {
+        maxAge: 0,
+        secure: name.startsWith("__Secure-") || name.startsWith("__Host-"),
+      }),
+    );
+  }
+}
+
 /**
  * Clear every Auth.js session cookie variant, then set a fresh JWT for
  * `identity`. Used when client-side signIn/signOut cannot replace an existing
@@ -82,15 +96,7 @@ export async function setSessionCookie(
   const secret = env.authSecret();
 
   // Prefer raw Set-Cookie append — NextResponse.cookies can collapse multiples.
-  for (const name of allSessionCookieNames(secure)) {
-    res.headers.append(
-      "Set-Cookie",
-      serializeCookie(name, "", {
-        maxAge: 0,
-        secure: name.startsWith("__Secure-") || name.startsWith("__Host-"),
-      }),
-    );
-  }
+  clearSessionCookies(req, res);
 
   const jwt = await encode({
     token: {

@@ -418,8 +418,10 @@ Outreach stay mounted after first visit so switching back is instant.
 ## 6. Guardrails baked into the flow
 
 - `sendApprovedOutreach` claims `draft`/`approved`/`failed` (returns 409 if
-  already sent, in flight, or not ready). There is no separate Approve
-  step — the Send click is the gate (ADR 0029).
+  already sent, in flight, or not ready). An `uncertain` row after an SMTP
+  timeout past DATA is never auto-retried. There is no separate Approve
+  step — the Send click is the gate (ADR 0029). Shared-board editors send
+  against the board owner's workspace; viewers get 403.
 - Rate limiter blocks bursts (429) and protects deliverability.
 - Contact-form automation (`/api/contact-form`) is a stub: 403 unless the
   off-by-default flag is set, and even then it only *simulates*.

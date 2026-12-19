@@ -1,6 +1,9 @@
 /**
  * Lightweight pitch formatting: HTML subset in the editor → HTML in drafts/send
  * (with plain-text fallback). Allowed tags: b/strong, i/em, u, ul/ol/li, br, div/p.
+ *
+ * Sanitization uses a strict allowlist tokenizer on every runtime (browser,
+ * Node, Cloudflare Workers). There is no regex fallback that can leak tags.
  */
 
 const ALLOWED = new Set([
@@ -16,6 +19,51 @@ const ALLOWED = new Set([
   "DIV",
   "P",
   "SPAN",
+]);
+
+/** Tags whose inner HTML is discarded entirely (not unwrapped). */
+const DROP_CONTENT = new Set([
+  "SCRIPT",
+  "STYLE",
+  "NOSCRIPT",
+  "TEMPLATE",
+  "TEXTAREA",
+  "TITLE",
+  "XMP",
+  "IFRAME",
+  "OBJECT",
+  "EMBED",
+  "SVG",
+  "MATH",
+  "VIDEO",
+  "AUDIO",
+  "CANVAS",
+  "HEAD",
+  "LINK",
+  "META",
+  "BASE",
+  "FORM",
+  "INPUT",
+  "BUTTON",
+  "SELECT",
+  "OPTION",
+]);
+
+const VOID_TAGS = new Set([
+  "AREA",
+  "BASE",
+  "BR",
+  "COL",
+  "EMBED",
+  "HR",
+  "IMG",
+  "INPUT",
+  "LINK",
+  "META",
+  "PARAM",
+  "SOURCE",
+  "TRACK",
+  "WBR",
 ]);
 
 export function looksLikeHtml(input: string): boolean {
@@ -46,112 +94,160 @@ function tidyBreaks(html: string): string {
     .trim();
 }
 
+type HtmlNode =
+  | { type: "text"; value: string }
+  | { type: "el"; tag: string; children: HtmlNode[] };
+
+function decodeBasicEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
+}
+
+/**
+ * Tokenize a HTML fragment into a tree. Attributes are discarded. Unknown
+ * tags are kept as nodes so the walker can unwrap them; DROP_CONTENT tags
+ * never contribute children.
+ */
+function parseHtmlFragment(html: string): HtmlNode[] {
+  const root: HtmlNode[] = [];
+  const stack: { tag: string; children: HtmlNode[] }[] = [
+    { tag: "ROOT", children: root },
+  ];
+  const current = () => stack[stack.length - 1]!;
+
+  const pushText = (raw: string) => {
+    if (!raw) return;
+    current().children.push({ type: "text", value: decodeBasicEntities(raw) });
+  };
+
+  let i = 0;
+  const n = html.length;
+  while (i < n) {
+    const lt = html.indexOf("<", i);
+    if (lt === -1) {
+      pushText(html.slice(i));
+      break;
+    }
+    if (lt > i) pushText(html.slice(i, lt));
+
+    if (html.startsWith("<!--", lt)) {
+      const end = html.indexOf("-->", lt + 4);
+      i = end === -1 ? n : end + 3;
+      continue;
+    }
+    if (html.startsWith("<!", lt) || html.startsWith("<?", lt)) {
+      const end = html.indexOf(">", lt + 2);
+      i = end === -1 ? n : end + 1;
+      continue;
+    }
+
+    const close = html[lt + 1] === "/";
+    const nameStart = close ? lt + 2 : lt + 1;
+    const nameMatch = /^[A-Za-z][A-Za-z0-9:-]*/.exec(html.slice(nameStart));
+    if (!nameMatch) {
+      pushText("<");
+      i = lt + 1;
+      continue;
+    }
+    const tag = nameMatch[0]!.toUpperCase();
+    const tagEnd = html.indexOf(">", nameStart + nameMatch[0]!.length);
+    if (tagEnd === -1) {
+      pushText(html.slice(lt));
+      break;
+    }
+    const rawTag = html.slice(lt, tagEnd + 1);
+    const selfClosing = /\/\s*>$/.test(rawTag) || VOID_TAGS.has(tag);
+    i = tagEnd + 1;
+
+    if (close) {
+      for (let s = stack.length - 1; s >= 1; s--) {
+        if (stack[s]!.tag === tag) {
+          stack.length = s;
+          break;
+        }
+      }
+      continue;
+    }
+
+    if (DROP_CONTENT.has(tag)) {
+      if (!selfClosing) {
+        const closer = new RegExp(`</${tag}\\s*>`, "i");
+        const rest = html.slice(i);
+        const m = closer.exec(rest);
+        i = m ? i + m.index + m[0].length : n;
+      }
+      continue;
+    }
+
+    const node: HtmlNode = { type: "el", tag, children: [] };
+    current().children.push(node);
+    if (!selfClosing) stack.push({ tag, children: node.children });
+  }
+  return root;
+}
+
+function walkChildren(nodes: HtmlNode[]): string {
+  let out = "";
+  let prev = "";
+  for (const node of nodes) {
+    const chunk = walk(node);
+    if (!chunk) continue;
+    const block = node.type === "el" && (node.tag === "DIV" || node.tag === "P");
+    if (
+      block &&
+      prev &&
+      !/(?:<br\s*\/?>\s*)$/i.test(prev) &&
+      !/^<(?:ul|ol|li)\b/i.test(chunk)
+    ) {
+      out += "<br>";
+    }
+    out += chunk;
+    prev = chunk;
+  }
+  return out;
+}
+
+function walk(node: HtmlNode): string {
+  if (node.type === "text") {
+    // Re-escape so decoded `&lt;img…&gt;` cannot become live markup.
+    return escapeHtml(node.value);
+  }
+  if (!ALLOWED.has(node.tag)) {
+    return walkChildren(node.children);
+  }
+  if (node.tag === "BR") return "<br>";
+  const inner = walkChildren(node.children);
+  const t = node.tag.toLowerCase();
+  if (t === "span") return inner;
+  if (t === "div" || t === "p") {
+    if (!inner.trim()) return "<br>";
+    return `${inner}<br>`;
+  }
+  if (t === "li") return `<li>${inner}</li>`;
+  return `<${t}>${inner}</${t}>`;
+}
+
 /**
  * Strip unsafe tags; keep a small formatting subset.
  * Block elements (div/p) become content + <br> so Word/Docs pastes keep line breaks.
- * Styles (background, color) are dropped — tags are rebuilt without attributes.
+ * Styles and attributes are dropped — tags are rebuilt without attributes.
  */
 export function sanitizePitchHtml(html: string): string {
-  if (typeof DOMParser === "undefined") {
-    return tidyBreaks(
-      html
-        .replace(/<script[\s\S]*?<\/script>/gi, "")
-        .replace(/on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-        .replace(/\s(?:style|class|bgcolor|color)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-        .replace(/<\/?(div|p)[^>]*>/gi, "<br>")
-        .replace(/(?:<br\s*\/?>\s*){3,}/gi, "<br><br>"),
-    );
-  }
-  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
-  const root = doc.body.firstElementChild;
-  if (!root) return "";
-
-  /**
-   * contenteditable often keeps the first line as a bare text node, then wraps
-   * later lines in <div>/<p>. Without a break before those blocks, the preview
-   * concatenates ("Hello!Next sentence"). Empty blocks are blank lines.
-   */
-  const walkChildren = (parent: Element): string => {
-    let out = "";
-    let prev = "";
-    for (const node of Array.from(parent.childNodes)) {
-      const chunk = walk(node);
-      if (!chunk) continue;
-      const block =
-        node.nodeType === Node.ELEMENT_NODE &&
-        ["DIV", "P"].includes((node as Element).tagName);
-      if (
-        block &&
-        prev &&
-        !/(?:<br\s*\/?>\s*)$/i.test(prev) &&
-        !/^<(?:ul|ol|li)\b/i.test(chunk)
-      ) {
-        out += "<br>";
-      }
-      out += chunk;
-      prev = chunk;
-    }
-    return out;
-  };
-
-  const walk = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      // textContent decodes entities — re-escape so `&lt;img…&gt;` cannot
-      // become live markup in the sanitizer output (stored XSS / email HTML).
-      return escapeHtml(node.textContent ?? "");
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return "";
-    const el = node as Element;
-    const tag = el.tagName;
-    if (!ALLOWED.has(tag)) {
-      return walkChildren(el);
-    }
-    if (tag === "BR") return "<br>";
-    const inner = walkChildren(el);
-    const t = tag.toLowerCase();
-    // Unwrap spans (incl. editor-only placeholder tints) — never persist them.
-    if (t === "span") return inner;
-    // Preserve line breaks from pasted / contenteditable block containers.
-    if (t === "div" || t === "p") {
-      // Empty block = intentional blank line (Enter on empty line).
-      if (!inner.trim()) return "<br>";
-      return `${inner}<br>`;
-    }
-    if (t === "li") return `<li>${inner}</li>`;
-    return `<${t}>${inner}</${t}>`;
-  };
-
-  return tidyBreaks(walkChildren(root));
+  return tidyBreaks(walkChildren(parseHtmlFragment(html)));
 }
 
 /**
  * Normalize pitch/body for draft storage + send: sanitize HTML, or wrap plain.
- * Server-side (no DOMParser) keeps a conservative tag strip.
  */
 export function normalizePitchHtml(input: string): string {
   const raw = input.replace(/\r\n/g, "\n").trim();
   if (!raw) return "";
   if (!looksLikeHtml(raw)) return plainToHtmlFragment(raw);
-  if (typeof DOMParser !== "undefined") return sanitizePitchHtml(raw);
-  // Workers / Node: decode entities so encoded tags become real tags and get
-  // stripped; then escape text between remaining (allowed) tags.
-  const decoded = raw
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"');
-  const stripped = decoded
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/\s(?:style|class|bgcolor|color)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/<\/?(?!\/?(?:b|strong|i|em|u|ul|ol|li|br|p)\b)[a-z][^>]*>/gi, "")
-    .replace(/<\/p>\s*<p[^>]*>/gi, "<br><br>")
-    .replace(/<\/?p[^>]*>/gi, "<br>");
-  const escaped = stripped.replace(
-    /(^|>)([^<]*)/g,
-    (_m, boundary: string, text: string) => boundary + escapeHtml(text),
-  );
-  return tidyBreaks(escaped);
+  return sanitizePitchHtml(raw);
 }
 
 /** Convert pitch HTML (or legacy plain) to email-safe plain text. */

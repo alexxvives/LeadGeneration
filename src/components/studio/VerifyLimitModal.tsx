@@ -44,7 +44,7 @@ export function VerifyLimitModal({
           Your {plan.name} plan includes{" "}
           <span className="font-medium text-mist-100">{plan.verifiesPerDay}</span>{" "}
           email checks per day. You&apos;ve hit that limit — no more verifications
-          until tomorrow (resets at midnight UTC).
+          until tomorrow (resets at midnight Europe/Madrid).
         </p>
         <p className="mt-3 text-sm text-mist-500">
           You can still send with verify turned off in Settings, or wait for the

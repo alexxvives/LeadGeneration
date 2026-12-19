@@ -85,14 +85,17 @@ export function SendSetupPanel({
   const [testOk, setTestOk] = useState<boolean | null>(null);
   const [loadingSend, setLoadingSend] = useState(false);
   const loadSeq = useRef(0);
+  const loadedProfileId = useRef<string | null>(null);
 
   const applyLocalProfile = useCallback(() => {
     const store = loadOutreachProfiles();
     const active =
       store.profiles.find((p) => p.id === store.activeId) ?? store.profiles[0];
-    setProfileId(active?.id ?? null);
-    setProfileName(active?.name?.trim() || "Profile");
-    return active?.id ?? null;
+    const nextId = active?.id ?? null;
+    const nextName = active?.name?.trim() || "Profile";
+    setProfileId((prev) => (prev === nextId ? prev : nextId));
+    setProfileName((prev) => (prev === nextName ? prev : nextName));
+    return nextId;
   }, []);
 
   const loadSendForProfile = useCallback(
@@ -131,6 +134,7 @@ export function SendSetupPanel({
 
   useEffect(() => {
     const id = applyLocalProfile();
+    loadedProfileId.current = id;
     void loadSendForProfile(id);
     // Ensure workspace prefers Easy (Pro mailbox path removed from product UI).
     void fetch("/api/workspace/settings", {
@@ -147,6 +151,10 @@ export function SendSetupPanel({
   useEffect(() => {
     const onChange = () => {
       const id = applyLocalProfile();
+      // Template keystrokes persist the profile store and fire this event.
+      // Reloading send settings on every save flashed "Loading send settings…".
+      if (id === loadedProfileId.current) return;
+      loadedProfileId.current = id;
       void loadSendForProfile(id);
     };
     window.addEventListener(OUTREACH_PROFILE_CHANGE_EVENT, onChange);
@@ -259,9 +267,10 @@ export function SendSetupPanel({
       <div className="rounded-xl2 border border-white/10 p-5">
         <h3 className="text-sm font-semibold text-mist-100">Send a test email</h3>
         <p className="mt-1 text-xs text-mist-500">
-          Uses the active profile&apos;s Easy setup (Resend, Maileroo, or SMTP)
-          {profileName ? ` · ${profileName}` : ""}. Enter any inbox to confirm
-          delivery.
+          Sends the active profile&apos;s real pitch (subject, body, signature,
+          placeholders filled with a sample or board lead)
+          {profileName ? ` · ${profileName}` : ""}. Falls back to a short
+          connectivity check only when no pitch is saved yet.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <input

@@ -77,6 +77,10 @@ async function sendWithResendKey(
   try {
     const { Resend } = await import("resend");
     const resend = new Resend(apiKey);
+    const unsubTarget = opts.replyTo || opts.from;
+    const unsubMailto = unsubTarget.includes("<")
+      ? unsubTarget.replace(/^.*<([^>]+)>.*$/, "$1")
+      : unsubTarget;
     const { data, error } = await resend.emails.send({
       from: opts.from,
       to: opts.to,
@@ -85,6 +89,9 @@ async function sendWithResendKey(
       ...(opts.html ? { html: opts.html } : {}),
       ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
       ...(opts.tags ? { tags: opts.tags } : {}),
+      headers: {
+        "List-Unsubscribe": `<mailto:${unsubMailto}?subject=unsubscribe>`,
+      },
     });
     if (error) return { ok: false, provider: "resend", error: error.message };
     return { ok: true, provider: "resend", id: data?.id };
@@ -272,6 +279,9 @@ async function sendWithSmtp(opts: {
       text: opts.text,
       ...(opts.html ? { html: opts.html } : {}),
       ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
+      headers: {
+        "List-Unsubscribe": `<mailto:${opts.replyTo || opts.from.replace(/^.*<([^>]+)>.*$/, "$1")}?subject=unsubscribe>`,
+      },
     });
     return { ok: true, provider: "smtp", id: info.messageId };
   } catch (err) {
@@ -302,6 +312,7 @@ export async function sendViaMailbox(
   mb: MailboxSendInput,
   replyTo: string | null,
   connect?: SmtpConnect,
+  timeouts?: { timeoutMs?: number; totalTimeoutMs?: number },
 ): Promise<SendResult & { maybeDelivered?: boolean }> {
   try {
     const body = finalizeBody(input.body, replyTo || mb.fromEmail);
@@ -332,6 +343,8 @@ export async function sendViaMailbox(
       message: new Uint8Array(built.message),
       heloName: mb.fromEmail.split("@")[1],
       connect,
+      timeoutMs: timeouts?.timeoutMs,
+      totalTimeoutMs: timeouts?.totalTimeoutMs,
     });
     return { ok: true, provider: "smtp", id: built.messageId };
   } catch (err) {

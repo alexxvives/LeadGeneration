@@ -1252,7 +1252,8 @@ function EmailComposer({
             placeholder="Email body…"
           />
         </div>
-        {outreach.status === "failed" && outreach.error ? (
+        {(outreach.status === "failed" || outreach.status === "uncertain") &&
+        outreach.error ? (
           <p className="text-xs text-rose-300/90">{outreach.error}</p>
         ) : sendError ? (
           <p className="text-xs text-rose-300/90" role="alert">{sendError}</p>
@@ -1282,7 +1283,7 @@ function EmailComposer({
         ) : null}
           <button
             type="button"
-            disabled={busy || saving || !addressOk}
+            disabled={busy || saving || !addressOk || outreach.status === "uncertain"}
             onClick={() => void send()}
             title={
               canSendEmail
