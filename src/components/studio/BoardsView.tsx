@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { api } from "@/lib/client-api";
 import type { BoardInvite, BoardMember, BoardSummary } from "@/lib/types";
 import {
@@ -14,6 +13,7 @@ import { Spinner } from "@/components/ui";
 import { PencilIcon, UsersIcon, XIcon } from "@/components/icons";
 import { BoardsSkeleton, Bone, useDeferredLoading } from "./skeletons";
 import { ErrorBanner } from "./StudioHelpers";
+import { Modal } from "@/components/ui/Modal";
 
 export function BoardsView({
   onSelectBoard,
@@ -291,7 +291,7 @@ function BoardCard({
           type="button"
           aria-label={`Delete ${b.name}`}
           title="Delete"
-          className="absolute -right-2 -top-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-ink-700 bg-ink-850 text-mist-400 opacity-100 shadow-sm transition-opacity hover:border-rose-400/50 hover:bg-rose-500/15 hover:text-rose-500 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+          className="absolute -right-2 -top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink-700 bg-ink-850 text-mist-400 opacity-100 shadow-sm transition-opacity hover:border-rose-400/50 hover:bg-rose-500/15 hover:text-rose-500 sm:h-8 sm:w-8 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
           onClick={(e) => {
             e.stopPropagation();
             onDelete();
@@ -375,7 +375,7 @@ function BoardCard({
               type="button"
               title="Invite collaborator"
               aria-label={`Invite collaborator to ${b.name}`}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/10 px-2.5 text-[11px] font-medium text-aurora-300 transition-colors hover:border-aurora-400/40 hover:bg-aurora-400/10"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-stroke px-2.5 text-[11px] font-medium text-aurora-300 transition-colors hover:border-aurora-400/40 hover:bg-aurora-400/10 sm:h-7 sm:min-h-0"
               onClick={(e) => {
                 e.stopPropagation();
                 onInvite();
@@ -464,45 +464,12 @@ function CreateBoardModal({
 
   if (!mounted) return null;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-board-title"
-    >
-      <button
-        type="button"
-        aria-label="Close dialog"
-        className="absolute inset-0 bg-ink-950/80"
-        onClick={onClose}
-      />
-      <div
-        className="relative z-10 w-full max-w-md rounded-xl2 border border-white/10 bg-ink-900 p-5 shadow-2xl sm:p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2
-              id="create-board-title"
-              className="font-display text-xl font-semibold text-mist-100"
-            >
-              New board
-            </h2>
-            <p className="mt-1 text-sm text-mist-500">
-              Name a list for this campaign or niche. Voice and From address live
-              in Settings.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-mist-500 hover:bg-white/5 hover:text-mist-200"
-            aria-label="Close"
-          >
-            <XIcon className="h-4 w-4" />
-          </button>
-        </div>
+  return (
+    <Modal open onClose={onClose} title="New board" className="max-w-md">
+        <p className="text-sm text-mist-500">
+          Name a list for this campaign or niche. Voice and From address live
+          in Settings.
+        </p>
 
         <label className="mt-5 block">
           <span className="mb-1.5 block text-xs font-medium text-mist-500">
@@ -520,7 +487,7 @@ function CreateBoardModal({
               }
             }}
             placeholder="e.g. Barcelona spas"
-            className="w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-mist-100 placeholder:text-mist-500 focus:border-aurora-400/50 focus:outline-none"
+            className="w-full rounded-xl border border-stroke bg-ink-950 px-3 py-2.5 text-sm text-mist-100 placeholder:text-mist-500 focus:border-aurora-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
           />
         </label>
 
@@ -548,9 +515,7 @@ function CreateBoardModal({
             Create board
           </button>
         </div>
-      </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 
@@ -629,42 +594,9 @@ function BoardInviteModal({
 
   if (!mounted) return null;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="board-invite-title"
-    >
-      <button
-        type="button"
-        aria-label="Close dialog"
-        className="absolute inset-0 bg-ink-950/80"
-        onClick={onClose}
-      />
-      <div
-        className="relative z-10 w-full max-w-md rounded-xl2 border border-white/10 bg-ink-900 p-5 shadow-2xl sm:p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2
-              id="board-invite-title"
-              className="font-display text-xl font-semibold text-mist-100"
-            >
-              Collaborate
-            </h2>
-            <p className="mt-0.5 truncate text-sm text-mist-500">{board.name}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-mist-500 hover:bg-white/5 hover:text-mist-200"
-            aria-label="Close"
-          >
-            <XIcon className="h-4 w-4" />
-          </button>
-        </div>
+  return (
+    <Modal open onClose={onClose} title="Collaborate" className="max-w-md">
+        <p className="truncate text-sm text-mist-500">{board.name}</p>
 
         <label className="mt-5 block">
           <span className="mb-1.5 block text-xs font-medium text-mist-500">
@@ -683,7 +615,7 @@ function BoardInviteModal({
                 }
               }}
               placeholder="colleague@company.com"
-              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-mist-100 placeholder:text-mist-500 focus:border-aurora-400/50 focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-stroke bg-ink-950 px-3 py-2.5 text-sm text-mist-100 placeholder:text-mist-500 focus:border-aurora-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
             />
             <button
               type="button"
@@ -760,8 +692,6 @@ function BoardInviteModal({
             </ul>
           )}
         </div>
-      </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

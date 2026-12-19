@@ -142,12 +142,12 @@ export function EmailSettingsForm({
     setSaved(false);
     setSavedHint(null);
     setValues((prev) => {
-      // Prefill Hostinger defaults when switching to SMTP with empty host.
+      // Prefill a Workers-reachable SMTP host when switching with an empty host.
       if (p === "smtp" && !prev.smtpHost.trim()) {
         return {
           ...prev,
           easyEmailProvider: p,
-          smtpHost: "smtp.hostinger.com",
+          smtpHost: "smtp.zoho.eu",
           smtpPort: prev.smtpPort.trim() || "465",
         };
       }
@@ -227,12 +227,12 @@ export function EmailSettingsForm({
       if (activeProvider === "smtp" || values.smtpHost || values.smtpUser) {
         const host =
           values.smtpHost.trim() ||
-          (activeProvider === "smtp" ? "smtp.hostinger.com" : "");
+          (activeProvider === "smtp" ? "smtp.zoho.eu" : "");
         const portNum = Number.parseInt(values.smtpPort.trim(), 10);
         payload.smtpHost = host || null;
         payload.smtpPort = Number.isFinite(portNum) ? portNum : 465;
         payload.smtpUser = values.smtpUser.trim() || null;
-        // Keep local fields in sync when we applied Hostinger defaults on switch.
+        // Keep local fields in sync when we applied SMTP defaults on switch.
         if (activeProvider === "smtp" && !values.smtpHost.trim()) {
           setValues((prev) => ({
             ...prev,
@@ -299,7 +299,7 @@ export function EmailSettingsForm({
   };
 
   const inputCls =
-    "w-full rounded-lg border border-white/10 bg-ink-900/60 px-4 py-2.5 text-sm text-mist-100 outline-none transition-colors placeholder:text-mist-600 focus:border-aurora-400/60 disabled:opacity-40";
+    "w-full rounded-lg border border-white/10 bg-ink-900/60 px-4 py-2.5 text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-600 focus:border-aurora-400/60 disabled:opacity-40";
 
   const isMaileroo = provider === "maileroo";
   const isSmtp = provider === "smtp";
@@ -424,11 +424,14 @@ export function EmailSettingsForm({
             <div className={isSmtp ? "min-w-0" : "min-w-0 flex-1"}>
               {isSmtp ? (
                 <div className="space-y-4">
-                  <p className="text-[11px] leading-relaxed text-mist-500">
-                    Hostinger example: host{" "}
-                    <code className="text-mist-300">smtp.hostinger.com</code>, port{" "}
+                  <p className="text-xs leading-relaxed text-mist-500">
+                    Example: host{" "}
+                    <code className="text-mist-300">smtp.zoho.eu</code> or{" "}
+                    <code className="text-mist-300">smtp.provider.com</code>, port{" "}
                     <code className="text-mist-300">465</code>, user = full mailbox
-                    email. Sent copies often appear in that mailbox&apos;s Sent folder.
+                    email. Cloudflare-proxied SMTP hosts (including Hostinger) are
+                    blocked from Workers — use a host that accepts connections from
+                    Cloudflare egress.
                   </p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field
@@ -440,7 +443,7 @@ export function EmailSettingsForm({
                         onChange={(e) => setSmtpField("smtpHost", e.target.value)}
                         onFocus={captureFocus}
                         onBlur={() => void saveIfChanged()}
-                        placeholder="smtp.hostinger.com"
+                        placeholder="smtp.zoho.eu"
                         disabled={!canEdit}
                         className={inputCls}
                         autoComplete="off"

@@ -1469,7 +1469,6 @@ async function attachOutreach(
       aboutBlurb: null,
       notes: null,
       tags: [],
-      fitScore: 0,
       fitReasons: [],
       sourceUrl: "",
       followUps: slimFollowUpsForList(l.followUps ?? []),

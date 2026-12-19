@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { MailIcon } from "@/components/icons";
 import { Spinner } from "@/components/ui";
+import { Modal } from "@/components/ui/Modal";
 
 interface Counts {
   scanned: number;
@@ -27,7 +28,7 @@ const ZERO: Counts = {
 const BATCH = 25;
 
 /**
- * "Buscar emails": loops bounded server batches of the non-AI email finder
+ * "Find emails": loops bounded server batches of the non-AI email finder
  * for the current board, with live progress and Stop. Never sends email.
  */
 export function FindEmailsButton({
@@ -46,15 +47,6 @@ export function FindEmailsButton({
   const [counts, setCounts] = useState<Counts>(ZERO);
   const stopRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !running) setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, running]);
 
   const start = async () => {
     if (!boardId || running) return;
@@ -117,7 +109,7 @@ export function FindEmailsButton({
   };
 
   const disabled = !boardId;
-  const title = disabled ? "Elige un tablero concreto" : "Buscar emails";
+  const title = disabled ? "Choose a board first" : "Find emails";
 
   return (
     <>
@@ -125,110 +117,100 @@ export function FindEmailsButton({
         type="button"
         onClick={openPanel}
         disabled={disabled}
-        aria-label="Buscar emails"
+        aria-label="Find emails"
         title={title}
         className={
           compact
-            ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-mist-300 transition-colors hover:border-white/20 hover:text-mist-100 disabled:opacity-50"
-            : "inline-flex items-center gap-2 rounded-full border border-white/10 px-4 py-2 text-sm text-mist-300 transition-colors hover:border-white/20 hover:text-mist-100 disabled:opacity-50"
+            ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stroke text-mist-300 transition-colors hover:border-stroke-strong hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-50 sm:h-8 sm:w-8"
+            : "inline-flex items-center gap-2 rounded-full border border-stroke px-4 py-2 text-sm text-mist-300 transition-colors hover:border-stroke-strong hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-50"
         }
       >
         {running ? <Spinner className="h-4 w-4" /> : <MailIcon className="h-4 w-4" />}
-        {compact ? null : "Buscar emails"}
+        {compact ? null : "Find emails"}
       </button>
 
-      {open ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
-          onClick={() => {
-            if (!running) setOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="find-emails-title"
-            className="glass w-full max-w-md rounded-t-xl2 p-5 sm:rounded-xl2"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="find-emails-title" className="font-display text-lg font-semibold text-mist-100">
-              Buscar emails
-            </h2>
-            <p className="mt-1 text-sm text-mist-400">
-              Busca emails en la web, contacto y aviso legal de los leads en New que tienen
-              web y no tienen email. Rellena el email y crea el borrador para la cola de
-              Outreach. No envía nada.
-            </p>
+      <Modal
+        open={open}
+        onClose={() => {
+          if (!running) setOpen(false);
+        }}
+        title="Find emails"
+        dismissible={!running}
+        className="max-w-md"
+      >
+        <p className="text-sm text-mist-400">
+          Looks up emails on the website, contact, and legal pages of New leads
+          that have a site and no email. Fills the address and drafts a message
+          for the Outreach queue. Nothing is sent.
+        </p>
 
-            <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-              {(
-                [
-                  ["Revisados", counts.scanned],
-                  ["Encontrados", counts.found],
-                  ["Borradores", counts.drafted],
-                  ["Sin email", counts.no_email],
-                  ["Omitidos", counts.skipped],
-                  ["Pendientes", counts.remaining],
-                ] as const
-              ).map(([label, n]) => (
-                <div key={label} className="rounded-xl border border-white/10 px-2 py-2">
-                  <dt className="text-[11px] uppercase tracking-wider text-mist-500">{label}</dt>
-                  <dd className="mt-0.5 text-lg font-semibold text-mist-100">{n}</dd>
-                </div>
-              ))}
-            </dl>
-
-            <p className="mt-3 min-h-5 text-sm" aria-live="polite">
-              {error ? (
-                <span className="text-rose-300">{error}</span>
-              ) : running ? (
-                <span className="text-mist-300">Buscando… {counts.remaining} pendientes</span>
-              ) : done ? (
-                <span className="text-aurora-300">
-                  {stopRef.current ? "Detenido." : "Terminado."} {counts.found} emails
-                  encontrados, {counts.drafted} borradores creados.
-                </span>
-              ) : (
-                <span className="text-mist-500">
-                  Lotes de {BATCH}. Puedes parar en cualquier momento.
-                </span>
-              )}
-              {counts.errors > 0 ? (
-                <span className="text-amber-300"> · {counts.errors} errores</span>
-              ) : null}
-            </p>
-
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                disabled={running}
-                className="glass inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium text-mist-100 disabled:opacity-50"
-              >
-                Cerrar
-              </button>
-              {running ? (
-                <button
-                  type="button"
-                  onClick={stop}
-                  className="inline-flex min-h-11 items-center rounded-full border border-rose-400/40 px-5 text-sm font-medium text-rose-200 hover:border-rose-400/70"
-                >
-                  Parar
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void start()}
-                  disabled={disabled}
-                  className="inline-flex min-h-11 items-center rounded-full bg-aurora-400 px-5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
-                >
-                  {done ? "Buscar otra vez" : "Empezar"}
-                </button>
-              )}
+        <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+          {(
+            [
+              ["Scanned", counts.scanned],
+              ["Found", counts.found],
+              ["Drafts", counts.drafted],
+              ["No email", counts.no_email],
+              ["Skipped", counts.skipped],
+              ["Remaining", counts.remaining],
+            ] as const
+          ).map(([label, n]) => (
+            <div key={label} className="rounded-xl border border-stroke px-2 py-2">
+              <dt className="text-[11px] uppercase tracking-wider text-mist-500">{label}</dt>
+              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-mist-100">{n}</dd>
             </div>
-          </div>
+          ))}
+        </dl>
+
+        <p className="mt-3 min-h-5 text-sm" aria-live="polite">
+          {error ? (
+            <span className="text-rose-300">{error}</span>
+          ) : running ? (
+            <span className="text-mist-300">Searching… {counts.remaining} remaining</span>
+          ) : done ? (
+            <span className="text-aurora-300">
+              {stopRef.current ? "Stopped." : "Done."} {counts.found} emails
+              found, {counts.drafted} drafts created.
+            </span>
+          ) : (
+            <span className="text-mist-500">
+              Batches of {BATCH}. You can stop at any time.
+            </span>
+          )}
+          {counts.errors > 0 ? (
+            <span className="text-amber-300"> · {counts.errors} errors</span>
+          ) : null}
+        </p>
+
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            disabled={running}
+            className="glass inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium text-mist-100 disabled:opacity-50"
+          >
+            Close
+          </button>
+          {running ? (
+            <button
+              type="button"
+              onClick={stop}
+              className="inline-flex min-h-11 items-center rounded-full border border-rose-400/40 px-5 text-sm font-medium text-rose-200 hover:border-rose-400/70"
+            >
+              Stop
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void start()}
+              disabled={disabled}
+              className="inline-flex min-h-11 items-center rounded-full bg-aurora-400 px-5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
+            >
+              {done ? "Search again" : "Start"}
+            </button>
+          )}
         </div>
-      ) : null}
+      </Modal>
     </>
   );
 }

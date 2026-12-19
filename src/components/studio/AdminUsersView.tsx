@@ -7,8 +7,9 @@ import type { AdminUserRow, PlanId } from "@/lib/types";
 import { ADMIN_PLAN_ORDER, getPlan } from "@/lib/plans";
 import { Spinner } from "@/components/ui";
 import { Select } from "@/components/ui/Select";
-import { TrashIcon, XIcon } from "@/components/icons";
+import { TrashIcon } from "@/components/icons";
 import { AdminUsersSkeleton, useDeferredLoading } from "./skeletons";
+import { Modal } from "@/components/ui/Modal";
 
 type Toast = { id: number; kind: "ok" | "err"; text: string };
 
@@ -418,42 +419,20 @@ export function AdminUsersView() {
         </table>
       </div>
 
-      {deleteTarget ? (
-        <div className="fixed inset-0 z-[70] grid place-items-center p-6">
-          <div
-            className="absolute inset-0 bg-ink-950/70 backdrop-blur-sm"
-            onClick={() => {
-              if (!deletingId) {
-                setDeleteTarget(null);
-                setDeleteConfirm("");
-              }
-            }}
-            aria-hidden
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="admin-delete-title"
-            className="glass animate-float-up relative w-full max-w-md rounded-xl2 p-6"
-          >
-            <button
-              type="button"
-              disabled={Boolean(deletingId)}
-              onClick={() => {
-                setDeleteTarget(null);
-                setDeleteConfirm("");
-              }}
-              className="absolute right-3 top-3 rounded-lg p-2 text-mist-500 hover:bg-white/5 hover:text-mist-100"
-              aria-label="Close"
-            >
-              <XIcon className="h-5 w-5" />
-            </button>
-            <h2
-              id="admin-delete-title"
-              className="font-display text-xl font-semibold text-mist-100"
-            >
-              Delete account
-            </h2>
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deletingId) {
+            setDeleteTarget(null);
+            setDeleteConfirm("");
+          }
+        }}
+        title="Delete account"
+        dismissible={!deletingId}
+        className="max-w-md"
+      >
+        {deleteTarget ? (
+          <>
             <p className="mt-2 text-sm text-mist-400">
               Permanently removes the workspace, leads, outreach, login
               {deleteTarget.ownerEmail ? (
@@ -497,9 +476,9 @@ export function AdminUsersView() {
                 Cancel
               </button>
             </div>
-          </div>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </Modal>
 
       <div className="pointer-events-none fixed bottom-6 right-6 z-[80] flex flex-col gap-2">
         {toasts.map((t) => (

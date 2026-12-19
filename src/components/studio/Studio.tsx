@@ -412,6 +412,8 @@ export function Studio() {
   } | null>(null);
   const [pendingSearch, setPendingSearch] = useState<SearchValues | null>(null);
   const [pendingImport, setPendingImport] = useState<ImportLeadRow[] | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [leadsMoreOpen, setLeadsMoreOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignMode, setAssignMode] = useState<"search" | "import">("search");
   const [boardCreateReq, setBoardCreateReq] = useState(0);
@@ -2589,7 +2591,7 @@ export function Studio() {
 
   return (
     <BoardLockUiProvider locked={editLocked} holder={lockHolder} kind={lockKind}>
-    <main className="flex h-full min-w-0 w-full flex-col overflow-hidden px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pt-8 lg:px-6 lg:pt-8">
+    <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pt-8 lg:px-6 lg:pt-8">
       <div
         className={`flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between lg:gap-3 ${
           phoneHeader ? "mb-2 lg:mb-6" : "mb-0 lg:mb-6"
@@ -2680,7 +2682,7 @@ export function Studio() {
                   : view === "leads"
                     ? "All prospects on this board — filter, edit, and export."
                     : view === "outreach"
-                      ? "Pick a lead on the left, then read the draft and send it."
+                      ? "Review the queue, confirm From, then send one lead at a time."
                       : view === "conversations"
                         ? "Active dialogues — step, waiting, and recent notes."
                         : view === "contacts"
@@ -2763,7 +2765,7 @@ export function Studio() {
                     scroll: false,
                   });
                 }}
-                className="select-glass glass rounded-xl border border-white/10 py-2 pl-4 text-sm font-medium text-mist-100 outline-none transition-colors hover:border-white/20 focus:border-aurora-400/50"
+                className="select-glass glass rounded-xl border border-stroke py-2 pl-4 text-sm font-medium text-mist-100 outline-none transition-colors hover:border-stroke-strong focus:border-aurora-400/50 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
               >
                 {boards.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -2795,15 +2797,6 @@ export function Studio() {
                 value={leadSearch}
                 onChange={setLeadSearch}
                 mode="field"
-              />
-            </div>
-          ) : null}
-          {view === "outreach" ? (
-            <div className="flex min-h-11 items-center justify-end lg:hidden">
-              <TypeFilterMenu
-                value={outreachTypeFilter}
-                options={outreachCompanyTypes}
-                onChange={setOutreachTypeFilter}
               />
             </div>
           ) : null}
@@ -2996,6 +2989,63 @@ export function Studio() {
               stage={pipelineFilter}
               onStage={setPipelineFilter}
             />
+            <div className="relative sm:hidden">
+              <button
+                type="button"
+                onClick={() => setLeadsMoreOpen((v) => !v)}
+                aria-expanded={leadsMoreOpen}
+                aria-haspopup="menu"
+                className="inline-flex h-11 min-w-11 items-center justify-center rounded-xl border border-stroke px-3 text-sm font-medium text-mist-200"
+              >
+                More
+              </button>
+              {leadsMoreOpen ? (
+                <div
+                  role="menu"
+                  className="absolute right-0 z-30 mt-1 min-w-[10rem] overflow-hidden rounded-xl border border-stroke bg-ink-900 py-1 shadow-xl"
+                >
+                  {hasLeads ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="block w-full px-3 py-2.5 text-left text-sm text-mist-200 hover:bg-white/5"
+                      onClick={() => {
+                        setLeadsMoreOpen(false);
+                        setImportOpen(true);
+                      }}
+                    >
+                      Import
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="block w-full px-3 py-2.5 text-left text-sm text-mist-200 hover:bg-white/5"
+                      onClick={() => {
+                        setLeadsMoreOpen(false);
+                        setImportOpen(true);
+                      }}
+                    >
+                      Import
+                    </button>
+                  )}
+                  {hasLeads ? (
+                    <div className="px-2 py-1">
+                      <FindEmailsButton
+                        boardId={filterBoardId}
+                        onFinished={() => void refresh()}
+                      />
+                    </div>
+                  ) : null}
+                  {hasLeads ? (
+                    <div className="px-2 py-1">
+                      <ExportButton boardId={filterBoardId} />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            <div className="hidden items-center gap-1.5 sm:flex">
             {hasLeads ? (
               <FindEmailsButton
                 compact
@@ -3004,6 +3054,14 @@ export function Studio() {
               />
             ) : null}
             {hasLeads ? <ExportButton compact boardId={filterBoardId} /> : null}
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex h-11 items-center rounded-xl border border-stroke px-3 text-sm text-mist-200"
+            >
+              Import
+            </button>
+            </div>
             {board ? (
               <>
                 <button
@@ -3013,7 +3071,7 @@ export function Studio() {
                     addingLead || loading || leadsHydrating
                   }
                   aria-label="Add lead"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-aurora-300 transition-colors hover:border-white/20 disabled:opacity-50"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stroke text-aurora-300 transition-colors hover:border-stroke-strong disabled:opacity-50"
                 >
                   {addingLead ? (
                     <Spinner className="h-4 w-4" />
@@ -3067,6 +3125,13 @@ export function Studio() {
                       </span>
                     )}
                     Add lead
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImportOpen(true)}
+                    className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-mist-100"
+                  >
+                    Import
                   </button>
                 </>
               ) : null}
@@ -3192,6 +3257,13 @@ export function Studio() {
                 board.boards.find((b) => b.id === board.activeBoardId)
                   ?.outreachProfileId ?? board.activeBoardId
               }
+              boardName={
+                board.boards.find((b) => b.id === (filterBoardId ?? board.activeBoardId))
+                  ?.name ?? null
+              }
+              typeFilter={outreachTypeFilter}
+              typeOptions={outreachCompanyTypes}
+              onTypeFilterChange={setOutreachTypeFilter}
               canSendEmail={!!board.capabilities.canSendEmail}
               busyIds={outreachBusyIds}
               backfilling={leadsBackfilling}
@@ -3486,6 +3558,10 @@ export function Studio() {
           promptNote={drawerPromptNote}
           actorName={actorName}
           capabilities={board.capabilities}
+          profileId={
+            board.boards.find((b) => b.id === board.activeBoardId)
+              ?.outreachProfileId ?? board.activeBoardId
+          }
           onClose={closeLeadDrawer}
           onUndoMarkContacted={
             drawerPromptNote && (selected.crmStage ?? "new") !== "new"
@@ -3750,6 +3826,36 @@ export function Studio() {
           onClose={() => setVerifyLimitPlan(null)}
         />
       )}
+
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Import leads"
+        className="max-w-lg"
+      >
+        <ImportLeadsPanel
+          onPickFile={async (leads) => {
+            setImportOpen(false);
+            const list = boards.length ? boards : board?.boards ?? [];
+            const preferred =
+              (filterBoardId && list.some((b) => b.id === filterBoardId)
+                ? filterBoardId
+                : null) ?? list[0]?.id ?? null;
+            if (preferred) {
+              try {
+                await executeImport(leads, { boardId: preferred });
+              } catch (e) {
+                handleError(e);
+              }
+              return;
+            }
+            setPendingImport(leads);
+            setPendingSearch(null);
+            setAssignMode("import");
+            setAssignOpen(true);
+          }}
+        />
+      </Modal>
 
       <BoardAssignModal
         open={assignOpen}

@@ -62,7 +62,7 @@ function isNewPass(value: string): boolean {
 }
 
 const inputCls =
-  "w-full rounded-lg border border-white/10 bg-ink-900/60 px-4 py-2.5 text-sm text-mist-100 outline-none transition-colors placeholder:text-mist-600 focus:border-aurora-400/60 disabled:opacity-40";
+  "w-full rounded-lg border border-stroke bg-ink-900/60 px-4 py-2.5 text-sm text-mist-100 outline-none transition-colors placeholder:text-mist-600 focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-40";
 
 export function MailboxPoolPanel({
   profileId,
@@ -280,7 +280,7 @@ export function MailboxPoolPanel({
 
   if (!profileId) {
     return (
-      <div className="rounded-xl2 border border-white/10 p-5">
+      <div className="rounded-xl2 border border-stroke p-5">
         <h3 className="text-sm font-semibold text-mist-100">Mailbox pool</h3>
         <p className="mt-1 text-xs text-mist-500">
           Select an outreach profile first. Mailboxes belong to the profile
@@ -294,7 +294,7 @@ export function MailboxPoolPanel({
   const capFull = (capacity?.remaining ?? 0) === 0 && hasPool;
 
   return (
-    <div className="rounded-xl2 border border-white/10 p-5">
+    <div className="rounded-xl2 border border-stroke p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-mist-100">Mailbox pool</h3>
@@ -310,7 +310,7 @@ export function MailboxPoolPanel({
             className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
               capFull
                 ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
-                : "border-white/10 bg-ink-900/60 text-mist-200"
+                : "border-stroke bg-ink-900/60 text-mist-200"
             }`}
           >
             {capacity.remaining} of {capacity.cap} left today
@@ -326,7 +326,7 @@ export function MailboxPoolPanel({
       ) : null}
 
       {!loading && !hasPool && editor !== "new" ? (
-        <p className="mt-4 rounded-lg border border-dashed border-white/10 px-4 py-3 text-sm text-mist-400">
+        <p className="mt-4 rounded-lg border border-dashed border-stroke px-4 py-3 text-sm text-mist-400">
           No mailboxes yet. This profile still sends through the provider above
           (Resend, Maileroo, or a single SMTP). Add the Resend inbox to the
           pool before the first SMTP mailbox if you want them to run in
@@ -339,7 +339,7 @@ export function MailboxPoolPanel({
           <li
             key={m.id}
             className={`rounded-xl border px-4 py-3 ${
-              m.enabled ? "border-white/10 bg-ink-900/40" : "border-white/8 bg-ink-950/40 opacity-80"
+              m.enabled ? "border-stroke bg-ink-900/40" : "border-stroke bg-ink-950/40 opacity-80"
             }`}
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -354,7 +354,7 @@ export function MailboxPoolPanel({
                     </>
                   )}
                   {!m.enabled ? (
-                    <span className="ml-2 rounded-full border border-white/10 px-2 py-0.5 text-[11px] font-normal text-mist-500">
+                    <span className="ml-2 rounded-full border border-stroke px-2 py-0.5 text-[11px] font-normal text-mist-500">
                       Disabled
                     </span>
                   ) : null}
@@ -375,7 +375,7 @@ export function MailboxPoolPanel({
                   type="button"
                   disabled={!canEdit}
                   onClick={() => void patchEnabled(m, !m.enabled)}
-                  className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-mist-300 hover:border-aurora-400/40 hover:text-mist-100 disabled:opacity-50"
+                  className="rounded-full border border-stroke px-3 py-1 text-[11px] text-mist-300 hover:border-aurora-400/40 hover:text-mist-100 disabled:opacity-50"
                 >
                   {m.enabled ? "Disable" : "Enable"}
                 </button>
@@ -383,7 +383,7 @@ export function MailboxPoolPanel({
                   type="button"
                   disabled={!canEdit}
                   onClick={() => openEdit(m)}
-                  className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-mist-300 hover:border-aurora-400/40 hover:text-mist-100 disabled:opacity-50"
+                  className="rounded-full border border-stroke px-3 py-1 text-[11px] text-mist-300 hover:border-aurora-400/40 hover:text-mist-100 disabled:opacity-50"
                 >
                   Edit
                 </button>
@@ -410,7 +410,7 @@ export function MailboxPoolPanel({
                     type="button"
                     disabled={!canEdit}
                     onClick={() => setConfirmDelete(m.id)}
-                    className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-mist-400 hover:border-rose-400/40 hover:text-rose-300 disabled:opacity-50"
+                    className="rounded-full border border-stroke px-3 py-1 text-[11px] text-mist-400 hover:border-rose-400/40 hover:text-rose-300 disabled:opacity-50"
                   >
                     Delete
                   </button>
@@ -444,13 +444,13 @@ export function MailboxPoolPanel({
                   }}
                   placeholder="Test address"
                   disabled={!canEdit || testingId === m.id}
-                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-ink-900/60 px-3 py-1.5 text-sm text-mist-100 outline-none placeholder:text-mist-600 focus:border-aurora-400/60 disabled:opacity-50"
+                  className="min-w-0 flex-1 rounded-lg border border-stroke bg-ink-900/60 px-3 py-1.5 text-sm text-mist-100 outline-none placeholder:text-mist-600 focus:border-aurora-400/60 disabled:opacity-50"
                 />
                 <button
                   type="button"
                   disabled={!canEdit || testingId === m.id || !(testTo[m.id] ?? "").trim()}
                   onClick={() => void sendTest(m.id)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs font-medium text-mist-200 hover:border-aurora-400/40 disabled:opacity-50"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-stroke px-3 py-1.5 text-xs font-medium text-mist-200 hover:border-aurora-400/40 disabled:opacity-50"
                 >
                   {testingId === m.id ? <Spinner className="h-3.5 w-3.5" /> : <MailIcon className="h-3.5 w-3.5" />}
                   Test
@@ -471,7 +471,7 @@ export function MailboxPoolPanel({
       </ul>
 
       {editor === "new" ? (
-        <div className="mt-3 rounded-xl border border-white/10 bg-ink-900/40 px-4 py-3">
+        <div className="mt-3 rounded-xl border border-stroke bg-ink-900/40 px-4 py-3">
           <p className="text-sm font-medium text-mist-100">New mailbox</p>
           <MailboxForm
             draft={draft}
@@ -491,7 +491,7 @@ export function MailboxPoolPanel({
               type="button"
               disabled={!canEdit || saving}
               onClick={() => void addResend()}
-              className="inline-flex min-h-9 items-center rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-mist-200 hover:border-aurora-400/40 hover:text-mist-100 disabled:opacity-50"
+              className="inline-flex min-h-9 items-center rounded-full border border-stroke px-4 py-2 text-sm font-medium text-mist-200 hover:border-aurora-400/40 hover:text-mist-100 disabled:opacity-50"
             >
               Add Resend to pool
             </button>
@@ -593,7 +593,7 @@ function MailboxForm({
             checked={draft.enabled}
             onChange={(e) => set("enabled", e.target.checked)}
             disabled={!canEdit}
-            className="h-4 w-4 rounded border-white/20 bg-ink-900 accent-aurora-400"
+            className="h-4 w-4 rounded border-stroke-strong bg-ink-900 accent-aurora-400"
           />
           <span className="text-sm text-mist-200">Enabled for sending</span>
         </label>
@@ -629,14 +629,14 @@ function MailboxForm({
         )}
       </div>
 
-      <div className="rounded-lg border border-white/8 bg-ink-950/40 px-3 py-3">
+      <div className="rounded-lg border border-stroke bg-ink-950/40 px-3 py-3">
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
             checked={draft.useRamp}
             onChange={(e) => set("useRamp", e.target.checked)}
             disabled={!canEdit}
-            className="h-4 w-4 rounded border-white/20 bg-ink-900 accent-aurora-400"
+            className="h-4 w-4 rounded border-stroke-strong bg-ink-900 accent-aurora-400"
           />
           <span className="text-sm font-medium text-mist-100">
             Warm-up ramp · 5 → 10 → 20 → 30 per day, one step a week

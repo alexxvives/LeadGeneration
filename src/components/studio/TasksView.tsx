@@ -148,7 +148,7 @@ function TaskCardFace({
             onDelete();
           }}
           aria-label="Delete task"
-          className="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg text-mist-500 opacity-100 transition-opacity hover:bg-white/5 hover:text-rose-300 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400/60 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 disabled:opacity-50"
+          className="absolute right-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-lg text-mist-500 opacity-100 transition-opacity hover:bg-white/5 hover:text-rose-300 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 sm:h-8 sm:w-8 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 disabled:opacity-50"
         >
           <TrashIcon className="h-4 w-4" />
         </button>
@@ -364,7 +364,7 @@ function TaskEditSheet({
               onChange={(e) => setTitle(e.target.value)}
               required
               maxLength={300}
-              className="mt-1 w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2.5 text-sm text-mist-100 outline-none focus:border-aurora-400/60"
+              className="mt-1 w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2.5 text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60"
               placeholder="What needs doing?"
             />
           </label>

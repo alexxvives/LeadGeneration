@@ -20,6 +20,7 @@ import {
   XIcon,
 } from "@/components/icons";
 import { OnboardingTreeDialog } from "./OnboardingBoard";
+import { FromSenderPill } from "./FromSenderPill";
 import { ACTIVATION_FIELD } from "@/lib/activation-follow-ups";
 import { CONVERSATION_STEPS } from "@/lib/conversation-steps";
 import { newId } from "@/lib/id";
@@ -120,6 +121,8 @@ interface DrawerProps {
   onUndoDeletedNote?: () => void;
   /** Delete this lead (info + draft drawers). Disabled when the board is view-only. */
   onDeleteLead?: (leadId: string) => Promise<void> | void;
+  /** Board outreach profile — used for the From sender pill. */
+  profileId?: string | null;
 }
 
 function parseList(raw: string): string[] {
@@ -254,6 +257,7 @@ export function LeadDrawer(props: DrawerProps) {
   );
   const [followUps, setFollowUps] = useState<FollowUp[]>(lead.followUps ?? []);
   const [showAddNote, setShowAddNote] = useState(Boolean(promptNote));
+  const [mobileTab, setMobileTab] = useState<"details" | "notes">("details");
   const [composerKind, setComposerKind] = useState<
     "note" | "follow_up" | "task"
   >("note");
@@ -890,7 +894,7 @@ export function LeadDrawer(props: DrawerProps) {
                   }}
                   aria-label="Company name"
                   onAnimationEnd={() => setCompanyShaking(false)}
-                  className={`w-full min-w-0 rounded-md py-0.5 font-display text-xl font-semibold tracking-tight outline-none sm:text-2xl ${
+                  className={`w-full min-w-0 rounded-md py-0.5 font-display text-xl font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:text-2xl ${
                     companyInvalid
                       ? `bg-rose-500/10 text-rose-100 ring-2 ring-rose-400/70 placeholder:text-rose-300/70 ${
                           companyShaking ? "animate-field-shake" : ""
@@ -973,8 +977,32 @@ export function LeadDrawer(props: DrawerProps) {
         >
           {mode === "info" ? (
             <>
+          <div className="flex shrink-0 gap-1 border-b border-stroke px-3 py-2 sm:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileTab("details")}
+              className={`min-h-11 flex-1 rounded-full px-3 text-sm font-medium ${
+                mobileTab === "details"
+                  ? "bg-aurora-400 text-on-accent"
+                  : "text-mist-300"
+              }`}
+            >
+              Details
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab("notes")}
+              className={`min-h-11 flex-1 rounded-full px-3 text-sm font-medium ${
+                mobileTab === "notes"
+                  ? "bg-aurora-400 text-on-accent"
+                  : "text-mist-300"
+              }`}
+            >
+              Notes & Activity
+            </button>
+          </div>
           <div className="grid min-h-0 flex-1 overflow-hidden sm:grid-cols-[minmax(0,1.25fr)_minmax(15rem,0.9fr)]">
-          <div className="min-h-0 min-w-0 space-y-6 overflow-y-auto p-4 md:p-6">
+          <div className={`min-h-0 min-w-0 space-y-6 overflow-y-auto p-4 md:p-6 ${mobileTab === "notes" ? "hidden sm:block" : ""}`}>
           {/* CRM Stage picker */}
           <section className="min-w-0">
             <SectionLabel>Sales stage</SectionLabel>
@@ -1095,6 +1123,7 @@ export function LeadDrawer(props: DrawerProps) {
                 }
               }}
             />
+            <FromSenderPill profileId={props.profileId} />
             <EmailsEditor
               key={`${lead.id}-emails-${lead.emails.join(",")}`}
               emails={lead.emails}
@@ -1158,7 +1187,9 @@ export function LeadDrawer(props: DrawerProps) {
           {/* Notes column — grows independently so the left profile stays readable */}
           <aside
             ref={notesPaneRef}
-            className="flex min-h-0 flex-col border-t border-white/5 bg-ink-950/40 sm:border-l sm:border-t-0"
+            className={`flex min-h-0 flex-col border-t border-stroke bg-ink-950/40 sm:border-l sm:border-t-0 ${
+              mobileTab === "details" ? "hidden sm:flex" : ""
+            }`}
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/5 px-4 py-3">
               <SectionLabel className="mb-0 shrink-0">Notes</SectionLabel>
@@ -1280,7 +1311,7 @@ export function LeadDrawer(props: DrawerProps) {
                               ? "Proposal, callback, pricing…"
                               : "What happened…"
                     }
-                    className="w-full resize-y rounded-lg border border-white/10 bg-ink-950/60 px-3 py-1.5 text-sm text-mist-100 outline-none placeholder:text-mist-600 focus:border-aurora-400/60"
+                    className="w-full resize-y rounded-lg border border-white/10 bg-ink-950/60 px-3 py-1.5 text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-600 focus:border-aurora-400/60"
                   />
                   <div className="flex flex-wrap gap-2">
                       <button
@@ -1491,7 +1522,7 @@ export function LeadDrawer(props: DrawerProps) {
                     onChange={(e) => setToEmail(e.target.value)}
                     disabled
                     placeholder="name@company.com"
-                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none disabled:opacity-60"
+                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60"
                   />
                 </FieldMini>
                 <FieldMini label="Subject">
@@ -1503,6 +1534,7 @@ export function LeadDrawer(props: DrawerProps) {
               </div>
             ) : (
               <div className="space-y-3">
+                <FromSenderPill profileId={props.profileId} />
                 <FieldMini label="To">
                   <input
                     value={toEmail}
@@ -1522,7 +1554,7 @@ export function LeadDrawer(props: DrawerProps) {
                     }}
                     disabled={sent}
                     placeholder="name@company.com"
-                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none focus:border-aurora-400/60 disabled:opacity-60"
+                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60"
                   />
                   {toEmail.trim() && !parseRecipientEmail(toEmail) ? (
                     <p className="mt-1 text-[11px] text-rose-300">
@@ -1539,7 +1571,7 @@ export function LeadDrawer(props: DrawerProps) {
                       setSendError(null);
                     }}
                     disabled={sent}
-                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none focus:border-aurora-400/60 disabled:opacity-60"
+                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60"
                   />
                   {!sent && (subjectIssue || sendError) ? (
                     <span className="mt-1 block text-[11px] text-rose-300" role="alert">
@@ -1728,7 +1760,7 @@ export function LeadDrawer(props: DrawerProps) {
  */
 
 const EMAIL_ROW_INPUT =
-  "min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70";
+  "min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70";
 
 function EmailsEditor({
   emails,
@@ -1908,7 +1940,7 @@ function EditableInfoRow({
               aria-label={label}
               aria-invalid={draft.warning ? true : undefined}
               disabled={disabled}
-              className="min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70"
+              className="min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70"
             />
           </div>
       </div>
@@ -1956,7 +1988,7 @@ function AutoGrowAbout({
         placeholder="Short blurb about this lead…"
         aria-label="About"
         disabled={disabled}
-        className="min-h-[1.5rem] min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-0.5 text-sm leading-relaxed text-mist-100 outline-none placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70"
+        className="min-h-[1.5rem] min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-0.5 text-sm leading-relaxed text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70"
       />
     </div>
   );

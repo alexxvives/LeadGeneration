@@ -27,6 +27,9 @@ import { PitchEditor } from "./PitchEditor";
 import { BulkLockable, useBoardLockUi } from "./board-lock";
 import { displayWebsite, isUsableWebsite } from "@/lib/website";
 import { VirtualColumnList } from "./virtual-list";
+import { FromSenderPill } from "./FromSenderPill";
+import { TypeFilterMenu } from "./TypeFilterMenu";
+import { Modal } from "@/components/ui/Modal";
 
 type OutreachBucket = "review" | "ready" | "contacted";
 /** Send-list contact-channel filter. */
@@ -245,6 +248,10 @@ export function OutreachView({
   langRouting = "default",
   sendsToday = 0,
   warmupScopeId = null,
+  boardName = null,
+  typeFilter = "all",
+  typeOptions = [],
+  onTypeFilterChange,
   canSendEmail,
   busyIds = [],
   backfilling = false,
@@ -266,6 +273,10 @@ export function OutreachView({
   sendsToday?: number;
   /** Board outreach profile (or board id) — mailbox age / ~N/day suggest. */
   warmupScopeId?: string | null;
+  boardName?: string | null;
+  typeFilter?: string;
+  typeOptions?: string[];
+  onTypeFilterChange?: (value: string) => void;
   canSendEmail: boolean;
   /** Lead / outreach ids currently drafting or sending (concurrent OK). */
   busyIds?: readonly string[];
@@ -297,6 +308,9 @@ export function OutreachView({
   const [readyChannel, setReadyChannel] = useState<ReadyChannelFilter>("all");
   const [langFilter, setLangFilter] = useState<LangFilter>("all");
   const [drafting, setDrafting] = useState<null | "remaining" | "redraft">(null);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [headerOpen, setHeaderOpen] = useState(false);
   const skipReadyChannelPersist = useRef(true);
   const skipLangFilterPersist = useRef(true);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -454,9 +468,18 @@ export function OutreachView({
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-3">
       <div className="grid shrink-0 grid-cols-1 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <div className="min-w-0 justify-self-start">
+        <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto justify-self-start [scrollbar-width:none] lg:block lg:overflow-visible">
+        {onTypeFilterChange ? (
+          <div className="shrink-0 lg:hidden">
+            <TypeFilterMenu
+              value={typeFilter}
+              options={typeOptions}
+              onChange={onTypeFilterChange}
+            />
+          </div>
+        ) : null}
         <div
-          className="inline-flex rounded-full border border-white/10 bg-ink-900/60 p-1"
+          className="inline-flex shrink-0 rounded-full border border-white/10 bg-ink-900/60 p-1"
           role="group"
           aria-label="Filter by contact channel"
         >
@@ -474,7 +497,7 @@ export function OutreachView({
                 type="button"
                 onClick={() => setReadyChannel(id)}
                 aria-pressed={active}
-                className={`min-h-8 rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+                className={`min-h-8 rounded-full px-2.5 py-1 text-sm font-medium transition-colors sm:px-3 ${
                   active
                     ? "bg-aurora-400 text-on-accent"
                     : "text-mist-300 hover:text-mist-100"
@@ -486,7 +509,7 @@ export function OutreachView({
           })}
         </div>
         <div
-          className="mt-2 inline-flex flex-wrap rounded-full border border-white/10 bg-ink-900/60 p-1"
+          className="inline-flex shrink-0 flex-nowrap rounded-full border border-white/10 bg-ink-900/60 p-1 lg:mt-2"
           role="group"
           aria-label="Filter by language"
         >
@@ -506,7 +529,7 @@ export function OutreachView({
                 type="button"
                 onClick={() => setLangFilter(id)}
                 aria-pressed={active}
-                className={`min-h-8 rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+                className={`min-h-8 rounded-full px-2.5 py-1 text-sm font-medium transition-colors sm:px-3 ${
                   active
                     ? id === "mismatch"
                       ? "bg-rose-400 text-on-accent"
@@ -520,7 +543,7 @@ export function OutreachView({
           })}
         </div>
         </div>
-        <div className="flex justify-center">
+        <div className="hidden justify-center lg:flex">
           {lead ? (
             <LeadPager
               index={index}
@@ -530,7 +553,7 @@ export function OutreachView({
             />
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-1.5 lg:justify-self-end">
+        <div className="hidden flex-wrap items-center justify-end gap-1.5 lg:flex lg:justify-self-end">
           {redraftAllAvailable ? (
             <BulkLockable>
               <button
@@ -577,7 +600,7 @@ export function OutreachView({
       </div>
 
       <p
-        className={`shrink-0 text-xs ${
+        className={`hidden shrink-0 text-xs lg:block ${
           overSoftCap ? "text-amber-300/90" : "text-mist-500"
         }`}
         title={
@@ -633,30 +656,131 @@ export function OutreachView({
             )}
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
-            <LeadQueue
-              rows={rows}
-              langRouting={langRouting}
-              focusId={lead.id}
-              activeIndex={index}
-              onSelect={setFocusId}
-              onDelete={(id) => {
-                if (id === focusId) {
-                  const nextId =
-                    rows[index + 1]?.id ?? rows[index - 1]?.id ?? null;
-                  setFocusId(nextId);
-                }
-                void onDeleteLead(id);
-              }}
-            />
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden lg:grid lg:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)]">
-            <LeadFacts
-              lead={lead}
-              onOpenInfo={() => onOpenInfo(lead.id)}
-            />
+          <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+            <div className="hidden min-h-0 lg:flex">
+              <LeadQueue
+                rows={rows}
+                langRouting={langRouting}
+                focusId={lead.id}
+                activeIndex={index}
+                onSelect={setFocusId}
+                onDelete={(id) => {
+                  if (id === focusId) {
+                    const nextId =
+                      rows[index + 1]?.id ?? rows[index - 1]?.id ?? null;
+                    setFocusId(nextId);
+                  }
+                  void onDeleteLead(id);
+                }}
+              />
+            </div>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
+              <div className="flex shrink-0 items-center gap-2 lg:hidden">
+                <LeadPager
+                  index={index}
+                  total={rows.length}
+                  onPrev={() => go(-1)}
+                  onNext={() => go(1)}
+                  compact
+                />
+                <button
+                  type="button"
+                  onClick={() => setQueueOpen(true)}
+                  className="inline-flex min-h-11 items-center rounded-full border border-stroke px-3 text-sm font-medium text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+                >
+                  Queue
+                </button>
+                {redraftAllAvailable ? (
+                  <BulkLockable>
+                    <button
+                      type="button"
+                      onClick={() => void runDraft("redraft")}
+                      disabled={editLocked || draftBusy}
+                      title={
+                        editLocked
+                          ? lockHint
+                          : "Rewrite queued drafts and draft anything still remaining"
+                      }
+                      className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-mist-100 disabled:opacity-50"
+                    >
+                      {drafting === "redraft" ? (
+                        <Spinner className="h-3.5 w-3.5" />
+                      ) : (
+                        <PencilIcon className="h-3.5 w-3.5" />
+                      )}
+                      <span className="sr-only sm:not-sr-only">Re-draft all</span>
+                    </button>
+                  </BulkLockable>
+                ) : null}
+              </div>
+              <div className="hidden shrink-0 flex-nowrap items-center gap-2 overflow-x-auto rounded-xl2 border border-stroke bg-ink-950/40 px-3 py-2 [scrollbar-width:none] lg:flex">
+                {boardName ? (
+                  <span className="hidden max-w-[9rem] truncate text-xs font-medium text-mist-200 xl:inline">
+                    {boardName}
+                  </span>
+                ) : null}
+                <span className="hidden lg:inline-flex">
+                  <FromSenderPill profileId={warmupScopeId} pool={poolView} />
+                </span>
+                <span className="hidden min-w-0 truncate text-sm font-medium text-mist-100 lg:inline">
+                  {lead.company}
+                </span>
+                <span className="shrink-0 text-xs tabular-nums text-mist-400 lg:ml-auto">
+                  Fit {lead.fitScore}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(true)}
+                  className="ml-auto inline-flex min-h-11 items-center rounded-full border border-stroke px-3 text-xs font-medium text-mist-200 hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:min-h-8 lg:ml-0"
+                >
+                  Lead history
+                </button>
+              </div>
+              <div className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-stroke px-3 lg:hidden">
+                <button
+                  type="button"
+                  className="flex min-h-11 min-w-0 flex-1 items-center justify-between text-left"
+                  onClick={() => setHeaderOpen((v) => !v)}
+                  aria-expanded={headerOpen}
+                >
+                  <span className="min-w-0 truncate text-sm font-medium text-mist-100">
+                    {lead.company}
+                    {leadEmail(lead) ? ` · ${leadEmail(lead)}` : ""}
+                  </span>
+                  <span className="ml-2 shrink-0 text-xs text-mist-500">
+                    {headerOpen ? "Hide" : "Details"}
+                  </span>
+                </button>
+                <span className="shrink-0 text-xs tabular-nums text-mist-500">
+                  Fit {lead.fitScore}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(true)}
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-stroke px-2.5 text-xs font-medium text-mist-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+                >
+                  History
+                </button>
+              </div>
+              {headerOpen ? (
+                <div className="max-h-40 overflow-y-auto rounded-xl border border-stroke px-3 py-2 text-sm text-mist-300 lg:hidden">
+                  {lead.contactName ? <p>{lead.contactName}</p> : null}
+                  {lead.location ? <p>{lead.location}</p> : null}
+                  {leadPhone(lead) ? <p>{leadPhone(lead)}</p> : null}
+                  <button
+                    type="button"
+                    onClick={() => onOpenInfo(lead.id)}
+                    className="mt-2 text-xs font-medium text-aurora-300 hover:underline"
+                  >
+                    Open full lead
+                  </button>
+                </div>
+              ) : null}
             <ReviewAction
               lead={lead}
               langRouting={langRouting}
+              profileId={warmupScopeId}
+              pool={poolView}
               busy={
                 busySet.has(lead.id) ||
                 (!!lead.outreach?.id && busySet.has(lead.outreach.id))
@@ -677,6 +801,47 @@ export function OutreachView({
           </div>
         )}
       </section>
+
+      <Modal
+        open={queueOpen}
+        onClose={() => setQueueOpen(false)}
+        title="To contact"
+        className="max-w-md"
+      >
+        <div className="max-h-[min(28rem,70dvh)] overflow-hidden">
+          {lead ? (
+            <LeadQueue
+              rows={rows}
+              langRouting={langRouting}
+              focusId={lead.id}
+              activeIndex={index}
+              onSelect={(id) => {
+                setFocusId(id);
+                setQueueOpen(false);
+              }}
+              onDelete={(id) => {
+                if (id === focusId) {
+                  const nextId =
+                    rows[index + 1]?.id ?? rows[index - 1]?.id ?? null;
+                  setFocusId(nextId);
+                }
+                void onDeleteLead(id);
+              }}
+            />
+          ) : null}
+        </div>
+      </Modal>
+
+      <Modal
+        open={historyOpen && Boolean(lead)}
+        onClose={() => setHistoryOpen(false)}
+        title={lead ? lead.company : "Lead history"}
+        className="max-w-lg"
+      >
+        {lead ? (
+          <LeadFacts lead={lead} onOpenInfo={() => onOpenInfo(lead.id)} />
+        ) : null}
+      </Modal>
     </div>
   );
 }
@@ -686,32 +851,34 @@ function LeadPager({
   total,
   onPrev,
   onNext,
+  compact = false,
 }: {
   index: number;
   total: number;
   onPrev: () => void;
   onNext: () => void;
+  compact?: boolean;
 }) {
   return (
-    <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-ink-900/60 px-1 py-0.5">
+    <div className="inline-flex items-center gap-1 rounded-full border border-stroke bg-ink-900/60 px-1 py-0.5">
       <button
         type="button"
         onClick={onPrev}
         disabled={index <= 0}
         aria-label="Previous lead"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist-300 hover:bg-white/5 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-mist-300 hover:bg-white/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:h-9 sm:w-9"
       >
         <ChevronLeftIcon className="h-4 w-4" />
       </button>
       <p className="min-w-[4.5rem] text-center text-xs tabular-nums text-mist-400">
-        {index + 1} of {total}
+        {compact ? `${index + 1} / ${total}` : `${index + 1} of ${total}`}
       </p>
       <button
         type="button"
         onClick={onNext}
         disabled={index >= total - 1}
         aria-label="Next lead"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist-300 hover:bg-white/5 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-mist-300 hover:bg-white/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:h-9 sm:w-9"
       >
         <ChevronRightIcon className="h-4 w-4" />
       </button>
@@ -745,7 +912,7 @@ function LeadQueue({
   return (
     <aside
       aria-label="Leads to contact"
-      className="flex max-h-56 min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-xl2 border border-white/10 bg-ink-950/40 sm:max-h-none sm:w-60 lg:w-[30rem]"
+      className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-xl2 border border-stroke bg-ink-950/40 lg:w-[17.5rem]"
     >
       <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-white/5 px-3 py-2.5">
         <span className="h-2 w-2 shrink-0 rounded-full bg-aurora-400" aria-hidden />
@@ -794,7 +961,7 @@ function LeadQueue({
                   )}
                   <span className="truncate text-sm font-medium">{row.company}</span>
                   <span
-                    className={`ml-auto shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide ${
+                    className={`ml-auto shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wide ${
                       meta.confident
                         ? "bg-white/10 text-mist-200"
                         : "bg-white/5 text-mist-500"
@@ -809,7 +976,7 @@ function LeadQueue({
                   </span>
                   {meta.mismatch ? (
                     <span
-                      className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide bg-rose-400/20 text-rose-300"
+                      className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wide bg-rose-400/20 text-rose-300"
                       title={meta.mismatch}
                     >
                       Mismatch
@@ -852,7 +1019,7 @@ function LeadQueue({
                     }}
                     aria-label={`Delete ${row.company}`}
                     title="Delete lead"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-mist-500 transition-colors hover:bg-rose-400/10 hover:text-rose-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400/60 disabled:opacity-50"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mist-500 transition-colors hover:bg-rose-400/10 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 disabled:opacity-50 sm:h-8 sm:w-8"
                   >
                     <TrashIcon className="h-4 w-4" />
                   </button>
@@ -876,7 +1043,7 @@ function LeadFacts({
   const phone = leadPhone(lead);
   const about = lead.aboutBlurb?.trim();
   return (
-    <aside className="flex max-h-56 min-h-0 shrink-0 flex-col overflow-hidden rounded-xl2 border border-white/10 bg-ink-950/40 lg:h-full lg:max-h-none lg:min-h-0">
+    <aside className="flex min-h-0 shrink-0 flex-col overflow-hidden rounded-xl2 border border-stroke bg-ink-950/40">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <p className="kicker">Lead</p>
         <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-mist-100">
@@ -999,6 +1166,8 @@ function DraftAllPrompt({
 function ReviewAction({
   lead,
   langRouting,
+  profileId,
+  pool,
   busy,
   canSendEmail,
   hasNext,
@@ -1014,6 +1183,8 @@ function ReviewAction({
 }: {
   lead: LeadWithOutreach;
   langRouting: LangRouting;
+  profileId?: string | null;
+  pool?: { cap: number; sent: number; remaining: number } | null;
   busy: boolean;
   canSendEmail: boolean;
   hasNext: boolean;
@@ -1040,13 +1211,15 @@ function ReviewAction({
   const phoneOnly = !email && Boolean(phone);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl2 border border-white/10 bg-ink-950/40 lg:h-full">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl2 border border-stroke bg-ink-950/40 lg:h-full">
       {email && lead.outreach ? (
         lead.detailLoaded === true ? (
           <EmailComposer
             key={`${lead.id}:${lead.outreach.id}`}
             lead={lead}
             langRouting={langRouting}
+            profileId={profileId}
+            pool={pool}
             busy={busy}
             canSendEmail={canSendEmail}
             hasNext={hasNext}
@@ -1116,6 +1289,8 @@ function ReviewAction({
 function EmailComposer({
   lead,
   langRouting,
+  profileId,
+  pool,
   busy,
   canSendEmail,
   hasNext,
@@ -1126,6 +1301,8 @@ function EmailComposer({
 }: {
   lead: LeadWithOutreach;
   langRouting: LangRouting;
+  profileId?: string | null;
+  pool?: { cap: number; sent: number; remaining: number } | null;
   busy: boolean;
   canSendEmail: boolean;
   hasNext: boolean;
@@ -1204,9 +1381,10 @@ function EmailComposer({
   };
 
   return (
-    <>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-        <p className="kicker">Draft</p>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 space-y-3 p-4 pb-2">
+        <p className="kicker hidden sm:block">Draft</p>
+        <FromSenderPill profileId={profileId} pool={pool} />
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-mist-100">To</span>
           <input
@@ -1220,7 +1398,7 @@ function EmailComposer({
               if (next && next !== toEmail.trim()) setToEmail(next);
             }}
             placeholder="name@company.com"
-            className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 disabled:opacity-60"
+            className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60"
           />
           {toEmail.trim() && !addressOk ? (
             <span className="mt-1 block text-[11px] text-rose-300">
@@ -1236,7 +1414,7 @@ function EmailComposer({
               setSubject(e.target.value);
               setSendError(null);
             }}
-            className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 disabled:opacity-60"
+            className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60"
           />
           {subjectIssue ? (
             <span className="mt-1 block text-[11px] text-rose-300">{subjectIssue}</span>
@@ -1244,21 +1422,22 @@ function EmailComposer({
             <span className="mt-1 block text-[11px] text-rose-300">{langIssue}</span>
           ) : null}
         </label>
-        <div>
-          <span className="mb-1.5 block text-sm font-medium text-mist-100">Body</span>
-          <PitchEditor
-            value={body}
-            onChange={setBody}
-            placeholder="Email body…"
-          />
-        </div>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col px-4 pb-2">
+        <span className="mb-1.5 block shrink-0 text-sm font-medium text-mist-100">Body</span>
+        <PitchEditor
+          value={body}
+          onChange={setBody}
+          placeholder="Email body…"
+          fill
+        />
         {(outreach.status === "failed" || outreach.status === "uncertain") &&
         outreach.error ? (
-          <p className="text-xs text-rose-300/90">{outreach.error}</p>
+          <p className="mt-2 shrink-0 text-xs text-rose-300/90">{outreach.error}</p>
         ) : sendError ? (
-          <p className="text-xs text-rose-300/90" role="alert">{sendError}</p>
+          <p className="mt-2 shrink-0 text-xs text-rose-300/90" role="alert">{sendError}</p>
         ) : outreach.status === "sending" && outreach.error ? (
-          <p className="text-xs text-rose-300/90" role="alert">{outreach.error}</p>
+          <p className="mt-2 shrink-0 text-xs text-rose-300/90" role="alert">{outreach.error}</p>
         ) : null}
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-t border-white/10 px-4 py-3">
@@ -1298,6 +1477,6 @@ function EmailComposer({
             {hasNext ? "Send and next" : "Send"}
           </button>
       </div>
-    </>
+    </div>
   );
 }

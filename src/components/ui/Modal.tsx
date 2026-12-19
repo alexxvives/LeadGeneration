@@ -107,7 +107,7 @@ export function Modal({
       />
       <div
         ref={panelRef}
-        className={`animate-float-up relative w-full rounded-xl2 border border-white/10 bg-ink-900 p-6 shadow-2xl ${className}`}
+        className={`animate-float-up relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-xl2 border border-stroke bg-ink-900 p-6 shadow-2xl ${className}`}
       >
         {(title || (showClose && dismissible)) && (
           <div className="mb-3 flex items-start justify-between gap-3">

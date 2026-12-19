@@ -30,7 +30,7 @@ page top-right only) + `data-theme` on `<html>`. Light is the studio default
 |------|-------|----------------|
 | Page background | `bg-ink-950` | `#050505` |
 | Card/surface bg | `bg-ink-900` → `bg-ink-800` | `#0a0e14` → `#141c28` |
-| Stroke / border | `border-ink-700` or `border-white/10` | |
+| Stroke / border | `border-stroke` / `border-stroke-strong` (`--border-subtle` / `--border-strong`) | |
 | **Primary accent** | `text-aurora-300` / `bg-aurora-400` | teal |
 | **On accent buttons** | `text-on-accent` | near-black (both themes) |
 | **Secondary accent** | `text-amber-300` / `bg-amber-400` | amber |
@@ -82,12 +82,12 @@ token becomes the page color in light mode).
 
 ### Form inputs
 ```tsx
-<input className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-4 py-3 text-mist-100 outline-none placeholder:text-mist-500 focus:border-aurora-400/60 transition-colors" />
+<input className="w-full rounded-lg border border-stroke bg-ink-900/60 px-4 py-3 text-mist-100 outline-none placeholder:text-mist-500 focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors" />
 ```
 
 ### Segmented control / toggle
 ```tsx
-<div className="inline-flex rounded-full border border-white/10 bg-ink-900/60 p-1">
+<div className="inline-flex rounded-full border border-stroke bg-ink-900/60 p-1">
   <button className="rounded-full px-4 py-1.5 text-sm font-medium bg-aurora-400 text-ink-950">Active</button>
   <button className="rounded-full px-4 py-1.5 text-sm font-medium text-mist-300 hover:text-mist-100">Inactive</button>
 </div>
@@ -95,7 +95,7 @@ token becomes the page color in light mode).
 
 ### Studio chrome (ADR 0037)
 - **`lg+` (1024px):** expandable left sidebar with labels. Studio main is
-  full-bleed (`w-full`, no `max-w-[90rem]`). Cap forms (`max-w-5xl`), not
+  capped at `max-w-[1600px]` and centered. Cap forms (`max-w-5xl`), not
   kanban/tables.
 - **Below `lg`:** no in-flow rail. Top bar (hamburger, view name, board pill)
   + labeled overlay sheet. Settings lives in the overlay (Account row +
@@ -108,23 +108,24 @@ token becomes the page color in light mode).
   View subtitles stay `lg+` only. Board lock is `BoardLiveChip`: compact
   pill beside the desktop title; below `lg` a pulsating dot next to the
   phone top-bar title (tap for who + Take). Search lives in the phone top
-  bar; the board picker lives in the overlay sheet (not the top bar).
+  bar; the active board pill sits in the same top bar and in the collapsed
+  desktop rail.
   Add collaborator / Create board sit on the title row (desktop) or
   a `self-start` phone action — not a second toolbar that justify-betweens
   against an empty count.
-- **Phone Leads toolbar:** one row — count, layout+stage menu, Export, Add.
-  Search is the top-bar icon. Do not stack Export / Add / Table-Map /
-  stage as full-width rows. Desktop toolbar stays split.
+- **Phone Leads toolbar:** one row — count, layout+stage menu, More, Add.
+  More holds Import, Find emails, and Export. Search is the top-bar icon.
+  Do not stack those actions as full-width rows. Desktop toolbar stays split
+  and includes Import beside Add lead.
 - **Kanban / multi-column queues** (Pipeline, Tasks): keep columns at `lg+`.
   Below `lg`, use stage/bucket **tabs** + a single list. Outreach lists
-  uncontacted ready leads in a left column (`w-60` from `sm`, `30rem` from `lg`,
-  taken from the draft column). Each row has a trash control that asks once,
-  then deletes the lead. The open
-  lead’s facts and draft (or call) sit on the right; facts and draft are
-  side by side from `lg` (`minmax(16rem, 24rem)`, wider at `xl`). Previous
-  / next sit centered in the top bar. **Next** and **Send and next** sit
-  centered under the draft. Below `sm` the list stacks above the open lead
-  with a capped height.
+  uncontacted ready leads in a `17.5rem` rail from `lg`. Each row has a
+  trash control that asks once, then deletes the lead. The composer keeps
+  the remaining width, with a context strip (board, From, company, fit)
+  and a Lead history drawer. Previous / next sit centered in the top bar
+  at `lg+`. Below `lg` a sticky pager and Queue sheet replace the rail so
+  the composer stays full height. **Next** and **Send and next** sit
+  under the draft.
   Phone Pipeline tabs stay on one row and scroll
   (`flex-nowrap overflow-x-auto`) so Closed / Not interested stay reachable.
   Do not put `@dnd-kit` `useDraggable` on cards that render outside

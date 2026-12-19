@@ -183,7 +183,7 @@ function LocationCombobox({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={activeId}
-          className={`w-full rounded-lg border bg-ink-900/60 px-4 py-3 pr-8 text-mist-100 outline-none transition-colors placeholder:text-mist-500 focus:border-aurora-400/60 ${
+          className={`w-full rounded-lg border bg-ink-900/60 px-4 py-3 pr-8 text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60 ${
             needsPick ? "border-amber-400/40" : "border-white/10"
           }`}
           aria-describedby={needsPick ? `${listId}-hint` : undefined}
@@ -411,7 +411,7 @@ export function SearchPanel({
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
             placeholder="e.g. dentist clinics"
-            className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-4 py-3 text-mist-100 outline-none transition-colors placeholder:text-mist-500 focus:border-aurora-400/60"
+            className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-4 py-3 text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60"
           />
         </Field>
         <Field label="Location" hint="Optional">
@@ -446,7 +446,7 @@ export function SearchPanel({
                 value={saveName}
                 onChange={(e) => setSaveName(e.target.value)}
                 placeholder="Template name"
-                className="min-w-[10rem] flex-1 rounded-lg border border-white/10 bg-ink-900/60 px-3 py-1.5 text-sm outline-none focus:border-aurora-400/60"
+                className="min-w-[10rem] flex-1 rounded-lg border border-white/10 bg-ink-900/60 px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60"
               />
               <button
                 type="button"
@@ -488,7 +488,7 @@ export function SearchPanel({
                 value={saveName}
                 onChange={(e) => setSaveName(e.target.value)}
                 placeholder="Name this search"
-                className="min-w-[10rem] flex-1 rounded-lg border border-white/10 bg-ink-900/60 px-3 py-1.5 text-sm outline-none focus:border-aurora-400/60"
+                className="min-w-[10rem] flex-1 rounded-lg border border-white/10 bg-ink-900/60 px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60"
               />
               <button
                 type="button"
