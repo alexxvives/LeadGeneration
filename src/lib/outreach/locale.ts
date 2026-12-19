@@ -19,6 +19,7 @@ export type LeadLangInput = {
   website?: string | null;
   emails?: ReadonlyArray<string> | null;
   phones?: ReadonlyArray<string> | null;
+  companyType?: string | null;
 };
 
 export type GeoBucket = "ES" | "FR" | "OTHER" | "UNKNOWN";

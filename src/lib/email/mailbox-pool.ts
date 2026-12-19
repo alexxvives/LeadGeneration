@@ -3,6 +3,8 @@
  * Pure logic only (no I/O) so it is unit-testable. Days are Europe/Madrid.
  */
 
+import { mailboxIsPaused } from "@/lib/email/circuit-breaker";
+
 export const MAILBOX_TZ = "Europe/Madrid";
 /** Ramp: first week 5/day, then 10, 20, 30 (last step holds). */
 export const DEFAULT_RAMP_STEPS = [5, 10, 20, 30];
@@ -48,6 +50,9 @@ export interface SmtpMailbox {
   lastSentAt: string | null;
   createdAt: string;
   updatedAt: string;
+  consecutiveErrors?: number;
+  pausedUntil?: string | null;
+  lastError?: string | null;
 }
 
 export type CapSource = "override" | "ramp" | "fixed";
@@ -73,6 +78,10 @@ export interface PublicMailbox {
   sentToday: number;
   remainingToday: number;
   lastSentAt: string | null;
+  consecutiveErrors: number;
+  pausedUntil: string | null;
+  lastError: string | null;
+  paused: boolean;
 }
 
 /** Madrid calendar day (YYYY-MM-DD) for an instant. */
@@ -149,7 +158,7 @@ export function pickMailboxCandidates(opts: {
   if (mailboxes.length === 0) {
     return { ok: false, reason: "no_mailboxes", error: "No mailboxes configured" };
   }
-  const enabled = mailboxes.filter((m) => m.enabled);
+  const enabled = mailboxes.filter((m) => m.enabled && !mailboxIsPaused(m));
   if (enabled.length === 0) {
     return {
       ok: false,
@@ -219,6 +228,10 @@ export function toPublicMailbox(
     sentToday,
     remainingToday: Math.max(0, cap - sentToday),
     lastSentAt: m.lastSentAt,
+    consecutiveErrors: m.consecutiveErrors ?? 0,
+    pausedUntil: m.pausedUntil ?? null,
+    lastError: m.lastError ?? null,
+    paused: mailboxIsPaused(m),
   };
 }
 

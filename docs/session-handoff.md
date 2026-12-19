@@ -11,22 +11,26 @@ first, and update the top block at the end of any session that changes state.**
 
 ## ⏱️ Status — updated 2026-12-19 (Europe/Madrid)
 
-**Feature:** Wave 2 UI/UX responsive + accessibility pass. Branch
-`cursor/wave2-ui-responsive-a11y-fe29`. **Do not deploy** until the PR is reviewed.
-Verified locally: `tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`.
-Phone overflow check: `scrollWidth === innerWidth` at 390×844.
+**Feature:** Wave 3 product & architecture upgrades. Branch
+`cursor/wave3-product-architecture-78f2`. **Do not deploy** until the PR is
+reviewed. Verified locally: `tsc --noEmit`, `npm run lint`, `npm test`,
+`npm run build`.
 
-- Outreach is a 2-pane command center at `lg+` and a full-height composer
-  below `lg`, with a From pill, board context, and Lead history drawer.
-- Active board stays visible in the phone/tablet header and collapsed rail.
-- Leads use cards below `md`; email/phone show from `lg`; Fit is right-aligned.
-- Import is on the Leads toolbar, with drag-and-drop and a 5-row preview.
-- Settings shows the active profile and linked board. SMTP placeholder is
-  `smtp.zoho.eu` (Cloudflare-proxied hosts stay blocked).
-- Wave 1 Settings editor, Test Send, and audit hardening stay in place.
+- Segment templates + `{segment}` / `{city}` / `{website_domain}` placeholders.
+- Email finder: Catalan/Spanish contact & legal paths, sitemap.xml, DoH MX skip.
+- Import/search dedupe by company, domain, and primary email (no full-table load
+  of lead bodies).
+- Bulk stage/tag/segment/re-draft + Outreach keyboard cockpit (`j/k/e/a/s/x/?`).
+- SMTP circuit breaker, Madrid send window + jitter, Cron drain of queued
+  first-touch sends.
+- Follow-up sequences auto-draft after first Send; cancel on reply/bounce/stage.
+- Dashboard funnel + mailbox health; Conversations reply snippets.
+- Hashed workspace API keys; `email:send` permanently excluded.
+- D1: additive migration `0050` + runtime `ensureWave3Schema`.
 
-**Still true:** "Find emails" finder (`POST /api/boards/:id/find-emails`).
-Optional `EMAIL_FINDER_WORKSPACE_ID` scopes the routine token.
+**Still true:** Wave 1 security (encryption at rest, XSS/SSRF, SMTP uncertain,
+BYO SMTP quota skip) and Wave 2 responsive/WCAG chrome. "Find emails" finder
+(`POST /api/boards/:id/find-emails`). Optional `EMAIL_FINDER_WORKSPACE_ID`.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

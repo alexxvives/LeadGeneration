@@ -2,14 +2,17 @@
 
 import type { TextareaHTMLAttributes, InputHTMLAttributes } from "react";
 
-const PLACEHOLDER_RE = /(\{(?:company|lead_name|location)\})/gi;
+const PLACEHOLDER_RE =
+  /(\{(?:company|lead_name|location|segment|city|website_domain)\})/gi;
 
-/** Split text so `{company}` / `{lead_name}` / `{location}` can be tinted. */
+/** Split text so template tokens can be tinted. */
 export function splitPlaceholders(text: string): { text: string; ph: boolean }[] {
   if (!text) return [];
   return text.split(PLACEHOLDER_RE).filter(Boolean).map((part) => ({
     text: part,
-    ph: /^\{(?:company|lead_name|location)\}$/i.test(part),
+    ph: /^\{(?:company|lead_name|location|segment|city|website_domain)\}$/i.test(
+      part,
+    ),
   }));
 }
 

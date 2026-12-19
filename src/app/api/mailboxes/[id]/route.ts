@@ -1,12 +1,31 @@
 import { NextResponse } from "next/server";
 import { getCtx } from "@/lib/request-context";
-import { MailboxInputSchema, removeMailbox, updateMailbox } from "@/lib/mailbox-service";
+import {
+  MailboxInputSchema,
+  removeMailbox,
+  unpauseMailbox,
+  updateMailbox,
+} from "@/lib/mailbox-service";
 import { mailboxErrorResponse } from "@/lib/mailbox-http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PatchSchema = MailboxInputSchema.omit({ profileId: true }).partial();
+
+/** POST /api/mailboxes/:id — unpause after the circuit breaker tripped. */
+export async function POST(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  try {
+    const ctx = await getCtx();
+    return NextResponse.json({ mailbox: await unpauseMailbox(ctx, id) });
+  } catch (err) {
+    return mailboxErrorResponse(err);
+  }
+}
 
 /** PATCH /api/mailboxes/:id — edit; empty/omitted password keeps the stored one. */
 export async function PATCH(

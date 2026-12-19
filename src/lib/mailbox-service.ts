@@ -140,6 +140,9 @@ export async function createMailbox(ctx: Ctx, input: MailboxInput): Promise<Publ
       lastSentAt: null,
       createdAt: now,
       updatedAt: now,
+      consecutiveErrors: 0,
+      pausedUntil: null,
+      lastError: null,
     };
     await ctx.db.saveMailbox(m);
     return toPublicMailbox(m, 0, madridDay());
@@ -168,9 +171,46 @@ export async function createMailbox(ctx: Ctx, input: MailboxInput): Promise<Publ
     lastSentAt: null,
     createdAt: now,
     updatedAt: now,
+    consecutiveErrors: 0,
+    pausedUntil: null,
+    lastError: null,
   };
   await ctx.db.saveMailbox(m);
   return toPublicMailbox(m, 0, madridDay());
+}
+
+export async function unpauseMailbox(
+  ctx: Ctx,
+  id: string,
+): Promise<PublicMailbox> {
+  const m = await ctx.db.getMailbox(id);
+  if (!m) throw new NotFoundError("Mailbox not found");
+  await ctx.db.updateMailboxCircuit(id, {
+    consecutiveErrors: 0,
+    pausedUntil: null,
+    lastError: null,
+  });
+  const fresh = (await ctx.db.getMailbox(id))!;
+  const day = madridDay();
+  const counts = await ctx.db.mailboxSendCounts(day, [id]);
+  return toPublicMailbox(fresh, counts[id] ?? 0, day);
+}
+
+export async function recordMailboxSendResult(
+  ctx: Ctx,
+  mailboxId: string,
+  ok: boolean,
+  error?: string | null,
+): Promise<void> {
+  const { nextCircuitState } = await import("@/lib/email/circuit-breaker");
+  const m = await ctx.db.getMailbox(mailboxId);
+  if (!m) return;
+  const next = nextCircuitState({
+    consecutiveErrors: m.consecutiveErrors ?? 0,
+    ok,
+    error,
+  });
+  await ctx.db.updateMailboxCircuit(mailboxId, next);
 }
 
 export async function updateMailbox(

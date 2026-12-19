@@ -77,5 +77,6 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0041 — Conversation steps revised — Unresponsive is a flag](0041-conversation-steps-revised.md) _(amends 0040)_
 - [0042 — Encrypt BYO provider secrets at rest; never auto-retry uncertain SMTP sends](0042-secrets-at-rest-and-uncertain-send.md)
 - [0043 — Wave 2 responsive studio chrome](0043-wave2-responsive-outreach-chrome.md) _(amends 0037)_
+- [0044 — Wave 3 product architecture for multi-venture outreach](0044-wave3-product-architecture.md) _(amends 0029)_
 ### Research notes (not ADRs)
 - [Competitor features backlog (Smartlead / Instantly / Lemlist) — 2026-07](competitor-features-2026-07.md)

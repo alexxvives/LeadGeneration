@@ -7,8 +7,7 @@ import {
   normalizePitchHtml,
   plainToHtmlFragment,
 } from "@/lib/outreach/rich-text";
-import { displayCompanyName } from "@/lib/outreach/display-company";
-import { isReservedStageLabel } from "@/lib/outreach/subject-guard";
+import { applyPlaceholders, placeholderValues } from "@/lib/outreach/placeholders";
 import type { Lead, Run } from "@/lib/types";
 
 // Deterministic, no-API-key outreach drafting. Language follows lead geography
@@ -27,7 +26,8 @@ export interface DraftOverrides {
   /** Current Settings sales pitch. Prefer over run.offerNotes. */
   offerNotes?: string | null;
   /**
-   * Subject template with `{lead_name}`, `{company}`, `{location}`.
+   * Subject template with `{lead_name}`, `{company}`, `{location}`,
+   * `{segment}`, `{city}`, `{website_domain}`.
    * Empty / unset → locale default subject.
    * `{lead_name}` = contact name when present, otherwise company.
    */
@@ -52,51 +52,21 @@ function firstName(lead: Lead): string {
   return "";
 }
 
-/**
- * Company string for `{company}` placeholders. Uses a conservative short-brand
- * cleaner (legal suffixes, taglines, "Academia de … en CITY BRAND", addresses
- * after Plaza/Calle, …). Falls back to the original when unsure. Never chops
- * on a raw `. ` — that broke honorifics ("Dra. Barriga | …" → "Dra").
- */
 function shortCompany(lead: Lead): string {
-  const name = displayCompanyName(lead.company, lead.website);
-  // Never interpolate Outreach/Pipeline column titles as the company name.
-  return isReservedStageLabel(name) ? "" : name;
+  return placeholderValues(lead).company;
 }
 
-/** Resolve `{lead_name}` / `{company}` / `{location}` in subject or pitch text. */
+/** Resolve placeholders in subject or pitch text. */
 export function applySubjectTemplate(template: string, lead: Lead): string {
-  const company = shortCompany(lead);
-  // contactName is often missing on scraped leads — fall back to company.
-  const leadName = (lead.contactName?.trim() || company).trim();
-  const location = (lead.location ?? "").trim();
-  return template
-    .replace(/\{lead_name\}/gi, leadName)
-    .replace(/\{company\}/gi, company)
-    .replace(/\{location\}/gi, location)
-    .replace(/\s{2,}/g, " ")
-    .trim();
+  return applyPlaceholders(template, lead);
 }
 
 /** Same placeholders, but keep newlines / HTML (for pitch / static body). */
 function applyBodyPlaceholders(template: string, lead: Lead): string {
-  const company = shortCompany(lead);
-  const leadName = (lead.contactName?.trim() || company).trim();
-  const location = (lead.location ?? "").trim();
-  // Escape replacements so user-controlled names never inject tags into HTML bodies.
-  const esc = (s: string) =>
-    looksLikeHtml(template)
-      ? s
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-      : s;
-  return template
-    .replace(/\{lead_name\}/gi, esc(leadName))
-    .replace(/\{company\}/gi, esc(company))
-    .replace(/\{location\}/gi, esc(location))
-    .replace(/[^\S\n]{2,}/g, " ")
-    .trim();
+  return applyPlaceholders(template, lead, {
+    html: looksLikeHtml(template),
+    collapseWhitespace: true,
+  });
 }
 
 /** Join body + sign-off with a blank line before the sign-off. */

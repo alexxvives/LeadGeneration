@@ -5,6 +5,8 @@
  */
 
 import { safeFetchHtml, type SafeFetchOptions } from "./ssrf";
+import { sitemapContactLinks } from "./sitemap";
+import { domainHasNoMx } from "./mx";
 import {
   extractEmailsFromHtml,
   hostOfWebsite,
@@ -18,30 +20,38 @@ import {
 
 export const CONTACT_PATHS = [
   "/contacto",
+  "/contacte",
   "/contact",
   "/contact-us",
   "/contactez-nous",
   "/nous-contacter",
+  "/equipo",
+  "/equip",
+  "/sobre-nosotros",
+  "/qui-som",
+  "/quienes-somos",
 ];
 export const LEGAL_PATHS = [
   "/aviso-legal",
+  "/avis-legal",
   "/legal",
   "/mentions-legales",
   "/politica-de-privacidad",
+  "/privacitat",
   "/privacy",
   "/privacy-policy",
   "/politique-de-confidentialite",
 ];
 
 const CONTACT_HINT_RE =
-  /(contact|contacto|contacta|contacte|contactez|kontakt|escribenos|escríbenos)/i;
+  /(contact|contacto|contacta|contacte|contactez|kontakt|escribenos|escríbenos|equipo|equip|sobre[-_]?nosotros|qui[-_]?som|quienes[-_]?somos)/i;
 const LEGAL_HINT_RE =
-  /(aviso[-_ ]?legal|mentions[-_ ]?l[eé]gales|legal|privacidad|privacitat|privacy|confidentialit[eé]|rgpd|gdpr|cookies?)/i;
+  /(aviso[-_ ]?legal|avis[-_ ]?legal|mentions[-_ ]?l[eé]gales|legal|privacidad|privacitat|privacy|confidentialit[eé]|rgpd|gdpr|cookies?)/i;
 
 const MAX_SUBPAGES = 5;
 
 export interface CrawlResult {
-  status: "found" | "no_email" | "skipped_social" | "unreachable";
+  status: "found" | "no_email" | "skipped_social" | "unreachable" | "no_mx";
   ranked: RankedEmail[];
   pagesFetched: number;
 }
@@ -114,6 +124,10 @@ export async function crawlForEmails(
   if (!start || !hostOfWebsite(start)) {
     return { status: "unreachable", ranked: [], pagesFetched: 0 };
   }
+  // Skip domains that cannot receive mail. DoH failures fail open.
+  if (await domainHasNoMx(start, { fetchImpl: opts.fetchImpl })) {
+    return { status: "no_mx", ranked: [], pagesFetched: 0 };
+  }
   let pagesFetched = 0;
   const candidates: EmailCandidate[] = [];
 
@@ -142,6 +156,17 @@ export async function crawlForEmails(
   // page on a directory (barcelona.cool/…) whose root is not the business.
   const origin = new URL(homeUrl).origin;
   for (const f of fixedPaths(origin)) push(f);
+  if (!sameDomainHit()) {
+    const sitemap = await safeFetchHtml(`${origin}/sitemap.xml`, {
+      ...opts,
+      maxBytes: 200_000,
+      acceptXml: true,
+    });
+    pagesFetched++;
+    if (sitemap?.ok && sitemap.body) {
+      for (const l of sitemapContactLinks(sitemap.body, origin)) push(l);
+    }
+  }
 
   let subFetched = 0;
   let anyOk = homeOk;

@@ -11,6 +11,8 @@ const SendSchema = z.object({
   outreachId: z.string().min(1),
   /** Skip soft verify after user confirms "Send anyway". */
   skipVerify: z.boolean().optional(),
+  /** Queue into the Madrid business-hours window instead of sending now. */
+  queue: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -30,6 +32,7 @@ export async function POST(req: Request) {
     const ctx = await getCtx();
     const result = await sendApprovedOutreach(ctx, parsed.data.outreachId, {
       skipVerify: parsed.data.skipVerify === true,
+      queue: parsed.data.queue === true,
     });
     if (!result.ok) {
       const conflict =

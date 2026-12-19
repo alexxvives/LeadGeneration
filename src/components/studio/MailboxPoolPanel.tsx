@@ -215,6 +215,18 @@ export function MailboxPoolPanel({
     }
   };
 
+  const unpause = async (id: string) => {
+    if (!canEdit) return;
+    setError(null);
+    const res = await fetch(`/api/mailboxes/${id}`, { method: "POST" });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error ?? "Could not unpause mailbox");
+      return;
+    }
+    await load();
+  };
+
   const patchEnabled = async (m: PublicMailbox, enabled: boolean) => {
     if (!canEdit) return;
     setError(null);
@@ -368,9 +380,21 @@ export function MailboxPoolPanel({
                       ? " (override)"
                       : ""}
                   {m.remainingToday === 0 && m.enabled ? " · at cap" : ""}
+                  {m.paused ? " · paused after send errors" : ""}
+                  {m.lastError ? ` · ${m.lastError}` : ""}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {m.paused ? (
+                  <button
+                    type="button"
+                    disabled={!canEdit}
+                    onClick={() => void unpause(m.id)}
+                    className="rounded-full border border-amber-400/40 px-3 py-1 text-[11px] text-amber-200 hover:bg-amber-400/10 disabled:opacity-50"
+                  >
+                    Unpause
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   disabled={!canEdit}

@@ -3209,6 +3209,9 @@ export function Studio() {
                       onUpdateLead={onUpdateLeadCrm}
                       onDeleteLead={(id) => void onDeleteLead(id)}
                       onDeleteLeads={onDeleteLeads}
+                      onBulkUpdate={() => {
+                        void refresh();
+                      }}
                     />
                   </div>
                 ) : null}

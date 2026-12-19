@@ -97,7 +97,7 @@ July root `AUDIT_REPORT.md` is superseded for prioritization (many P0s fixed).
 | HYG-1 | Safe deletes (ProfilePicker, identity.ts, LUMIA dumps, `.firecrawl/`, `scripts/.wrangler/tmp`, stale AUDIT_REPORT) | done | 2026-08-08 |
 | HYG-2 | Docs: Easy-only send in how-it-works / email-providers / secrets | done | Brand “Lodestar” leftovers remain in older roadmaps |
 | HYG-3 | `listRuns` → LIMIT 1 latest run (PERF-03) | done | `getLatestRun` |
-| HYG-4 | Full-table dedupe on search/import (PERF-02) | todo | P1 |
+| HYG-4 | Full-table dedupe on search/import (PERF-02) | done | Wave 3: batched domain/email/name lookups |
 | HYG-5 | Async search queue (PERF-01) | todo | P1 |
 | HYG-6 | Strip Pro/Gmail + Zeruh alias (SEND-01) | done | ADR 0026 |
 | HYG-7 | Conditional quota gate + encrypt BYO keys (SEND-02, SEC-01) | done | Wave 1: SMTP pool skips Resend meter; `enc:v1:` at rest |

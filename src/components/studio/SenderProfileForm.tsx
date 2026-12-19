@@ -522,7 +522,7 @@ export function SenderProfileForm() {
   const PlaceholderHelp = () => (
     <span
       className="group relative inline-flex"
-      title="{company}, {lead_name}, {location}"
+      title="{company}, {lead_name}, {location}, {segment}, {city}, {website_domain}"
     >
       <HelpIcon className="h-3.5 w-3.5 text-mist-500 transition-colors group-hover:text-mist-300" />
       <span
@@ -532,7 +532,10 @@ export function SenderProfileForm() {
         Placeholders are replaced per lead:{" "}
         <code className="text-aurora-300">{"{company}"}</code>,{" "}
         <code className="text-aurora-300">{"{lead_name}"}</code>,{" "}
-        <code className="text-aurora-300">{"{location}"}</code>.
+        <code className="text-aurora-300">{"{location}"}</code>,{" "}
+        <code className="text-aurora-300">{"{segment}"}</code>,{" "}
+        <code className="text-aurora-300">{"{city}"}</code>,{" "}
+        <code className="text-aurora-300">{"{website_domain}"}</code>.
       </span>
     </span>
   );
@@ -744,6 +747,11 @@ export function SenderProfileForm() {
               placeholder={SIGNATURE_PLACEHOLDER}
             />
           </div>
+
+          <SegmentAndSequenceFields
+            profile={profile}
+            onChange={(next) => persist(next, null)}
+          />
         </div>
 
         {preview ? (
@@ -863,6 +871,126 @@ export function SenderProfileForm() {
           </div>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+function SegmentAndSequenceFields({
+  profile,
+  onChange,
+}: {
+  profile: OutreachProfile;
+  onChange: (next: OutreachProfile) => void;
+}) {
+  const [segment, setSegment] = useState("");
+  const segs = Object.keys(profile.segmentTemplates ?? {});
+  return (
+    <div className="space-y-3 rounded-xl border border-white/10 p-3">
+      <p className="text-xs font-medium text-mist-500">
+        Segment templates & follow-ups
+      </p>
+      <label className="flex items-center gap-2 text-sm text-mist-200">
+        <input
+          type="checkbox"
+          checked={Boolean(profile.sendWindowEnabled)}
+          onChange={(e) =>
+            onChange({ ...profile, sendWindowEnabled: e.target.checked })
+          }
+        />
+        Queue Send into Madrid business hours (09:00–18:00) with jitter
+      </label>
+      <div className="flex min-w-0 flex-wrap gap-2">
+        <input
+          value={segment}
+          onChange={(e) => setSegment(e.target.value)}
+          placeholder="Segment / company type"
+          aria-label="Segment name"
+          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-ink-950/60 px-3 py-2 text-sm text-mist-100 outline-none"
+        />
+        <button
+          type="button"
+          className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-mist-200"
+          onClick={() => {
+            const key = segment.trim().toLowerCase();
+            if (!key) return;
+            onChange({
+              ...profile,
+              segmentTemplates: {
+                ...(profile.segmentTemplates ?? {}),
+                [key]: profile.segmentTemplates?.[key] ?? {
+                  subjectTemplate: profile.subjectTemplate,
+                  pitches: { ...profile.pitches },
+                },
+              },
+            });
+            setSegment("");
+          }}
+        >
+          Add segment
+        </button>
+      </div>
+      {segs.map((key) => (
+        <div key={key} className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-aurora-300">{key}</span>
+            <button
+              type="button"
+              className="text-[11px] text-mist-500 hover:text-mist-200"
+              onClick={() => {
+                const next = { ...(profile.segmentTemplates ?? {}) };
+                delete next[key];
+                onChange({ ...profile, segmentTemplates: next });
+              }}
+            >
+              Remove
+            </button>
+          </div>
+          <input
+            value={profile.segmentTemplates?.[key]?.subjectTemplate ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...profile,
+                segmentTemplates: {
+                  ...(profile.segmentTemplates ?? {}),
+                  [key]: {
+                    ...(profile.segmentTemplates?.[key] ?? {}),
+                    subjectTemplate: e.target.value,
+                  },
+                },
+              })
+            }
+            aria-label={`${key} subject override`}
+            placeholder="Segment subject (falls back to default)"
+            className="w-full rounded-lg border border-white/10 bg-ink-950/60 px-3 py-2 text-sm text-mist-100 outline-none"
+          />
+        </div>
+      ))}
+      <label className="block text-xs text-mist-500">
+        Follow-up steps (Day 3 / 7 / 14). Drafts appear after the first human
+        send; each follow-up still needs its own Send click.
+        <textarea
+          value={(profile.followUpSequence ?? [])
+            .map((s) => `${s.delayDays}|${s.subject}|${s.body}`)
+            .join("\n")}
+          onChange={(e) => {
+            const steps = e.target.value
+              .split("\n")
+              .map((line) => {
+                const [d, subject, ...rest] = line.split("|");
+                return {
+                  delayDays: Number(d),
+                  subject: subject ?? "",
+                  body: rest.join("|"),
+                };
+              })
+              .filter((s) => Number.isFinite(s.delayDays) && s.delayDays >= 1);
+            onChange({ ...profile, followUpSequence: steps });
+          }}
+          rows={3}
+          placeholder={"3|Re: {company}|Just checking in…\n7|Re: {company}|Still relevant?"}
+          className="mt-1 w-full rounded-lg border border-white/10 bg-ink-950/60 px-3 py-2 text-sm text-mist-100 outline-none"
+        />
+      </label>
     </div>
   );
 }

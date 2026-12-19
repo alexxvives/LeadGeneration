@@ -51,6 +51,7 @@ interface DbShape {
   boardInvites: BoardInvite[];
   boardLocks: BoardLock[];
   deletions: Deletion[];
+  apiKeys: import("@/lib/api-keys").WorkspaceApiKey[];
 }
 
 function sealWorkspaceRow(w: Workspace): Workspace {
@@ -261,6 +262,7 @@ const EMPTY: DbShape = {
   boardInvites: [],
   boardLocks: [],
   deletions: [],
+  apiKeys: [],
 };
 
 // A single, process-wide write chain shared by ALL JsonStore instances. Stores
@@ -301,6 +303,7 @@ export class JsonStore implements LeadRepository {
         boardInvites: parsed.boardInvites ?? [],
         boardLocks: parsed.boardLocks ?? [],
         deletions: parsed.deletions ?? [],
+        apiKeys: parsed.apiKeys ?? [],
       };
     } catch {
       return structuredClone(EMPTY);
@@ -1028,6 +1031,80 @@ export class JsonStore implements LeadRepository {
     return ok;
   }
 
+  async findLeadsForImportDedupe(
+    boardId: string,
+    keys: { companyKeys: string[]; domains: string[]; emails: string[] },
+  ): Promise<Lead[]> {
+    const { companyKey, domainKey, primaryEmailKey } = await import(
+      "@/lib/import-dedupe"
+    );
+    const wantCompany = new Set(keys.companyKeys);
+    const wantDomain = new Set(keys.domains);
+    const wantEmail = new Set(keys.emails);
+    const leads = await this.listLeads({ boardId });
+    return leads.filter((l) => {
+      const ck = companyKey(l.company);
+      if (ck && wantCompany.has(ck)) return true;
+      const dk = domainKey(l.website);
+      if (dk && wantDomain.has(dk)) return true;
+      const ek = primaryEmailKey(l.emails);
+      return Boolean(ek && wantEmail.has(ek));
+    });
+  }
+
+  async listLeadDedupeIndex(): Promise<
+    Array<{ website: string | null; emails: string[] }>
+  > {
+    const leads = await this.listLeads();
+    return leads.map((l) => ({ website: l.website, emails: l.emails }));
+  }
+
+  async summarizeFunnel(boardId?: string | null): Promise<{
+    imported: number;
+    withEmail: number;
+    drafted: number;
+    sent: number;
+    replied: number;
+    closed: number;
+  }> {
+    const leads = await this.listLeads(boardId ? { boardId } : undefined);
+    const outreach = await this.listOutreach();
+    const byLead = new Map<string, typeof outreach>();
+    for (const o of outreach) {
+      const list = byLead.get(o.leadId) ?? [];
+      list.push(o);
+      byLead.set(o.leadId, list);
+    }
+    let withEmail = 0;
+    let drafted = 0;
+    let sent = 0;
+    let replied = 0;
+    let closed = 0;
+    for (const l of leads) {
+      if (l.emails.some((e) => e.trim())) withEmail++;
+      if (l.crmStage === "closed") closed++;
+      const rows = byLead.get(l.id) ?? [];
+      if (rows.some((o) => o.status === "draft" || o.status === "approved")) {
+        drafted++;
+      }
+      if (rows.some((o) => o.status === "sent")) sent++;
+      if (
+        rows.some((o) => o.deliveryStatus === "replied") ||
+        l.crmStage === "in_conversation"
+      ) {
+        replied++;
+      }
+    }
+    return {
+      imported: leads.length,
+      withEmail,
+      drafted,
+      sent,
+      replied,
+      closed,
+    };
+  }
+
   async listLeads(filter?: LeadListFilter): Promise<Lead[]> {
     const data = await this.read();
     const leads = data.leads.filter((l) => {
@@ -1321,6 +1398,31 @@ export class JsonStore implements LeadRepository {
     );
   }
 
+  async listWorkspaceMailboxes(): Promise<SmtpMailbox[]> {
+    return [...JsonStore.mailboxes.values()]
+      .filter((m) => m.workspaceId === this.workspaceId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async updateMailboxCircuit(
+    id: string,
+    patch: {
+      consecutiveErrors: number;
+      pausedUntil: string | null;
+      lastError: string | null;
+    },
+  ): Promise<void> {
+    const m = JsonStore.mailboxes.get(id);
+    if (!m || m.workspaceId !== this.workspaceId) return;
+    JsonStore.mailboxes.set(id, {
+      ...m,
+      consecutiveErrors: patch.consecutiveErrors,
+      pausedUntil: patch.pausedUntil,
+      lastError: patch.lastError,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
   async lastMailboxForLead(leadId: string): Promise<string | null> {
     const rows = (await this.listOutreach())
       .filter((o) => o.leadId === leadId && o.status === "sent" && o.mailboxId)
@@ -1502,6 +1604,9 @@ export class JsonStore implements LeadRepository {
       data.outreach = data.outreach.filter(
         (o) => (o.workspaceId ?? this.workspaceId) !== this.workspaceId,
       );
+      data.apiKeys = (data.apiKeys ?? []).filter(
+        (k) => k.workspaceId !== this.workspaceId,
+      );
       data.contacts = data.contacts.filter(
         (c) => (c.workspaceId ?? this.workspaceId) !== this.workspaceId,
       );
@@ -1529,6 +1634,89 @@ export class JsonStore implements LeadRepository {
       const before = data.workspaces.length;
       data.workspaces = data.workspaces.filter((w) => w.id !== id);
       return { data, result: data.workspaces.length < before };
+    });
+  }
+
+  async listOpenSequenceDrafts(leadId: string): Promise<Outreach[]> {
+    const rows = await this.listOutreachByLeadIds([leadId]);
+    return rows.filter(
+      (o) =>
+        (o.sequenceStep ?? 0) > 0 &&
+        (o.status === "draft" || o.status === "approved" || o.status === "failed"),
+    );
+  }
+
+  async listDueScheduledOutreach(
+    nowIso: string,
+    limit = 20,
+  ): Promise<Outreach[]> {
+    const data = await this.read();
+    return data.outreach
+      .filter((o) => this.inScope(o))
+      .filter(
+        (o) =>
+          o.scheduledFor &&
+          o.scheduledFor <= nowIso &&
+          (o.status === "draft" || o.status === "approved" || o.status === "failed"),
+      )
+      .sort((a, b) => (a.scheduledFor ?? "").localeCompare(b.scheduledFor ?? ""))
+      .slice(0, limit)
+      .map(normalizeOutreach);
+  }
+
+  deleteOutreach(id: string): Promise<boolean> {
+    return this.mutate((data) => {
+      const before = data.outreach.length;
+      data.outreach = data.outreach.filter(
+        (o) => !(o.id === id && this.inScope(o)),
+      );
+      return { data, result: data.outreach.length < before };
+    });
+  }
+
+  async listApiKeys(): Promise<import("@/lib/api-keys").WorkspaceApiKey[]> {
+    const data = await this.read();
+    return (data.apiKeys ?? []).filter((k) => k.workspaceId === this.workspaceId);
+  }
+
+  saveApiKey(key: import("@/lib/api-keys").WorkspaceApiKey): Promise<void> {
+    return this.mutate((data) => {
+      data.apiKeys = data.apiKeys ?? [];
+      const idx = data.apiKeys.findIndex((k) => k.id === key.id);
+      if (idx === -1) data.apiKeys.push(key);
+      else data.apiKeys[idx] = key;
+      return { data, result: undefined };
+    });
+  }
+
+  revokeApiKey(id: string): Promise<boolean> {
+    return this.mutate((data) => {
+      data.apiKeys = data.apiKeys ?? [];
+      const row = data.apiKeys.find(
+        (k) => k.id === id && k.workspaceId === this.workspaceId && !k.revokedAt,
+      );
+      if (!row) return { data, result: false };
+      row.revokedAt = new Date().toISOString();
+      return { data, result: true };
+    });
+  }
+
+  async findApiKeyByHash(
+    keyHash: string,
+  ): Promise<import("@/lib/api-keys").WorkspaceApiKey | null> {
+    const data = await this.read();
+    return (
+      (data.apiKeys ?? []).find((k) => k.keyHash === keyHash && !k.revokedAt) ??
+      null
+    );
+  }
+
+  touchApiKey(id: string, lastUsedAt: string): Promise<void> {
+    return this.mutate((data) => {
+      data.apiKeys = data.apiKeys ?? [];
+      const row = data.apiKeys.find((k) => k.id === id);
+      if (row) row.lastUsedAt = lastUsedAt;
+      return { data, result: undefined };
     });
   }
 

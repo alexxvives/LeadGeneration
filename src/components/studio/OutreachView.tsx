@@ -455,6 +455,73 @@ export function OutreachView({
     if (next) setFocusId(next.id);
   };
 
+  const [shortcutHint, setShortcutHint] = useState(false);
+  useEffect(() => {
+    const typing = (el: EventTarget | null) => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        el.isContentEditable
+      );
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (typing(e.target)) return;
+      if (e.key === "Escape") {
+        setShortcutHint(false);
+        return;
+      }
+      if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+        e.preventDefault();
+        setShortcutHint((v) => !v);
+        return;
+      }
+      if (e.key === "j") {
+        e.preventDefault();
+        go(1);
+      } else if (e.key === "k") {
+        e.preventDefault();
+        go(-1);
+      } else if (e.key === "e") {
+        e.preventDefault();
+        const editor = document.querySelector<HTMLElement>(
+          "[data-outreach-editor] [contenteditable='true'], [data-outreach-editor] textarea",
+        );
+        editor?.focus();
+      } else if (e.key === "x") {
+        e.preventDefault();
+        go(1);
+      } else if (e.key === "a") {
+        e.preventDefault();
+        document.querySelector<HTMLButtonElement>("[data-outreach-send]")?.focus();
+      } else if (e.key === "s") {
+        e.preventDefault();
+        const btn = document.querySelector<HTMLButtonElement>(
+          "[data-outreach-send]",
+        );
+        btn?.focus();
+        btn?.click();
+      }
+    };
+    const onPointer = (e: MouseEvent) => {
+      const t = e.target;
+      if (!(t instanceof Node)) return;
+      const dialog = document.querySelector("[aria-label='Outreach keyboard shortcuts']");
+      const btn = document.querySelector("[aria-label='Keyboard shortcuts']");
+      if (dialog?.contains(t) || btn?.contains(t)) return;
+      setShortcutHint(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onPointer);
+    };
+  });
+
   const advanceAfterSend = (ok: boolean, sentLeadId: string) => {
     if (ok && poolView) setPoolUsedOffset((n) => n + 1);
     if (!ok) return;
@@ -466,7 +533,35 @@ export function OutreachView({
   };
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-3">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-col gap-3">
+      <button
+        type="button"
+        onClick={() => setShortcutHint((v) => !v)}
+        aria-expanded={shortcutHint}
+        aria-label="Keyboard shortcuts"
+        className="absolute right-0 top-0 z-10 inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-white/10 px-2 text-[11px] text-mist-500 hover:text-mist-200"
+      >
+        ?
+      </button>
+      {shortcutHint ? (
+        <div
+          role="dialog"
+          aria-label="Outreach keyboard shortcuts"
+          className="absolute right-0 top-8 z-20 w-56 rounded-xl border border-white/10 bg-ink-900/95 p-3 text-xs text-mist-300 shadow-xl"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setShortcutHint(false);
+          }}
+        >
+          <p className="mb-2 font-medium text-mist-100">Shortcuts</p>
+          <ul className="space-y-1">
+            <li><kbd className="text-aurora-300">j</kbd> / <kbd className="text-aurora-300">k</kbd> next / previous</li>
+            <li><kbd className="text-aurora-300">e</kbd> focus editor</li>
+            <li><kbd className="text-aurora-300">a</kbd> focus Send</li>
+            <li><kbd className="text-aurora-300">s</kbd> send this lead</li>
+            <li><kbd className="text-aurora-300">x</kbd> skip</li>
+          </ul>
+        </div>
+      ) : null}
       <div className="grid shrink-0 grid-cols-1 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto justify-self-start [scrollbar-width:none] lg:block lg:overflow-visible">
         {onTypeFilterChange ? (
@@ -1423,7 +1518,7 @@ function EmailComposer({
           ) : null}
         </label>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col px-4 pb-2">
+      <div className="flex min-h-0 flex-1 flex-col px-4 pb-2" data-outreach-editor>
         <span className="mb-1.5 block shrink-0 text-sm font-medium text-mist-100">Body</span>
         <PitchEditor
           value={body}
@@ -1462,6 +1557,7 @@ function EmailComposer({
         ) : null}
           <button
             type="button"
+            data-outreach-send
             disabled={busy || saving || !addressOk || outreach.status === "uncertain"}
             onClick={() => void send()}
             title={

@@ -11,6 +11,11 @@ import {
   type LeadLangInput,
   type OutreachLang,
 } from "@/lib/outreach/locale";
+import {
+  normalizeSequence,
+  segmentKey,
+  type FollowUpSequenceStep,
+} from "@/lib/outreach/follow-up-sequence";
 
 /** AKADEMO outreach profile — Spain → es, France → fr, everywhere else → en. */
 export const AKADEMO_PROFILE_ID = "op_kmptks9q";
@@ -67,6 +72,24 @@ export type OutreachProfile = {
    * true = raw template; false = legacy assembled opener/CTA.
    */
   staticBody?: boolean;
+  /**
+   * Optional per-segment subject/pitch overrides keyed by companyType
+   * (case-insensitive). Missing keys fall back to the language template.
+   */
+  segmentTemplates?: Record<
+    string,
+    {
+      subjects?: Partial<Record<OutreachLang, string>>;
+      pitches?: Partial<Record<OutreachLang, string>>;
+      subjectTemplate?: string;
+    }
+  >;
+  /** Default Day 3 / 7 / 14 follow-up steps (optional). */
+  followUpSequence?: FollowUpSequenceStep[];
+  /** Per-segment follow-up steps; falls back to followUpSequence. */
+  segmentSequences?: Record<string, FollowUpSequenceStep[]>;
+  /** When true, human Send queues into the Madrid business-hours window. */
+  sendWindowEnabled?: boolean;
 };
 
 export type SenderProfile = OutreachProfile;
@@ -144,7 +167,50 @@ function emptyProfile(partial?: Partial<OutreachProfile>): OutreachProfile {
     langRouting: isLangRouting(partial?.langRouting)
       ? partial.langRouting
       : undefined,
+    segmentTemplates: normalizeSegmentTemplates(partial?.segmentTemplates),
+    followUpSequence: normalizeSequence(partial?.followUpSequence),
+    segmentSequences: normalizeSegmentSequences(partial?.segmentSequences),
+    sendWindowEnabled: partial?.sendWindowEnabled === true,
   };
+}
+
+function normalizeSegmentTemplates(
+  raw: OutreachProfile["segmentTemplates"] | unknown,
+): OutreachProfile["segmentTemplates"] {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: NonNullable<OutreachProfile["segmentTemplates"]> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const key = segmentKey(k);
+    if (!key || !v || typeof v !== "object") continue;
+    const rec = v as Record<string, unknown>;
+    out[key] = {
+      subjects:
+        rec.subjects && typeof rec.subjects === "object"
+          ? (rec.subjects as Partial<Record<OutreachLang, string>>)
+          : undefined,
+      pitches:
+        rec.pitches && typeof rec.pitches === "object"
+          ? (rec.pitches as Partial<Record<OutreachLang, string>>)
+          : undefined,
+      subjectTemplate:
+        typeof rec.subjectTemplate === "string" ? rec.subjectTemplate : undefined,
+    };
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function normalizeSegmentSequences(
+  raw: unknown,
+): Record<string, FollowUpSequenceStep[]> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: Record<string, FollowUpSequenceStep[]> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const key = segmentKey(k);
+    if (!key) continue;
+    const steps = normalizeSequence(v);
+    if (steps.length) out[key] = steps;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** Build a 2–3 line sign-off from profile fields. */
@@ -169,15 +235,33 @@ export function resolveSignature(p: OutreachProfile): string {
   return built || SIGNATURE_PLACEHOLDER;
 }
 
+function segmentOverride(
+  p: OutreachProfile,
+  companyType: string | null | undefined,
+) {
+  const key = segmentKey(companyType);
+  if (!key) return null;
+  return p.segmentTemplates?.[key] ?? null;
+}
+
 /** Pitch for a language; prefer English when the requested slot is empty. */
 export function pitchForLang(
   p: OutreachProfile,
   lang: OutreachLang,
+  companyType?: string | null,
 ): string {
+  const seg = segmentOverride(p, companyType);
+  const segExact = seg?.pitches?.[lang]?.trim();
+  if (segExact) return segExact;
   const exact = p.pitches[lang]?.trim();
   if (exact) return exact;
+  const segEn = seg?.pitches?.en?.trim();
+  if (segEn) return segEn;
   const en = p.pitches.en?.trim();
   if (en) return en;
+  for (const v of Object.values(seg?.pitches ?? {})) {
+    if (v?.trim()) return v.trim();
+  }
   for (const v of Object.values(p.pitches)) {
     if (v?.trim()) return v.trim();
   }
@@ -188,9 +272,15 @@ export function pitchForLang(
 export function subjectForLang(
   p: OutreachProfile,
   lang: OutreachLang,
+  companyType?: string | null,
 ): string {
+  const seg = segmentOverride(p, companyType);
+  const segExact = seg?.subjects?.[lang]?.trim() || seg?.subjectTemplate?.trim();
+  if (segExact) return segExact;
   const exact = p.subjects[lang]?.trim();
   if (exact) return exact;
+  const segEn = seg?.subjects?.en?.trim();
+  if (segEn) return segEn;
   const en = p.subjects.en?.trim();
   if (en) return en;
   const primary = primaryPitchLang(p);
@@ -247,10 +337,14 @@ export function draftCopyForLead(
   subjectTemplate: string;
 } {
   const lang = resolveDraftLang(p, lead);
+  const companyType =
+    lead && typeof lead === "object" && "companyType" in lead
+      ? ((lead as { companyType?: string | null }).companyType ?? null)
+      : null;
   return {
     lang,
-    offerNotes: pitchForLang(p, lang),
-    subjectTemplate: subjectForLang(p, lang),
+    offerNotes: pitchForLang(p, lang, companyType),
+    subjectTemplate: subjectForLang(p, lang, companyType),
   };
 }
 
@@ -407,6 +501,10 @@ function normalizeProfile(p: Partial<OutreachProfile> & { defaultOffer?: string 
     aiPersonalize: resolveAiPersonalize(p),
     staticBody: p.staticBody,
     langRouting: isLangRouting(p.langRouting) ? p.langRouting : undefined,
+    segmentTemplates: p.segmentTemplates,
+    followUpSequence: p.followUpSequence,
+    segmentSequences: p.segmentSequences,
+    sendWindowEnabled: p.sendWindowEnabled,
   });
 }
 

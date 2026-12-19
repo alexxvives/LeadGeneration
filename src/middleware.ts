@@ -58,6 +58,18 @@ const authMiddleware = auth((req) => {
     return NextResponse.next();
   }
 
+  // Workspace agent API keys (`hm_…`) and Cron drain tokens. Routes / getCtx
+  // still enforce scopes; `email:send` is never granted.
+  if (
+    pathname.startsWith("/api/") &&
+    /^Bearer\s+\S+/i.test(req.headers.get("authorization") ?? "")
+  ) {
+    const headers = new Headers(req.headers);
+    headers.set("x-hermes-path", pathname);
+    headers.set("x-hermes-method", req.method);
+    return NextResponse.next({ request: { headers } });
+  }
+
   // Headless smoke bypass — never when a D1 binding exists (audit C2.7).
   // Binding resolution is async; sync path only allows non-production.
   const smokeKey = env.smokeApiKey();
