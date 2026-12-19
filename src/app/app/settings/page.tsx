@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 // Settings: editable outreach profile + capability status.
 // API keys are never rendered — only has* flags reach the client.
-// Platform admins get a slim ops-focused page (no studio send/profiles).
+// Platform admins see the full studio settings plus an Admin tools card.
 export default async function SettingsPage() {
   const caps = getCapabilities();
 
@@ -68,70 +68,22 @@ export default async function SettingsPage() {
   const easyProvider =
     activeSend?.easyEmailProvider ?? ws?.easyEmailProvider ?? "resend";
 
-  if (isAdmin) {
-    return (
-      <main className="relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-8">
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-              Admin settings
-            </h1>
-            <p className="mt-0.5 text-sm text-mist-500">
-              Platform tools for operators — not a personal lead studio.
-            </p>
-          </div>
-          <div className="shrink-0">
-            <ThemeToggle />
-          </div>
+  const adminTools = isAdmin ? (
+    <section className="mt-8">
+      <h2 className="kicker mb-3">Admin tools</h2>
+      <div className="rounded-xl2 border border-white/10 p-5">
+        <p className="font-medium text-mist-100">{userEmail ?? "Admin"}</p>
+        <div className="mt-3 flex flex-wrap gap-3 text-sm">
+          <Link href="/app?view=admin" className="text-aurora-300 hover:underline">
+            Platform dashboard
+          </Link>
+          <Link href="/app?view=admin-users" className="text-aurora-300 hover:underline">
+            Users
+          </Link>
         </div>
-
-        <section className="mt-8">
-          <h2 className="kicker mb-3">
-            Signed in as
-          </h2>
-          <div className="rounded-xl2 border border-white/10 p-5">
-            <p className="font-medium text-mist-100">{userEmail ?? "Admin"}</p>
-            <p className="mt-1 text-sm text-mist-500">
-              Manage tenants from Dashboard and Users.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-3 text-sm">
-              <Link
-                href="/app?view=admin"
-                className="text-aurora-300 hover:underline"
-              >
-                ← Platform dashboard
-              </Link>
-              <Link
-                href="/app?view=admin-users"
-                className="text-aurora-300 hover:underline"
-              >
-                Users
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        <section className="mt-8">
-          <h2 className="kicker mb-3">
-            Resources
-          </h2>
-          <div className="overflow-hidden rounded-xl2 border border-white/10">
-            <Link
-              href="/how-it-works"
-              className="flex items-center gap-4 p-5 transition-colors hover:bg-white/[0.03]"
-            >
-              <HelpIcon className="h-5 w-5 shrink-0 text-mist-500" />
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">How it works</p>
-                <p className="text-sm text-mist-500">Product walkthrough for support context.</p>
-              </div>
-              <span className="text-mist-500">→</span>
-            </Link>
-          </div>
-        </section>
-      </main>
-    );
-  }
+      </div>
+    </section>
+  ) : null;
 
   return (
     <main className="relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-8">
@@ -146,6 +98,8 @@ export default async function SettingsPage() {
           <ThemeToggle />
         </div>
       </div>
+
+      {adminTools}
 
       <section className="mt-8">
         <h2 className="kicker mb-3">
