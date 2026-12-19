@@ -1,6 +1,7 @@
 import type { LeadRepository } from "@/lib/db";
 import type { Workspace } from "@/lib/types";
 import { newId, nowIso } from "@/lib/id";
+import { madridDay } from "@/lib/email/mailbox-pool";
 
 /**
  * Workspace provisioning + usage-window helpers. Kept separate from service.ts
@@ -15,11 +16,35 @@ export function firstOfNextMonthIso(from: Date = new Date()): string {
   ).toISOString();
 }
 
-/** ISO timestamp for next 00:00 UTC (daily verify reset point). */
+/** ISO timestamp for next 00:00 UTC (legacy alias — prefer Madrid). */
 export function nextUtcMidnightIso(from: Date = new Date()): string {
-  return new Date(
-    Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate() + 1),
-  ).toISOString();
+  return nextMadridMidnightIso(from);
+}
+
+/**
+ * ISO timestamp of the next Europe/Madrid midnight after `from`.
+ * Daily caps (mailbox pool, verify window) share this boundary.
+ */
+export function nextMadridMidnightIso(from: Date = new Date()): string {
+  const today = madridDay(from);
+  // Walk forward hour-by-hour until the Madrid calendar day changes, then
+  // snap to that instant. DST-safe because we key off madridDay(), not UTC.
+  let t = from.getTime() + 60 * 60 * 1000;
+  for (let i = 0; i < 48; i++) {
+    if (madridDay(new Date(t)) !== today) {
+      // Binary-search the exact midnight instant within this hour.
+      let lo = t - 60 * 60 * 1000;
+      let hi = t;
+      while (hi - lo > 1000) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (madridDay(new Date(mid)) === today) lo = mid;
+        else hi = mid;
+      }
+      return new Date(hi).toISOString();
+    }
+    t += 60 * 60 * 1000;
+  }
+  return new Date(from.getTime() + 24 * 60 * 60 * 1000).toISOString();
 }
 
 export function newWorkspace(args: {
@@ -40,7 +65,7 @@ export function newWorkspace(args: {
     sendsUsedThisMonth: 0,
     resetsAt: firstOfNextMonthIso(),
     verifiesUsedToday: 0,
-    verifiesResetsAt: nextUtcMidnightIso(),
+    verifiesResetsAt: nextMadridMidnightIso(),
     createdAt: now,
     updatedAt: now,
     fromName: null,
@@ -133,7 +158,7 @@ export async function ensureUsageWindow(
 }
 
 /**
- * Lazily reset the daily verify window at UTC midnight.
+ * Lazily reset the daily verify window at Europe/Madrid midnight.
  */
 export async function ensureVerifyWindow(
   db: LeadRepository,
@@ -142,7 +167,7 @@ export async function ensureVerifyWindow(
   if (!ws.verifiesResetsAt) {
     const updated = await db.updateWorkspace(ws.id, {
       verifiesUsedToday: ws.verifiesUsedToday ?? 0,
-      verifiesResetsAt: nextUtcMidnightIso(),
+      verifiesResetsAt: nextMadridMidnightIso(),
       updatedAt: nowIso(),
     });
     return updated ?? ws;
@@ -150,7 +175,7 @@ export async function ensureVerifyWindow(
   if (Date.now() >= Date.parse(ws.verifiesResetsAt)) {
     const updated = await db.updateWorkspace(ws.id, {
       verifiesUsedToday: 0,
-      verifiesResetsAt: nextUtcMidnightIso(),
+      verifiesResetsAt: nextMadridMidnightIso(),
       updatedAt: nowIso(),
     });
     return updated ?? ws;

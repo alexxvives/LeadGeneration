@@ -78,6 +78,7 @@ export function isAmbiguousProviderSent(
 ): boolean {
   if (!outreach) return false;
   if (outreach.status === "sent" || outreach.sentAt) return false;
+  if (outreach.status === "uncertain") return true;
   return outreach.deliveryStatus === "sent" || outreach.deliveryStatus === "replied";
 }
 

@@ -200,7 +200,7 @@ export default async function SettingsPage() {
               </div>
               {caps.emailVerify && usage.emailVerifyEnabled ? (
                 <p className="mt-2 text-xs text-mist-500">
-                  Email checks reset daily (midnight UTC)
+                  Email checks reset daily (midnight Europe/Madrid)
                   {usage.verifiesResetsAt
                     ? ` · next reset ${formatDateTimeEu(usage.verifiesResetsAt)}`
                     : ""}

@@ -14,6 +14,7 @@ const { auth } = NextAuth(authConfig);
 const SESSION_WRITE_PATHS = new Set([
   "/api/auth/password-login",
   "/api/password-login",
+  "/api/account",
 ]);
 
 // Routes that are reachable without a session.

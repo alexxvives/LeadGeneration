@@ -149,8 +149,13 @@ Lodestar already helps on (5). Product work should bias toward (1)–(4).
   per outreach profile (and mirrored on the workspace). Different profiles that
   share the same Resend account reuse that webhook — do **not** create one
   webhook per profile in the Resend dashboard. The handler tries every stored
-  profile secret for the tagged workspace. Platform fallback:
-  `RESEND_WEBHOOK_SECRET` / `MAILEROO_WEBHOOK_SECRET`.
+  profile secret for the tagged workspace, and for untagged inbound replies
+  tries every workspace BYO secret. `from` values like `Name <a@b.com>` are
+  parsed to a bare address. Svix signatures use a constant-time compare.
+  Platform fallback: `RESEND_WEBHOOK_SECRET` / `MAILEROO_WEBHOOK_SECRET`.
+- **List-Unsubscribe:** Resend, Maileroo, workspace SMTP, and mailbox-pool
+  SMTP sends attach a `List-Unsubscribe` mailto header. Bodies stay natural
+  (ADR 0012) — no STOP footer in the copy.
 - **Pro path:** [`0010-mailbox-oauth-send.md`](decisions/0010-mailbox-oauth-send.md)
   (accepted) — Google OAuth behind `sendEmail()` when connected; Microsoft next.
   Warmup: free DIY slow ramp; paid partner optional — no free automated network.

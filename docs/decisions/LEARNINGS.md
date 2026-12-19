@@ -4,6 +4,29 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-19 — Settings subject field could not type spaces
+- `canonicalTemplateSource` trimmed `subjectTemplate` for the controlled input, so
+  every trailing space vanished on the next render. Editors now show the raw
+  typed subject; drafting still trims via `subjectForLang`.
+- StudioShell also injected `?board=` onto `/app/settings`, and Next.js then
+  focused `<main>`. Settings no longer gets that URL rewrite.
+
+### 2026-12-19 — Settings pitch autosave reloaded send settings
+- `saveSenderProfile` always fired `OUTREACH_PROFILE_CHANGE_EVENT`. `SendSetupPanel`
+  treated every event as a profile switch and flashed “Loading send settings…”.
+  Reload send identity only when the active profile id changes.
+
+### 2026-12-19 — SMTP DATA timeout must not look like a clean failure
+- After the client writes `.` the server may already have the message. Persist
+  `uncertain` and keep the mailbox daily slot. Outer SMTP timeouts must reuse
+  the live phase, not reset to `connect`.
+
+### 2026-12-19 — Workers `sanitizePitchHtml` cannot use DOMParser
+- The old regex fallback let `<svg>`, `<iframe>`, `<img>`, and `javascript:`
+  hrefs through. Sanitization is now an allowlist tokenizer on every runtime.
+
+
+
 ### 2026-10-19 — Unresponsive is a parked conversation strip
 - The bar starts empty. A lead lands there only when someone drops it on Unresponsive. The 14-day clock still paints the red mark on the card.
 

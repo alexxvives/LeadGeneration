@@ -4,6 +4,7 @@ import { authRequired } from "@/lib/config";
 import { getCtx } from "@/lib/request-context";
 import { deleteOwnAccount } from "@/lib/service";
 import { isAuthError, isNotFoundError } from "@/lib/errors";
+import { clearSessionCookies } from "@/lib/session-cookie";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * Self-serve account deletion. Wipes workspace data + Auth.js user.
  * Blocked when auth is not required (local demo) to avoid nuking local workspace.
  */
-export async function DELETE() {
+export async function DELETE(req: Request) {
   try {
     if (!authRequired()) {
       return NextResponse.json(
@@ -26,7 +27,9 @@ export async function DELETE() {
     }
     const ctx = await getCtx();
     await deleteOwnAccount(ctx);
-    return NextResponse.json({ ok: true });
+    const res = NextResponse.json({ ok: true });
+    clearSessionCookies(req, res);
+    return res;
   } catch (err) {
     if (isAuthError(err)) {
       return NextResponse.json({ error: err.message }, { status: 401 });

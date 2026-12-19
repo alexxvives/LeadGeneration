@@ -9,14 +9,24 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2026-12-08 (Europe/Madrid)
+## ⏱️ Status — updated 2026-12-19 (Europe/Madrid)
 
-**Feature:** "Buscar emails" — non-AI email finder for New leads with a website and no email.
-- Code: `src/lib/email-finder/{ssrf,extract,crawl,batch}.ts`; API `POST /api/boards/:id/find-emails?limit=N` (session, or `Authorization: Bearer <EMAIL_FINDER_TOKEN>` for routines; token file on the box: `/home/box/secrets/hermes_email_finder_token`).
-- UI: "Buscar emails" button on the Leads view (desktop title row next to Export Excel; phone toolbar icon), loops batches of 25 with Stop.
-- Marker `customFields.__email_finder` = JSON `{status, at, source}`; statuses found / no_email / skipped_social / skipped_prior_send / unreachable; retried after 30 days.
-- Skips leads with a sent/sending outreach row or an "Email sent" note, and social/marketplace hosts (incl. topdoctors, doctoralia).
-- Found → `draftOutreach` (board profile language). Never sends.
+**Feature:** Wave 1 platform overhaul (Settings + audit fixes). Branch
+`cursor/wave1-platform-overhaul-b16c`. **Do not deploy** until the PR is reviewed.
+
+- Settings pitch edits no longer reload Sending identity on every autosave.
+- Test Send renders the active profile pitch with sample/board lead placeholders.
+- SMTP `data-end` timeouts persist `uncertain` and are never auto-reclaimed (ADR 0042).
+- BYO SMTP pool sends skip the monthly Resend `sendsUsedThisMonth` meter.
+- Pitch HTML sanitizer is an allowlist tokenizer on Workers (no regex fallback).
+- `ai/fetch-page.ts` uses `safeFetchHtml` (SSRF + byte cap).
+- Resend webhooks: constant-time Svix, display-name `from`, untagged BYO inbound.
+- Provider secrets sealed `enc:v1:` at rest; plaintext D1 rows still readable.
+- Account wipe deletes mailbox pool + idempotency keys; DELETE `/api/account` clears session cookies.
+- Daily verify window uses Europe/Madrid midnight. CI runs `npm test`.
+
+**Still true:** "Buscar emails" finder (`POST /api/boards/:id/find-emails`).
+Optional `EMAIL_FINDER_WORKSPACE_ID` scopes the routine token.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

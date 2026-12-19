@@ -183,4 +183,12 @@ export const env = {
   /** Maileroo delivery/inbound webhooks (shared header secret). */
   mailerooWebhookSecret: () =>
     process.env.MAILEROO_WEBHOOK_SECRET?.trim() ?? "",
+  /**
+   * Bearer token for routine `POST /api/boards/:id/find-emails`.
+   * Pair with EMAIL_FINDER_WORKSPACE_ID to scope the token to one workspace.
+   */
+  emailFinderToken: () => process.env.EMAIL_FINDER_TOKEN?.trim() ?? "",
+  /** Optional workspace scope for EMAIL_FINDER_TOKEN. Empty = any board (legacy). */
+  emailFinderWorkspaceId: () =>
+    process.env.EMAIL_FINDER_WORKSPACE_ID?.trim() ?? "",
 };

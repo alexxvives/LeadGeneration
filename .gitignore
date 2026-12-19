@@ -51,3 +51,6 @@ dev.log
 
 # local QA screenshots
 /dogfood-output/
+
+# bundled unit-test output
+.tmp-unit-tests/

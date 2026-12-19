@@ -364,7 +364,7 @@ export function StudioShell({
       setActiveBoardId(id);
       if (id) {
         storeBoardFilter(id);
-        if (!setupOpen && pathname.startsWith("/app")) {
+        if (!setupOpen && pathname.startsWith("/app") && !pathname.startsWith("/app/settings")) {
           const params = new URLSearchParams(searchParams.toString());
           params.set("board", id);
           const q = params.toString();
@@ -379,7 +379,7 @@ export function StudioShell({
       const id = resolve(boardParam);
       setActiveBoardId(id);
       if (id) storeBoardFilter(id);
-      if (id && id !== boardParam && !setupOpen && pathname.startsWith("/app")) {
+      if (id && id !== boardParam && !setupOpen && pathname.startsWith("/app") && !pathname.startsWith("/app/settings")) {
         const params = new URLSearchParams(searchParams.toString());
         params.set("board", id);
         const q = params.toString();
@@ -393,7 +393,7 @@ export function StudioShell({
     if (!id) return;
     storeBoardFilter(id);
     if (setupOpen) return;
-    if (pathname.startsWith("/app")) {
+    if (pathname.startsWith("/app") && !pathname.startsWith("/app/settings")) {
       const params = new URLSearchParams(searchParams.toString());
       if (!params.has("board")) {
         params.set("board", id);

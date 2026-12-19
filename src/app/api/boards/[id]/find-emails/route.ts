@@ -6,6 +6,7 @@ import { timingSafeEqualString } from "@/lib/password";
 import { getCtx } from "@/lib/request-context";
 import { resolveBoardAccess, type Ctx } from "@/lib/service";
 import { MAX_BATCH, runFindEmailsBatch } from "@/lib/email-finder/batch";
+import { env } from "@/lib/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export async function POST(
   }
 
   const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? "";
-  const routineToken = process.env.EMAIL_FINDER_TOKEN?.trim() ?? "";
+  const routineToken = env.emailFinderToken();
   const routine = !!bearer && !!routineToken && timingSafeEqualString(bearer, routineToken);
   if (bearer && !routine) {
     return NextResponse.json({ error: "Invalid token" }, { status: 401 });
@@ -48,6 +49,10 @@ export async function POST(
         .bind(boardId)
         .first<{ workspace_id: string }>();
       if (!board) return NextResponse.json({ error: "Board not found" }, { status: 404 });
+      const scopedWs = env.emailFinderWorkspaceId();
+      if (scopedWs && board.workspace_id !== scopedWs) {
+        return NextResponse.json({ error: "Board not found" }, { status: 404 });
+      }
       const db = getDb(binding, board.workspace_id);
       boardDb = db;
       ctx = {
@@ -63,7 +68,11 @@ export async function POST(
       ctx = await getCtx();
       const access = await resolveBoardAccess(ctx, boardId);
       if (!access) return NextResponse.json({ error: "Board not found" }, { status: 404 });
+      if (access.access !== "owner" && access.access !== "editor") {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
       boardDb = access.db;
+      ctx = { ...ctx, db: access.db, workspaceId: access.board.workspaceId };
     }
 
     const counts = await runFindEmailsBatch(ctx, boardDb, boardId, limit);

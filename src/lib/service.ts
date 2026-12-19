@@ -29,6 +29,7 @@ import {
   type OutreachLang,
 } from "@/lib/outreach/locale";
 import {
+  canonicalTemplateSource,
   draftCopyForLead,
   pitchForLang,
   profileFromWorkspaceJson,
@@ -1488,16 +1489,35 @@ async function attachOutreach(
 async function findLeadAccess(
   ctx: Ctx,
   leadId: string,
-): Promise<{ lead: Lead; db: LeadRepository } | null> {
+): Promise<{
+  lead: Lead;
+  db: LeadRepository;
+  workspaceId: string;
+  access: BoardMemberRole;
+} | null> {
   const owned = await ctx.db.getLead(leadId);
-  if (owned) return { lead: owned, db: ctx.db };
+  if (owned) {
+    return {
+      lead: owned,
+      db: ctx.db,
+      workspaceId: owned.workspaceId || ctx.workspaceId,
+      access: "owner",
+    };
+  }
   if (!ctx.userId) return null;
   const sharedIds = await ctx.db.listBoardIdsForMember(ctx.userId);
   for (const bid of sharedIds) {
     const access = await resolveBoardAccess(ctx, bid);
     if (!access) continue;
     const found = await access.db.getLead(leadId);
-    if (found) return { lead: found, db: access.db };
+    if (found) {
+      return {
+        lead: found,
+        db: access.db,
+        workspaceId: access.board.workspaceId,
+        access: access.access,
+      };
+    }
   }
   return null;
 }
@@ -1528,16 +1548,18 @@ export async function draftOutreach(
     forceLang?: OutreachLang;
   },
 ): Promise<Outreach | null> {
-  const db = ctx.db;
-  const lead = await db.getLead(leadId);
-  if (!lead) return null;
+  const leadAccess = await findLeadAccess(ctx, leadId);
+  if (!leadAccess) return null;
+  if (leadAccess.access !== "owner" && leadAccess.access !== "editor") return null;
+  const db = leadAccess.db;
+  const lead = leadAccess.lead;
   const run = await db.getRun(lead.runId);
   if (!run) return null;
 
   // Board-linked outreach profile wins over client offerNotes / the workspace
   // "active" profile. Draft remaining used to send whatever profile was
   // selected in the tab (e.g. LUMIA copy onto the AKADEMO board).
-  const ws = await db.getWorkspace(lead.workspaceId ?? ctx.workspaceId);
+  const ws = await db.getWorkspace(lead.workspaceId ?? leadAccess.workspaceId);
   const boardProfileId = await profileIdForLead(db, lead);
   const boardProfile = profileFromWorkspaceJson(
     ws?.outreachProfilesJson,
@@ -1597,7 +1619,7 @@ export async function draftOutreach(
   const existing = await db.getOutreachByLead(leadId);
   // Never touch an in-flight send. A sent row is kept as history; a new
   // draft is inserted so the lead can be emailed again (migration 0047).
-  if (existing?.status === "sending") {
+  if (existing?.status === "sending" || existing?.status === "uncertain") {
     return existing;
   }
   const now = nowIso();
@@ -1605,10 +1627,18 @@ export async function draftOutreach(
     existing && existing.status !== "sent" ? existing : null;
 
   const outreach: Outreach = openExisting
-    ? { ...openExisting, subject, body, status: "draft", error: null, updatedAt: now }
+    ? {
+        ...openExisting,
+        subject,
+        body,
+        status: "draft",
+        error: null,
+        toEmail: lead.emails.find((e) => e.trim())?.trim() || openExisting.toEmail,
+        updatedAt: now,
+      }
     : {
         id: newId("out"),
-        workspaceId: ctx.workspaceId,
+        workspaceId: lead.workspaceId ?? leadAccess.workspaceId,
         leadId,
         runId: lead.runId,
         toEmail: lead.emails[0] ?? null,
@@ -1635,7 +1665,11 @@ export async function editOutreach(
   const existing = await ctx.db.getOutreach(outreachId);
   if (!existing) return null;
   // Preserve send audit trail — never rewrite in-flight or sent mail.
-  if (existing.status === "sent" || existing.status === "sending") {
+  if (
+    existing.status === "sent" ||
+    existing.status === "sending" ||
+    existing.status === "uncertain"
+  ) {
     return existing;
   }
 
@@ -1676,7 +1710,8 @@ export async function setOutreachDecision(
   // Never reopen a sent/in-flight outreach (re-send must be a new draft path).
   if (
     existing.status === "sent" ||
-    existing.status === "sending"
+    existing.status === "sending" ||
+    existing.status === "uncertain"
   ) {
     return existing;
   }
@@ -1723,6 +1758,8 @@ export interface SendOutcome {
   verifyBlocked?: boolean;
   canForce?: boolean;
   verifyReason?: string | null;
+  /** Shared-board viewer (or other non-editor) tried to send. */
+  forbidden?: boolean;
   /** Transport that delivered (or would have, for local demo). */
   provider?: "google" | "resend" | "maileroo" | "smtp" | "demo";
 }
@@ -1736,13 +1773,59 @@ export interface SendOutcome {
  *  - rate limiting
  * Human gate is the per-lead Send click (ADR 0029) — no separate Approve step.
  */
+async function findOutreachAccess(
+  ctx: Ctx,
+  outreachId: string,
+): Promise<{
+  outreach: Outreach;
+  db: LeadRepository;
+  workspaceId: string;
+  access: BoardMemberRole;
+} | null> {
+  const owned = await ctx.db.getOutreach(outreachId);
+  if (owned) {
+    return {
+      outreach: owned,
+      db: ctx.db,
+      workspaceId: owned.workspaceId || ctx.workspaceId,
+      access: "owner",
+    };
+  }
+  if (!ctx.userId) return null;
+  const sharedIds = await ctx.db.listBoardIdsForMember(ctx.userId);
+  for (const bid of sharedIds) {
+    const access = await resolveBoardAccess(ctx, bid);
+    if (!access) continue;
+    const found = await access.db.getOutreach(outreachId);
+    if (found) {
+      return {
+        outreach: found,
+        db: access.db,
+        workspaceId: access.board.workspaceId,
+        access: access.access,
+      };
+    }
+  }
+  return null;
+}
+
 export async function sendApprovedOutreach(
   ctx: Ctx,
   outreachId: string,
   opts?: { skipVerify?: boolean },
 ): Promise<SendOutcome> {
-  const db = ctx.db;
-  const existingBefore = await db.getOutreach(outreachId);
+  const access = await findOutreachAccess(ctx, outreachId);
+  if (!access) return { ok: false, error: "Outreach not found" };
+  if (access.access !== "owner" && access.access !== "editor") {
+    return { ok: false, error: "Forbidden", forbidden: true };
+  }
+  const scoped: Ctx = {
+    ...ctx,
+    db: access.db,
+    workspaceId: access.workspaceId,
+  };
+  const db = scoped.db;
+  const existingBefore = access.outreach;
   if (existingBefore && isAmbiguousProviderSent(existingBefore)) {
     return {
       ok: false,
@@ -1760,6 +1843,9 @@ export async function sendApprovedOutreach(
     if (existing.status === "sending") {
       return { ok: false, error: "Send already in progress", outreach: existing };
     }
+    if (existing.status === "uncertain") {
+      return { ok: false, error: AMBIGUOUS_SEND_ERROR, outreach: existing };
+    }
     return { ok: false, error: "Outreach is not ready to send" };
   }
 
@@ -1776,7 +1862,7 @@ export async function sendApprovedOutreach(
     return { ok: false, error: "Send already in progress", outreach: latest ?? undefined };
   }
   try {
-    return await sendClaimedOutreach(ctx, outreachId, claimed, opts);
+    return await sendClaimedOutreach(scoped, outreachId, claimed, opts);
   } finally {
     await db.releaseIdempotencyKey(sendKey).catch(() => undefined);
   }
@@ -2061,31 +2147,44 @@ async function sendClaimedOutreach(
     });
   }
   let poolMaybeDelivered = false;
+  let slotHeld = Boolean(poolMailbox);
+  const releaseSlotIfSafe = async () => {
+    if (!poolMailbox || !slotHeld || poolMaybeDelivered) return;
+    slotHeld = false;
+    await db
+      .releaseMailboxSend(poolMailbox.mailbox.id, poolMailbox.day)
+      .catch(() => undefined);
+  };
   const useSmtp =
     poolMailbox &&
     mailboxKind(poolMailbox.mailbox.kind) === "smtp" &&
     poolMailbox.creds;
-  const result = useSmtp && poolMailbox
-    ? await sendViaMailbox(
-        sendInput,
-        poolMailbox.creds!,
-        poolProfile.replyTo || env.replyTo() || null,
-      ).then((r) => {
-        poolMaybeDelivered = Boolean(r.maybeDelivered);
-        return r;
-      })
-    : await sendEmail(sendInput, sendIdentity);
+  let result: Awaited<ReturnType<typeof sendEmail>> & { maybeDelivered?: boolean };
+  try {
+    result = useSmtp && poolMailbox
+      ? await sendViaMailbox(
+          sendInput,
+          poolMailbox.creds!,
+          poolProfile.replyTo || env.replyTo() || null,
+        ).then((r) => {
+          poolMaybeDelivered = Boolean(r.maybeDelivered);
+          return r;
+        })
+      : await sendEmail(sendInput, sendIdentity);
+  } catch (err) {
+    await releaseSlotIfSafe();
+    await releaseClaim(err instanceof Error ? err.message : "Send failed");
+    throw err;
+  }
   if (poolMailbox && !result.ok && !poolMaybeDelivered) {
-    // Nothing was delivered — give the slot back.
-    await db
-      .releaseMailboxSend(poolMailbox.mailbox.id, poolMailbox.day)
-      .catch(() => undefined);
+    await releaseSlotIfSafe();
   }
 
   // Production (metered): never treat demo/no-transport as a real send.
   if (result.ok && result.provider === "demo" && ctx.metered) {
     const msg =
       "No email transport configured. Add Resend, Maileroo, or SMTP in Settings → Easy.";
+    await releaseSlotIfSafe();
     const updated = await db.updateOutreach(outreachId, {
       status: "failed",
       error: msg,
@@ -2139,11 +2238,29 @@ async function sendClaimedOutreach(
       if (attr) Object.assign(crmPatch, attr);
     }
     await db.updateLead(outreach.leadId, crmPatch);
-    await db.incrementWorkspaceUsage(ctx.workspaceId, { sends: 1 });
+    if (!skipMonthlySendMeter(poolMailbox?.mailbox)) {
+      await db.incrementWorkspaceUsage(ctx.workspaceId, { sends: 1 });
+    }
     return {
       ok: true,
       outreach: updated ?? undefined,
       followUps: crmPatch.followUps,
+      provider: result.provider,
+    };
+  }
+
+  // Ambiguous SMTP delivery: persist uncertain so claimOutreachForSend cannot
+  // auto-retry and double-send. The daily slot stays consumed.
+  if (poolMaybeDelivered || result.maybeDelivered) {
+    const updated = await db.updateOutreach(outreachId, {
+      status: "uncertain",
+      error: AMBIGUOUS_SEND_ERROR,
+      updatedAt: nowIso(),
+    });
+    return {
+      ok: false,
+      outreach: updated ?? undefined,
+      error: AMBIGUOUS_SEND_ERROR,
       provider: result.provider,
     };
   }
@@ -2205,17 +2322,12 @@ export async function sendTestEmail(
     };
   }
   const sendIdentity = ws ? resolveSendIdentity(ws) : undefined;
+  const rendered = await renderTestPitch(ctx, ws);
   const result = await sendEmail(
     {
       to,
-      subject: "HERMES mail — test send",
-      body: [
-        "This is a test email from your HERMES mail workspace.",
-        "",
-        "If you received it, sending is configured correctly.",
-        "",
-        "— HERMES mail",
-      ].join("\n"),
+      subject: rendered.subject,
+      body: rendered.body,
       tags: [
         { name: "hermes_ws", value: ctx.workspaceId.slice(0, 256) },
         { name: "hermes_test", value: "1" },
@@ -2249,6 +2361,168 @@ export async function sendTestEmail(
   }
 
   return { ok: true, provider: result.provider };
+}
+
+const TEST_SAMPLE: Record<
+  OutreachLang,
+  { company: string; name: string; location: string; host: string; niche: string }
+> = {
+  en: {
+    company: "Bright Dental",
+    name: "Maria",
+    location: "Austin, TX",
+    host: "brightdental.com",
+    niche: "dental clinics",
+  },
+  es: {
+    company: "Clínica Dental Sol",
+    name: "María",
+    location: "Madrid",
+    host: "clinicadentalsol.es",
+    niche: "clínicas dentales",
+  },
+  fr: {
+    company: "Cabinet Dentaire Lumière",
+    name: "Marie",
+    location: "Lyon",
+    host: "dentaire-lumiere.fr",
+    niche: "cabinets dentaires",
+  },
+  it: {
+    company: "Studio Dentistico Aurora",
+    name: "Giulia",
+    location: "Milano",
+    host: "studioaurora.it",
+    niche: "studi dentistici",
+  },
+  pt: {
+    company: "Clínica Dental Atlântico",
+    name: "Ana",
+    location: "Lisboa",
+    host: "dentalatlantico.pt",
+    niche: "clínicas dentárias",
+  },
+  pl: {
+    company: "Gabinet Stomatologiczny Wisła",
+    name: "Anna",
+    location: "Kraków",
+    host: "stomatologia-wisla.pl",
+    niche: "gabinety stomatologiczne",
+  },
+  de: {
+    company: "Zahnarztpraxis Linden",
+    name: "Anna",
+    location: "Berlin",
+    host: "praxis-linden.de",
+    niche: "Zahnarztpraxen",
+  },
+};
+
+function sampleLeadAndRun(
+  lang: OutreachLang,
+  workspaceId: string,
+): { lead: Lead; run: Run } {
+  const sample = TEST_SAMPLE[lang] ?? TEST_SAMPLE.en;
+  const now = new Date(0).toISOString();
+  const lead: Lead = {
+    id: "test_preview",
+    workspaceId,
+    boardId: "test_preview",
+    runId: "test_preview",
+    company: sample.company,
+    website: `https://${sample.host}`,
+    contactName: sample.name,
+    emails: [],
+    phones: [],
+    location: sample.location,
+    aboutBlurb: null,
+    companyType: null,
+    tags: [],
+    fitScore: 80,
+    fitReasons: [],
+    sourceUrl: `https://${sample.host}`,
+    status: "new",
+    crmStage: "new",
+    contactMethods: [],
+    contactedByUserId: null,
+    contactedByName: null,
+    notes: null,
+    followUps: [],
+    customFields: {},
+    waitingOnUs: false,
+    demoDone: false,
+    conversationStep: null,
+    conversationStepAt: null,
+    createdAt: now,
+  };
+  const run: Run = {
+    id: "test_preview",
+    workspaceId,
+    boardId: "test_preview",
+    niche: sample.niche,
+    location: sample.location,
+    offerNotes: null,
+    senderName: null,
+    status: "complete",
+    mode: "demo",
+    provider: "demo",
+    leadCount: 1,
+    error: null,
+    createdAt: now,
+    completedAt: now,
+  };
+  return { lead, run };
+}
+
+async function pickTestLead(
+  ctx: Ctx,
+  profileId: string | null,
+): Promise<Lead | null> {
+  const boards = await ctx.db.listBoards();
+  const linked = profileId
+    ? boards.find((b) => b.outreachProfileId === profileId)
+    : boards[0];
+  if (!linked) return null;
+  const leads = await ctx.db.listLeads({ boardId: linked.id, limit: 20 });
+  return leads.find((l) => l.company.trim()) ?? leads[0] ?? null;
+}
+
+/** Render the active profile pitch for a test send, or generic fallback. */
+async function renderTestPitch(
+  ctx: Ctx,
+  ws: Workspace | null,
+): Promise<{ subject: string; body: string }> {
+  const fallback = {
+    subject: "HERMES mail — test send",
+    body: [
+      "This is a test email from your HERMES mail workspace.",
+      "",
+      "If you received it, sending is configured correctly.",
+      "",
+      "— HERMES mail",
+    ].join("\n"),
+  };
+  if (!ws) return fallback;
+  const profile = profileFromWorkspaceJson(ws.outreachProfilesJson);
+  if (!profile) return fallback;
+  const source = canonicalTemplateSource(profile);
+  if (!source.pitch.trim()) return fallback;
+  const lang = source.lang;
+  const real = await pickTestLead(ctx, profile.id);
+  const sample = sampleLeadAndRun(lang, ctx.workspaceId);
+  const lead = real ?? sample.lead;
+  const run =
+    (real && (await ctx.db.getRun(real.runId))) || sample.run;
+  const draft = generateDraft(lead, run, {
+    forceLang: lang,
+    signOff: resolveSignature(profile),
+    offerNotes: source.pitch,
+    subjectTemplate: source.subject || undefined,
+    aiPersonalize: false,
+    staticBody: true,
+  });
+  if (!draft.body.trim()) return fallback;
+  return { subject: draft.subject || fallback.subject, body: draft.body };
 }
 
 function domainKey(website: string | null | undefined): string | null {

@@ -36,6 +36,7 @@ import { leadHydrateLane } from "@/lib/lead-lanes";
 import type { SmtpMailbox } from "@/lib/email/mailbox-pool";
 import type { LeadListFilter, LeadRepository } from "./index";
 import { LOCAL_WORKSPACE_ID } from "./index";
+import { openSecret, sealSecret } from "@/lib/email/secret-at-rest";
 
 interface DbShape {
   workspaces: Workspace[];
@@ -52,6 +53,17 @@ interface DbShape {
   deletions: Deletion[];
 }
 
+function sealWorkspaceRow(w: Workspace): Workspace {
+  return {
+    ...w,
+    resendApiKey: sealSecret(w.resendApiKey),
+    resendWebhookSecret: sealSecret(w.resendWebhookSecret),
+    mailerooApiKey: sealSecret(w.mailerooApiKey),
+    smtpPass: sealSecret(w.smtpPass),
+    profileSendSettingsJson: sealSecret(w.profileSendSettingsJson),
+  };
+}
+
 /** Back-fills email setting fields added in migration 0006 to workspace rows from older JSON files. */
 function normalizeWorkspace(w: Workspace): Workspace {
   const raw = w as unknown as Record<string, unknown>;
@@ -61,17 +73,19 @@ function normalizeWorkspace(w: Workspace): Workspace {
     fromEmail: (raw.fromEmail as string | undefined) ?? null,
     replyTo: (raw.replyTo as string | undefined) ?? null,
     physicalAddress: (raw.physicalAddress as string | undefined) ?? null,
-    resendApiKey: (raw.resendApiKey as string | undefined) ?? null,
+    resendApiKey: openSecret((raw.resendApiKey as string | undefined) ?? null),
     resendWebhookId: (raw.resendWebhookId as string | undefined) ?? null,
-    resendWebhookSecret: (raw.resendWebhookSecret as string | undefined) ?? null,
-    mailerooApiKey: (raw.mailerooApiKey as string | undefined) ?? null,
+    resendWebhookSecret: openSecret(
+      (raw.resendWebhookSecret as string | undefined) ?? null,
+    ),
+    mailerooApiKey: openSecret((raw.mailerooApiKey as string | undefined) ?? null),
     smtpHost: (raw.smtpHost as string | undefined) ?? null,
     smtpPort:
       typeof raw.smtpPort === "number" && raw.smtpPort > 0
         ? raw.smtpPort
         : null,
     smtpUser: (raw.smtpUser as string | undefined) ?? null,
-    smtpPass: (raw.smtpPass as string | undefined) ?? null,
+    smtpPass: openSecret((raw.smtpPass as string | undefined) ?? null),
     easyEmailProvider: normalizeEasyEmailProvider(raw.easyEmailProvider),
     preferredSendPath:
       (raw.preferredSendPath as string | undefined) === "pro" ||
@@ -85,10 +99,11 @@ function normalizeWorkspace(w: Workspace): Workspace {
       typeof raw.outreachProfilesJson === "string"
         ? raw.outreachProfilesJson
         : null,
-    profileSendSettingsJson:
+    profileSendSettingsJson: openSecret(
       typeof raw.profileSendSettingsJson === "string"
         ? raw.profileSendSettingsJson
         : null,
+    ),
     verifiesUsedToday:
       typeof raw.verifiesUsedToday === "number" ? raw.verifiesUsedToday : 0,
     verifiesResetsAt:
@@ -338,12 +353,13 @@ export class JsonStore implements LeadRepository {
         const byOwner = data.workspaces.find(
           (w) => w.ownerUserId === workspace.ownerUserId,
         );
-        if (byOwner) return { data, result: byOwner };
+        if (byOwner) return { data, result: normalizeWorkspace(byOwner) };
       }
+      const stored = sealWorkspaceRow(workspace);
       const idx = data.workspaces.findIndex((w) => w.id === workspace.id);
-      if (idx === -1) data.workspaces.push(workspace);
-      else data.workspaces[idx] = workspace;
-      return { data, result: workspace };
+      if (idx === -1) data.workspaces.push(stored);
+      else data.workspaces[idx] = stored;
+      return { data, result: normalizeWorkspace(stored) };
     });
   }
 
@@ -351,8 +367,11 @@ export class JsonStore implements LeadRepository {
     return this.mutate((data) => {
       const idx = data.workspaces.findIndex((w) => w.id === id);
       if (idx === -1) return { data, result: null };
-      data.workspaces[idx] = { ...data.workspaces[idx], ...patch };
-      return { data, result: data.workspaces[idx] };
+      data.workspaces[idx] = sealWorkspaceRow({
+        ...data.workspaces[idx]!,
+        ...patch,
+      });
+      return { data, result: normalizeWorkspace(data.workspaces[idx]!) };
     });
   }
 
@@ -1321,6 +1340,7 @@ export class JsonStore implements LeadRepository {
         o.status === "approved" ||
         o.status === "failed" ||
         (o.status === "sending" && updatedMs < stuckBefore);
+      if (o.status === "uncertain") return { data, result: null };
       if (!canClaim) return { data, result: null };
       const now = new Date().toISOString();
       data.outreach[idx] = {
@@ -1494,6 +1514,14 @@ export class JsonStore implements LeadRepository {
       return { data, result: removed };
     });
     await Promise.all(docs.map((d) => removeDocFile(d.workspaceId, d.id)));
+    for (const [id, m] of [...JsonStore.mailboxes.entries()]) {
+      if (m.workspaceId !== this.workspaceId) continue;
+      JsonStore.mailboxes.delete(id);
+      for (const key of [...JsonStore.mailboxDaily.keys()]) {
+        if (key.startsWith(`${id}|`)) JsonStore.mailboxDaily.delete(key);
+      }
+    }
+    this.idemKeys.clear();
   }
 
   deleteWorkspace(id: string): Promise<boolean> {

@@ -298,10 +298,12 @@ export function canonicalTemplateSource(p: OutreachProfile): {
     p.pitches[lang] !== undefined
       ? (p.pitches[lang] ?? "")
       : pitchForLang(p, lang);
+  // Keep interior/trailing spaces so the Settings subject field can type them.
+  // Drafting still uses subjectForLang(), which trims.
   const subject =
-    p.subjectTemplate.trim() ||
-    p.subjects[lang]?.trim() ||
-    subjectForLang(p, lang) ||
+    p.subjectTemplate ||
+    p.subjects[lang] ||
+    p.subjects.en ||
     "";
   return { lang, pitch, subject };
 }

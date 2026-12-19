@@ -1,47 +1,14 @@
 /**
  * Best-effort plain text from a public URL for pitch generation / on-demand enrich.
- * Prefers Firecrawl when configured; otherwise a plain fetch + tag strip.
+ * Prefers Firecrawl when configured; otherwise a SSRF-safe fetch + tag strip.
  */
 
 import { env } from "@/lib/config";
+import { assertSafeFetchUrl, safeFetchHtml } from "@/lib/email-finder/ssrf";
 
-/** Reject non-public targets before fetch (SSRF hardening — audit A16). */
+/** Reject non-public targets before fetch (SSRF hardening). */
 export function assertPublicHttpUrl(raw: string): URL {
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error("Invalid URL");
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("Only http(s) URLs are allowed");
-  }
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host === "::1" ||
-    host === "0.0.0.0"
-  ) {
-    throw new Error("Localhost URLs are not allowed");
-  }
-  // IPv4 literal private / link-local / loopback ranges.
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 192 && b === 168) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31)
-    ) {
-      throw new Error("Private network URLs are not allowed");
-    }
-  }
-  return parsed;
+  return assertSafeFetchUrl(raw);
 }
 
 function stripHtml(html: string): string {
@@ -59,29 +26,22 @@ function stripHtml(html: string): string {
 
 async function plainFetchPageText(url: string): Promise<string> {
   assertPublicHttpUrl(url);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12_000);
-  try {
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": "HermesMail/0.1 (+https://leadgeneration.alexxvives.workers.dev)",
-        Accept: "text/html,application/xhtml+xml",
-      },
-      redirect: "follow",
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`Could not fetch website (${res.status})`);
-    }
-    const html = await res.text();
-    const text = stripHtml(html);
-    if (text.length < 40) {
-      throw new Error("Website returned too little text to generate a pitch.");
-    }
-    return text.slice(0, 8000);
-  } finally {
-    clearTimeout(timer);
+  const fetched = await safeFetchHtml(url, {
+    timeoutMs: 12_000,
+    maxBytes: 700_000,
+    userAgent: "HermesMail/0.1 (+https://leadgeneration.alexxvives.workers.dev)",
+  });
+  if (!fetched) {
+    throw new Error("Could not fetch website");
   }
+  if (!fetched.ok) {
+    throw new Error(`Could not fetch website (${fetched.status})`);
+  }
+  const text = stripHtml(fetched.body);
+  if (text.length < 40) {
+    throw new Error("Website returned too little text to generate a pitch.");
+  }
+  return text.slice(0, 8000);
 }
 
 /**

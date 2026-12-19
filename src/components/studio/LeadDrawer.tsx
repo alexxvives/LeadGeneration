@@ -801,7 +801,8 @@ export function LeadDrawer(props: DrawerProps) {
   };
 
   /** Recipient required; Send is the per-lead human gate. */
-  const canSend = Boolean(parseRecipientEmail(toEmail));
+  const canSend =
+    Boolean(parseRecipientEmail(toEmail)) && outreach?.status !== "uncertain";
   const subjectIssue = outreachSubjectIssue(subject);
   const sent = outreach?.status === "sent";
 
@@ -1605,7 +1606,11 @@ export function LeadDrawer(props: DrawerProps) {
 
                 {outreach.error && (
                   <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-                    {outreach.status === "failed" ? "Send failed: " : ""}
+                    {outreach.status === "failed"
+                      ? "Send failed: "
+                      : outreach.status === "uncertain"
+                        ? "Delivery uncertain: "
+                        : ""}
                     {outreach.error === "invalid_email_removed"
                       ? "That address isn't a real email (needs name@example.com). We removed it from this lead."
                       : outreach.error.startsWith("verify_blocked:")

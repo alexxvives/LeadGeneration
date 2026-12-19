@@ -41,7 +41,7 @@ for (const f of readdirSync("migrations").filter((m) => m.endsWith(".sql")).sort
   }
 }
 sql.exec(
-  "INSERT INTO workspaces (id, name, created_at, updated_at, plan_id, leads_used_this_month, resets_at) VALUES ('ws','alexxvives''s workspace','2026-07-21','2026-07-21','agency',2000,'2026-12-01T00:00:00.000Z')",
+  "INSERT INTO workspaces (id, name, created_at, updated_at, plan_id, leads_used_this_month, resets_at) VALUES ('ws','alexxvives''s workspace','2026-07-21','2026-07-21','agency',2000,'2099-01-01T00:00:00.000Z')",
 );
 sql.exec(
   "INSERT INTO boards (id, workspace_id, name, created_at, updated_at) VALUES ('b1','ws','AKADEMO','2026-01-01','2026-01-01')",

@@ -175,12 +175,25 @@ async function writeMarker(
   if (!lead) return false;
   // Someone added an email meanwhile — don't overwrite it.
   if (emails && lead.emails.some((e) => e.trim())) return false;
-  const customFields = {
-    ...(lead.customFields ?? {}),
-    [EMAIL_FINDER_FIELD]: JSON.stringify(marker),
-  };
-  await repo.updateLead(leadId, emails ? { emails, customFields } : { customFields });
-  return true;
+  const expected = lead.version ?? 0;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = attempt === 0 ? lead : await repo.getLead(leadId);
+    if (!current) return false;
+    if (emails && current.emails.some((e) => e.trim())) return false;
+    const nextFields = {
+      ...(current.customFields ?? {}),
+      [EMAIL_FINDER_FIELD]: JSON.stringify(marker),
+    };
+    const nextPatch = emails ? { emails, customFields: nextFields } : { customFields: nextFields };
+    const saved = await repo.updateLeadIfVersion(
+      leadId,
+      nextPatch,
+      current.version ?? expected,
+    );
+    if (saved === false) continue;
+    return Boolean(saved);
+  }
+  return false;
 }
 
 export async function runFindEmailsBatch(
