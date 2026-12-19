@@ -152,6 +152,8 @@ export interface SafeFetchOptions {
   maxBytes?: number;
   userAgent?: string;
   fetchImpl?: typeof fetch;
+  /** Allow sitemap XML in addition to HTML. */
+  acceptXml?: boolean;
 }
 
 export const FINDER_USER_AGENT =
@@ -232,7 +234,10 @@ export async function safeFetchHtml(
         res.body?.cancel().catch(() => undefined);
         return { ok: false, status: res.status, url: current.toString(), body: "", contentType };
       }
-      if (contentType && !/text\/html|application\/xhtml|text\/plain/i.test(contentType)) {
+      const allowedType = opts.acceptXml
+        ? /text\/html|application\/xhtml|text\/plain|xml|text\/xml/i
+        : /text\/html|application\/xhtml|text\/plain/i;
+      if (contentType && !allowedType.test(contentType)) {
         res.body?.cancel().catch(() => undefined);
         return { ok: false, status: res.status, url: current.toString(), body: "", contentType };
       }

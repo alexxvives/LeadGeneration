@@ -19,6 +19,8 @@ export interface SendInput {
   body: string;
   /** Resend tags for webhook → workspace/outreach matching. */
   tags?: Array<{ name: string; value: string }>;
+  /** Extra RFC 5322 headers (In-Reply-To / References for follow-ups). */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -72,6 +74,7 @@ async function sendWithResendKey(
     html?: string;
     replyTo?: string;
     tags?: Array<{ name: string; value: string }>;
+    headers?: Record<string, string>;
   },
 ): Promise<SendResult> {
   try {
@@ -91,6 +94,7 @@ async function sendWithResendKey(
       ...(opts.tags ? { tags: opts.tags } : {}),
       headers: {
         "List-Unsubscribe": `<mailto:${unsubMailto}?subject=unsubscribe>`,
+        ...(opts.headers ?? {}),
       },
     });
     if (error) return { ok: false, provider: "resend", error: error.message };
@@ -165,6 +169,7 @@ export async function sendEmail(
       html,
       replyTo: replyToHeader,
       tags,
+      headers: input.headers,
     });
   };
 
@@ -183,6 +188,7 @@ export async function sendEmail(
       text,
       html,
       replyTo: replyToHeader,
+      headers: input.headers,
     });
   };
 
@@ -225,6 +231,7 @@ export async function sendEmail(
       html,
       replyTo: replyToHeader,
       tags,
+      headers: input.headers,
     });
   }
 
@@ -242,6 +249,7 @@ export async function sendEmail(
       text,
       html,
       replyTo: replyToHeader,
+      headers: input.headers,
     });
   }
 
@@ -263,6 +271,7 @@ async function sendWithSmtp(opts: {
   text: string;
   html?: string;
   replyTo?: string;
+  headers?: Record<string, string>;
 }): Promise<SendResult> {
   try {
     const nodemailer = await import("nodemailer");
@@ -281,6 +290,7 @@ async function sendWithSmtp(opts: {
       ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
       headers: {
         "List-Unsubscribe": `<mailto:${opts.replyTo || opts.from.replace(/^.*<([^>]+)>.*$/, "$1")}?subject=unsubscribe>`,
+        ...(opts.headers ?? {}),
       },
     });
     return { ok: true, provider: "smtp", id: info.messageId };
@@ -331,7 +341,7 @@ export async function sendViaMailbox(
       text,
       ...(html ? { html } : {}),
       ...(replyTo ? { replyTo } : {}),
-      headers: { "List-Unsubscribe": `<${unsub}>` },
+      headers: { "List-Unsubscribe": `<${unsub}>`, ...(input.headers ?? {}) },
     })) as unknown as { message: Buffer; messageId: string };
     await smtpSend({
       host: mb.host,

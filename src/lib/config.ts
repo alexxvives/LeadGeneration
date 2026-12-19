@@ -191,4 +191,9 @@ export const env = {
   /** Optional workspace scope for EMAIL_FINDER_TOKEN. Empty = any board (legacy). */
   emailFinderWorkspaceId: () =>
     process.env.EMAIL_FINDER_WORKSPACE_ID?.trim() ?? "",
+  /**
+   * Bearer token for `POST /api/outreach/drain-scheduled`.
+   * Pair with a Cron Worker or routine. Admin session also accepted.
+   */
+  cronDrainToken: () => process.env.CRON_DRAIN_TOKEN?.trim() ?? "",
 };

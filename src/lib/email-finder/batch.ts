@@ -25,7 +25,8 @@ export type FinderStatus =
   | "no_email"
   | "skipped_social"
   | "skipped_prior_send"
-  | "unreachable";
+  | "unreachable"
+  | "no_mx";
 
 export interface FinderMarker {
   status: FinderStatus;
@@ -242,8 +243,9 @@ export async function runFindEmailsBatch(
           at,
           source: website,
         });
-        if (crawl.status === "skipped_social") counts.skipped++;
-        else counts.no_email++;
+        if (crawl.status === "skipped_social" || crawl.status === "no_mx") {
+          counts.skipped++;
+        } else counts.no_email++;
         return;
       }
       const best = crawl.ranked[0]!;

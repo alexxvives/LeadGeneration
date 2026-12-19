@@ -98,7 +98,9 @@ about the limitations:
   contactability as a secondary boost. It is still heuristic — not LLM ICP
   reasoning. A phone + URL with no real niche overlap should stay low.
 - **Contact pages were shallow.** Mitigated 2026-07-20 (Firecrawl deepen +
-  optional JSON extract). Still no full-site crawl or people-DB email finder.
+  optional JSON extract). **Buscar emails** crawls Catalan/Spanish contact and
+  legal paths plus `/sitemap.xml`, and skips domains with no MX (Cloudflare
+  DoH). Still no full-site crawl or people-DB email finder.
 
 None of this is a bug — it's an intentional MVP scope with graceful fallback.
 The roadmap below is how it becomes a real moat.

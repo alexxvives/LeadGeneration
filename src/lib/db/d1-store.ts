@@ -318,6 +318,11 @@ type OutreachRow = {
   error: string | null;
   mailbox_id?: string | null;
   mailbox_email?: string | null;
+  scheduled_for?: string | null;
+  sequence_step?: number | null;
+  in_reply_to?: string | null;
+  references_header?: string | null;
+  message_id?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -341,6 +346,9 @@ type MailboxRow = {
   created_at: string;
   updated_at: string;
   kind?: string | null;
+  consecutive_errors?: number | null;
+  paused_until?: string | null;
+  last_error?: string | null;
 };
 
 function parseRampSteps(raw: string | null): number[] | null {
@@ -375,6 +383,9 @@ function rowToMailbox(r: MailboxRow): SmtpMailbox {
     lastSentAt: r.last_sent_at,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    consecutiveErrors: Number(r.consecutive_errors ?? 0) || 0,
+    pausedUntil: r.paused_until ?? null,
+    lastError: r.last_error ?? null,
   };
 }
 
@@ -622,6 +633,11 @@ function rowToOutreach(r: OutreachRow): Outreach {
     error: r.error,
     mailboxId: r.mailbox_id ?? null,
     mailboxEmail: r.mailbox_email ?? null,
+    scheduledFor: r.scheduled_for ?? null,
+    sequenceStep: Number(r.sequence_step ?? 0) || 0,
+    inReplyTo: r.in_reply_to ?? null,
+    referencesHeader: r.references_header ?? null,
+    messageId: r.message_id ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -2260,8 +2276,10 @@ export class D1Store implements LeadRepository {
       .prepare(
         `INSERT INTO outreach
          (id, workspace_id, lead_id, run_id, to_email, subject, body, status,
-          delivery_status, sent_at, error, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          delivery_status, sent_at, error, created_at, updated_at,
+          mailbox_id, mailbox_email, scheduled_for, sequence_step,
+          in_reply_to, references_header, message_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            lead_id          = excluded.lead_id,
            run_id           = excluded.run_id,
@@ -2272,6 +2290,13 @@ export class D1Store implements LeadRepository {
            delivery_status  = excluded.delivery_status,
            sent_at          = excluded.sent_at,
            error            = excluded.error,
+           mailbox_id       = excluded.mailbox_id,
+           mailbox_email    = excluded.mailbox_email,
+           scheduled_for    = excluded.scheduled_for,
+           sequence_step    = excluded.sequence_step,
+           in_reply_to      = excluded.in_reply_to,
+           references_header = excluded.references_header,
+           message_id       = excluded.message_id,
            updated_at       = excluded.updated_at`,
       )
       .bind(
@@ -2288,6 +2313,13 @@ export class D1Store implements LeadRepository {
         outreach.error,
         outreach.createdAt,
         outreach.updatedAt,
+        outreach.mailboxId ?? null,
+        outreach.mailboxEmail ?? null,
+        outreach.scheduledFor ?? null,
+        outreach.sequenceStep ?? 0,
+        outreach.inReplyTo ?? null,
+        outreach.referencesHeader ?? null,
+        outreach.messageId ?? null,
       )
       .run();
     return outreach;
@@ -2309,6 +2341,13 @@ export class D1Store implements LeadRepository {
     if ("error" in patch) row.error = patch.error ?? null;
     if ("mailboxId" in patch) row.mailbox_id = patch.mailboxId ?? null;
     if ("mailboxEmail" in patch) row.mailbox_email = patch.mailboxEmail ?? null;
+    if ("scheduledFor" in patch) row.scheduled_for = patch.scheduledFor ?? null;
+    if ("sequenceStep" in patch) row.sequence_step = patch.sequenceStep ?? 0;
+    if ("inReplyTo" in patch) row.in_reply_to = patch.inReplyTo ?? null;
+    if ("referencesHeader" in patch) {
+      row.references_header = patch.referencesHeader ?? null;
+    }
+    if ("messageId" in patch) row.message_id = patch.messageId ?? null;
     if ("createdAt" in patch) row.created_at = patch.createdAt;
     if ("updatedAt" in patch) row.updated_at = patch.updatedAt;
 
@@ -2793,6 +2832,11 @@ export class D1Store implements LeadRepository {
     );
     stmts.push(
       this.db
+        .prepare(`DELETE FROM workspace_api_keys WHERE workspace_id = ?`)
+        .bind(this.workspaceId),
+    );
+    stmts.push(
+      this.db
         .prepare(`DELETE FROM idempotency_keys WHERE workspace_id = ?`)
         .bind(this.workspaceId),
     );
@@ -2838,4 +2882,306 @@ export class D1Store implements LeadRepository {
     await this.db.batch(stmts);
     return true;
   }
+
+  async findLeadsForImportDedupe(
+    boardId: string,
+    keys: { companyKeys: string[]; domains: string[]; emails: string[] },
+  ): Promise<Lead[]> {
+    const { companyKey, domainKey, primaryEmailKey } = await import(
+      "@/lib/import-dedupe"
+    );
+    // Load match columns for this board only (not the whole workspace).
+    const { results } = await this.db
+      .prepare(
+        `SELECT id, company, website, emails FROM leads
+         WHERE workspace_id = ? AND board_id = ?`,
+      )
+      .bind(this.workspaceId, boardId)
+      .all<{ id: string; company: string; website: string | null; emails: string | null }>();
+    const wantCompany = new Set(keys.companyKeys);
+    const wantDomain = new Set(keys.domains);
+    const wantEmail = new Set(keys.emails);
+    const ids: string[] = [];
+    for (const r of results ?? []) {
+      const ck = companyKey(r.company);
+      if (ck && wantCompany.has(ck)) {
+        ids.push(r.id);
+        continue;
+      }
+      const dk = domainKey(r.website);
+      if (dk && wantDomain.has(dk)) {
+        ids.push(r.id);
+        continue;
+      }
+      let emails: string[] = [];
+      try {
+        const parsed = JSON.parse(r.emails ?? "[]") as unknown;
+        if (Array.isArray(parsed)) emails = parsed.map(String);
+      } catch {
+        emails = [];
+      }
+      const ek = primaryEmailKey(emails);
+      if (ek && wantEmail.has(ek)) ids.push(r.id);
+    }
+    if (ids.length === 0) return [];
+    const out: Lead[] = [];
+    const CHUNK = 50;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const chunk = ids.slice(i, i + CHUNK);
+      const marks = chunk.map(() => "?").join(",");
+      const page = await this.db
+        .prepare(
+          `SELECT * FROM leads WHERE workspace_id = ? AND id IN (${marks})`,
+        )
+        .bind(this.workspaceId, ...chunk)
+        .all<LeadRow>();
+      out.push(...(page.results ?? []).map(rowToLead));
+    }
+    return out;
+  }
+
+  async listLeadDedupeIndex(): Promise<
+    Array<{ website: string | null; emails: string[] }>
+  > {
+    const { results } = await this.db
+      .prepare(`SELECT website, emails FROM leads WHERE workspace_id = ?`)
+      .bind(this.workspaceId)
+      .all<{ website: string | null; emails: string | null }>();
+    return (results ?? []).map((r) => {
+      let emails: string[] = [];
+      try {
+        const parsed = JSON.parse(r.emails ?? "[]") as unknown;
+        if (Array.isArray(parsed)) emails = parsed.map(String);
+      } catch {
+        emails = [];
+      }
+      return { website: r.website, emails };
+    });
+  }
+
+  async summarizeFunnel(boardId?: string | null): Promise<{
+    imported: number;
+    withEmail: number;
+    drafted: number;
+    sent: number;
+    replied: number;
+    closed: number;
+  }> {
+    const where =
+      boardId != null
+        ? `WHERE l.workspace_id = ? AND l.board_id = ?`
+        : `WHERE l.workspace_id = ?`;
+    const binds = boardId != null ? [this.workspaceId, boardId] : [this.workspaceId];
+    const row = await this.db
+      .prepare(
+        `SELECT
+           COUNT(*) AS imported,
+           SUM(CASE WHEN l.emails IS NOT NULL AND trim(l.emails) NOT IN ('', '[]', '[""]') THEN 1 ELSE 0 END) AS withEmail,
+           SUM(CASE WHEN l.crm_stage = 'closed' THEN 1 ELSE 0 END) AS closed,
+           SUM(CASE WHEN EXISTS (
+             SELECT 1 FROM outreach o WHERE o.lead_id = l.id AND o.status IN ('draft','approved')
+           ) THEN 1 ELSE 0 END) AS drafted,
+           SUM(CASE WHEN EXISTS (
+             SELECT 1 FROM outreach o WHERE o.lead_id = l.id AND o.status = 'sent'
+           ) THEN 1 ELSE 0 END) AS sent,
+           SUM(CASE WHEN EXISTS (
+             SELECT 1 FROM outreach o WHERE o.lead_id = l.id AND o.delivery_status = 'replied'
+           ) OR l.crm_stage = 'in_conversation' THEN 1 ELSE 0 END) AS replied
+         FROM leads l ${where}`,
+      )
+      .bind(...binds)
+      .first<{
+        imported: number;
+        withEmail: number;
+        drafted: number;
+        sent: number;
+        replied: number;
+        closed: number;
+      }>();
+    return {
+      imported: Number(row?.imported ?? 0),
+      withEmail: Number(row?.withEmail ?? 0),
+      drafted: Number(row?.drafted ?? 0),
+      sent: Number(row?.sent ?? 0),
+      replied: Number(row?.replied ?? 0),
+      closed: Number(row?.closed ?? 0),
+    };
+  }
+
+  async listWorkspaceMailboxes(): Promise<SmtpMailbox[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM smtp_mailboxes WHERE workspace_id = ? ORDER BY created_at ASC`,
+      )
+      .bind(this.workspaceId)
+      .all<MailboxRow>();
+    return (results ?? []).map(rowToMailbox);
+  }
+
+  async updateMailboxCircuit(
+    id: string,
+    patch: {
+      consecutiveErrors: number;
+      pausedUntil: string | null;
+      lastError: string | null;
+    },
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE smtp_mailboxes
+         SET consecutive_errors = ?, paused_until = ?, last_error = ?, updated_at = ?
+         WHERE id = ? AND workspace_id = ?`,
+      )
+      .bind(
+        patch.consecutiveErrors,
+        patch.pausedUntil,
+        patch.lastError,
+        new Date().toISOString(),
+        id,
+        this.workspaceId,
+      )
+      .run();
+  }
+
+  async listOpenSequenceDrafts(leadId: string): Promise<Outreach[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM outreach
+         WHERE lead_id = ? AND workspace_id = ?
+           AND ifnull(sequence_step, 0) > 0
+           AND status IN ('draft', 'approved', 'failed')`,
+      )
+      .bind(leadId, this.workspaceId)
+      .all<OutreachRow>();
+    return (results ?? []).map(rowToOutreach);
+  }
+
+  async listDueScheduledOutreach(
+    nowIso: string,
+    limit = 20,
+  ): Promise<Outreach[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM outreach
+         WHERE workspace_id = ?
+           AND scheduled_for IS NOT NULL
+           AND scheduled_for <= ?
+           AND status IN ('draft', 'approved', 'failed')
+         ORDER BY scheduled_for ASC
+         LIMIT ?`,
+      )
+      .bind(this.workspaceId, nowIso, limit)
+      .all<OutreachRow>();
+    return (results ?? []).map(rowToOutreach);
+  }
+
+  async deleteOutreach(id: string): Promise<boolean> {
+    const r = await this.db
+      .prepare(`DELETE FROM outreach WHERE id = ? AND workspace_id = ?`)
+      .bind(id, this.workspaceId)
+      .run();
+    return (r.meta?.changes ?? 0) > 0;
+  }
+
+  async listApiKeys(): Promise<import("@/lib/api-keys").WorkspaceApiKey[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM workspace_api_keys WHERE workspace_id = ? ORDER BY created_at DESC`,
+      )
+      .bind(this.workspaceId)
+      .all<ApiKeyRow>();
+    return (results ?? []).map(rowToApiKey);
+  }
+
+  async saveApiKey(key: import("@/lib/api-keys").WorkspaceApiKey): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO workspace_api_keys
+         (id, workspace_id, name, prefix, key_hash, scopes_json, created_at, last_used_at, revoked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name,
+           scopes_json = excluded.scopes_json,
+           last_used_at = excluded.last_used_at,
+           revoked_at = excluded.revoked_at`,
+      )
+      .bind(
+        key.id,
+        this.workspaceId,
+        key.name,
+        key.prefix,
+        key.keyHash,
+        JSON.stringify(key.scopes),
+        key.createdAt,
+        key.lastUsedAt,
+        key.revokedAt,
+      )
+      .run();
+  }
+
+  async revokeApiKey(id: string): Promise<boolean> {
+    const r = await this.db
+      .prepare(
+        `UPDATE workspace_api_keys SET revoked_at = ? WHERE id = ? AND workspace_id = ? AND revoked_at IS NULL`,
+      )
+      .bind(new Date().toISOString(), id, this.workspaceId)
+      .run();
+    return (r.meta?.changes ?? 0) > 0;
+  }
+
+  async findApiKeyByHash(
+    keyHash: string,
+  ): Promise<import("@/lib/api-keys").WorkspaceApiKey | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT * FROM workspace_api_keys WHERE key_hash = ? AND revoked_at IS NULL LIMIT 1`,
+      )
+      .bind(keyHash)
+      .first<ApiKeyRow>();
+    return row ? rowToApiKey(row) : null;
+  }
+
+  async touchApiKey(id: string, lastUsedAt: string): Promise<void> {
+    await this.db
+      .prepare(`UPDATE workspace_api_keys SET last_used_at = ? WHERE id = ?`)
+      .bind(lastUsedAt, id)
+      .run();
+  }
+}
+
+type ApiKeyRow = {
+  id: string;
+  workspace_id: string;
+  name: string;
+  prefix: string;
+  key_hash: string;
+  scopes_json: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+};
+
+function rowToApiKey(r: ApiKeyRow): import("@/lib/api-keys").WorkspaceApiKey {
+  let scopes: import("@/lib/api-keys").ApiKeyScope[] = [];
+  try {
+    const parsed = JSON.parse(r.scopes_json) as unknown;
+    if (Array.isArray(parsed)) {
+      scopes = parsed.filter((s): s is import("@/lib/api-keys").ApiKeyScope =>
+        typeof s === "string",
+      ) as import("@/lib/api-keys").ApiKeyScope[];
+    }
+  } catch {
+    scopes = [];
+  }
+  return {
+    id: r.id,
+    workspaceId: r.workspace_id,
+    name: r.name,
+    prefix: r.prefix,
+    keyHash: r.key_hash,
+    scopes,
+    createdAt: r.created_at,
+    lastUsedAt: r.last_used_at,
+    revokedAt: r.revoked_at,
+  };
 }

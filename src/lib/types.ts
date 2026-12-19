@@ -363,6 +363,31 @@ export interface BoardSummary extends Board {
   lock: BoardLock | null;
 }
 
+/** Per-board conversion funnel for the Dashboard. */
+export interface ConversionFunnel {
+  imported: number;
+  withEmail: number;
+  drafted: number;
+  sent: number;
+  replied: number;
+  closed: number;
+}
+
+/** Compact mailbox health row for the Dashboard. */
+export interface MailboxHealthRow {
+  id: string;
+  profileId: string;
+  fromEmail: string;
+  kind: "smtp" | "resend";
+  sentToday: number;
+  effectiveCap: number;
+  consecutiveErrors: number;
+  pausedUntil: string | null;
+  lastError: string | null;
+  lastSentAt: string | null;
+  enabled: boolean;
+}
+
 /** Aggregate workspace stats for the Dashboard view. */
 export interface DashboardStats {
   totalLeads: number;
@@ -375,6 +400,8 @@ export interface DashboardStats {
   avgFitScore: number;
   /** When set, stats are scoped to this board; null = all boards. */
   activeBoardId: string | null;
+  funnel: ConversionFunnel;
+  mailboxHealth: MailboxHealthRow[];
 }
 
 /** Platform-wide admin overview (admin email only). */
@@ -603,6 +630,13 @@ export interface Outreach {
   /** SMTP pool mailbox that sent this email (follow-ups reuse it). */
   mailboxId?: string | null;
   mailboxEmail?: string | null;
+  /** When set, a human queued this send for Madrid-hours drain. */
+  scheduledFor?: string | null;
+  /** 0 = first touch; 1+ = follow-up sequence step. */
+  sequenceStep?: number;
+  inReplyTo?: string | null;
+  referencesHeader?: string | null;
+  messageId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

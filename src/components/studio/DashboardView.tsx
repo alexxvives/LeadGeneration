@@ -174,6 +174,88 @@ function DashboardLoaded({
         />
       </div>
 
+      <div className="glass min-w-0 rounded-xl2 p-6">
+        <h2 className="font-display text-lg font-semibold text-mist-100">
+          Conversion funnel
+        </h2>
+        <p className="mt-1 text-xs text-mist-500">
+          Imported → With email → Drafted → Sent → Replied → Closed · {scopeLabel}
+        </p>
+        <ol className="mt-5 grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {(
+            [
+              ["Imported", data.funnel?.imported ?? data.totalLeads],
+              ["With email", data.funnel?.withEmail ?? 0],
+              ["Drafted", data.funnel?.drafted ?? data.draftedCount],
+              ["Sent", data.funnel?.sent ?? data.sentCount],
+              ["Replied", data.funnel?.replied ?? 0],
+              ["Closed", data.funnel?.closed ?? data.byCrmStage.closed ?? 0],
+            ] as const
+          ).map(([label, value]) => (
+            <li key={label} className="min-w-0 rounded-xl border border-white/10 px-3 py-3">
+              <p className="kicker truncate">{label}</p>
+              <p className="mt-1 font-display text-2xl font-semibold text-mist-100">
+                {value}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      {(data.mailboxHealth?.length ?? 0) > 0 ? (
+        <div className="glass min-w-0 overflow-x-auto rounded-xl2 p-6">
+          <h2 className="font-display text-lg font-semibold text-mist-100">
+            Mailbox health
+          </h2>
+          <p className="mt-1 text-xs text-mist-500">
+            Daily cap, pause state, and last send
+          </p>
+          <table className="mt-4 w-full min-w-0 text-left text-sm">
+            <thead className="text-xs text-mist-500">
+              <tr>
+                <th className="pb-2 pr-3 font-medium">Mailbox</th>
+                <th className="pb-2 pr-3 font-medium">Today</th>
+                <th className="pb-2 pr-3 font-medium">Errors</th>
+                <th className="pb-2 font-medium">Last send</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.mailboxHealth.map((m) => {
+                const paused =
+                  Boolean(m.pausedUntil) &&
+                  Date.parse(m.pausedUntil ?? "") > Date.now();
+                return (
+                  <tr key={m.id} className="border-t border-white/5">
+                    <td className="max-w-[12rem] truncate py-2 pr-3 text-mist-100">
+                      {m.fromEmail}
+                      {paused ? (
+                        <span className="ml-2 text-[11px] text-amber-300">Paused</span>
+                      ) : null}
+                    </td>
+                    <td className="py-2 pr-3 text-mist-300">
+                      {m.sentToday}/{m.effectiveCap}
+                    </td>
+                    <td className="py-2 pr-3 text-mist-300">
+                      {m.consecutiveErrors}
+                      {m.lastError ? (
+                        <span className="ml-1 text-[11px] text-rose-300" title={m.lastError}>
+                          !
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="py-2 text-mist-400">
+                      {m.lastSentAt
+                        ? new Date(m.lastSentAt).toLocaleString()
+                        : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
       <div className="grid min-w-0 gap-6 lg:grid-cols-2">
         <div className="glass rounded-xl2 p-6">
           <h2 className="font-display text-lg font-semibold text-mist-100">

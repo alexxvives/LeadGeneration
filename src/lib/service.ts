@@ -39,7 +39,23 @@ import {
   subjectForLang,
 } from "@/lib/sender-profile";
 import { sendEmail, sendViaMailbox } from "@/lib/email/sender";
-import { reserveMailboxForSend, sendProfileFor } from "@/lib/mailbox-service";
+import {
+  recordMailboxSendResult,
+  reserveMailboxForSend,
+  sendProfileFor,
+} from "@/lib/mailbox-service";
+import { nextScheduledSendAt } from "@/lib/email/send-window";
+import {
+  followUpDueAt,
+  sequenceForSegment,
+  shouldCancelSequence,
+  threadHeaders,
+} from "@/lib/outreach/follow-up-sequence";
+import {
+  companyKey as importCompanyKey,
+  domainKey as importDomainKey,
+  primaryEmailKey,
+} from "@/lib/import-dedupe";
 import { mailboxKind, skipMonthlySendMeter } from "@/lib/email/mailbox-pool";
 import { parseRecipientEmail, sanitizeEmailList } from "@/lib/email/address";
 import {
@@ -142,7 +158,6 @@ import { leadWaitingOnUs, sanitizeAssignees, syncOwnerFromAssignees } from "@/li
 import { LEAD_HYDRATE_LANES } from "@/lib/lead-lanes";
 import {
   companyGuessFromEmail,
-  isFreeMailDomain,
   websiteFromEmail,
 } from "@/lib/website";
 import {
@@ -971,17 +986,17 @@ export async function createAndRunSearch(
       const outcome = await runSearch(searchInput);
 
       // Cross-run dedupe: skip domains (and emails) already in this workspace.
-      const prior = await db.listLeads();
+      const prior = await db.listLeadDedupeIndex();
       const knownDomains = new Set(
         prior
-          .map((l) => domainKey(l.website))
+          .map((l) => importDomainKey(l.website))
           .filter((d): d is string => !!d),
       );
       const knownEmails = new Set(
         prior.flatMap((l) => l.emails.map((e) => e.toLowerCase())),
       );
       const fresh = outcome.leads.filter((l) => {
-        const d = domainKey(l.website);
+        const d = importDomainKey(l.website);
         if (d && knownDomains.has(d)) return false;
         if (l.emails.some((e) => knownEmails.has(e.toLowerCase()))) return false;
         return true;
@@ -1416,11 +1431,33 @@ export async function getDashboardStats(
       : null;
 
   const filter = active ? { boardId: active } : undefined;
-  const [leadSummary, outreachSummary, runs] = await Promise.all([
-    ctx.db.summarizeLeads(filter),
-    ctx.db.summarizeOutreach(active),
-    ctx.db.listRuns(),
-  ]);
+  const [leadSummary, outreachSummary, runs, funnel, mailboxRows] =
+    await Promise.all([
+      ctx.db.summarizeLeads(filter),
+      ctx.db.summarizeOutreach(active),
+      ctx.db.listRuns(),
+      ctx.db.summarizeFunnel(active),
+      ctx.db.listWorkspaceMailboxes(),
+    ]);
+  const day = (await import("@/lib/email/mailbox-pool")).madridDay();
+  const { effectiveCap } = await import("@/lib/email/mailbox-pool");
+  const counts = await ctx.db.mailboxSendCounts(
+    day,
+    mailboxRows.map((m) => m.id),
+  );
+  const mailboxHealth = mailboxRows.map((m) => ({
+    id: m.id,
+    profileId: m.profileId,
+    fromEmail: m.fromEmail,
+    kind: m.kind,
+    sentToday: counts[m.id] ?? 0,
+    effectiveCap: effectiveCap(m, day).cap,
+    consecutiveErrors: m.consecutiveErrors ?? 0,
+    pausedUntil: m.pausedUntil ?? null,
+    lastError: m.lastError ?? null,
+    lastSentAt: m.lastSentAt,
+    enabled: m.enabled,
+  }));
 
   const byCrmStage: Record<CrmStage, number> = {
     new: 0,
@@ -1444,6 +1481,8 @@ export async function getDashboardStats(
     recentRuns: runs.slice(0, 8),
     avgFitScore: leadSummary.avgFitScore,
     activeBoardId: active,
+    funnel,
+    mailboxHealth,
   };
 }
 
@@ -1581,8 +1620,9 @@ export async function draftOutreach(
     aiPersonalize = Boolean(boardProfile.aiPersonalize);
     draftOverrides = {
       signOff: resolveSignature(boardProfile),
-      offerNotes: pitchForLang(boardProfile, draftLang),
-      subjectTemplate: subjectForLang(boardProfile, draftLang) || undefined,
+      offerNotes: pitchForLang(boardProfile, draftLang, lead.companyType),
+      subjectTemplate:
+        subjectForLang(boardProfile, draftLang, lead.companyType) || undefined,
       forceLang: draftLang,
       staticBody: true,
       aiPersonalize,
@@ -1811,12 +1851,40 @@ async function findOutreachAccess(
 export async function sendApprovedOutreach(
   ctx: Ctx,
   outreachId: string,
-  opts?: { skipVerify?: boolean },
+  opts?: { skipVerify?: boolean; queue?: boolean; drain?: boolean },
 ): Promise<SendOutcome> {
   const access = await findOutreachAccess(ctx, outreachId);
   if (!access) return { ok: false, error: "Outreach not found" };
   if (access.access !== "owner" && access.access !== "editor") {
     return { ok: false, error: "Forbidden", forbidden: true };
+  }
+  if (ctx.userId?.startsWith("apikey_")) {
+    return {
+      ok: false,
+      error: "API keys cannot send email.",
+      forbidden: true,
+    };
+  }
+  if (!opts?.drain) {
+    const lead = access.outreach
+      ? await access.db.getLead(access.outreach.leadId)
+      : null;
+    const ws = await access.db.getWorkspace(access.workspaceId);
+    const profile = profileFromWorkspaceJson(
+      ws?.outreachProfilesJson,
+      lead ? await profileIdForLead(access.db, lead) : null,
+    );
+    if (profile?.sendWindowEnabled) {
+      const when = nextScheduledSendAt();
+      const queued = await access.db.updateOutreach(outreachId, {
+        scheduledFor: when.toISOString(),
+        updatedAt: nowIso(),
+      });
+      return {
+        ok: true,
+        outreach: queued ?? access.outreach,
+      };
+    }
   }
   const scoped: Ctx = {
     ...ctx,
@@ -2110,6 +2178,14 @@ async function sendClaimedOutreach(
       { name: "leadify_ws", value: ctx.workspaceId.slice(0, 256) },
       { name: "leadify_outreach", value: outreachId.slice(0, 256) },
     ],
+    headers: {
+      ...(outreach.inReplyTo
+        ? { "In-Reply-To": outreach.inReplyTo }
+        : {}),
+      ...(outreach.referencesHeader
+        ? { References: outreach.referencesHeader }
+        : {}),
+    },
   };
 
   // Mailbox pool (SMTP, rotation + daily caps). When a profile has one, cold
@@ -2178,6 +2254,14 @@ async function sendClaimedOutreach(
   if (poolMailbox && !result.ok && !poolMaybeDelivered) {
     await releaseSlotIfSafe();
   }
+  if (poolMailbox) {
+    await recordMailboxSendResult(
+      ctx,
+      poolMailbox.mailbox.id,
+      Boolean(result.ok),
+      result.ok ? null : result.error,
+    ).catch(() => undefined);
+  }
 
   // Production (metered): never treat demo/no-transport as a real send.
   if (result.ok && result.provider === "demo" && ctx.metered) {
@@ -2209,6 +2293,8 @@ async function sendClaimedOutreach(
             mailboxEmail: poolMailbox.mailbox.fromEmail,
           }
         : {}),
+      scheduledFor: null,
+      messageId: result.id ?? outreach.messageId ?? null,
       updatedAt: nowIso(),
     });
     const lead = leadForProfile ?? (await db.getLead(outreach.leadId));
@@ -2239,6 +2325,11 @@ async function sendClaimedOutreach(
     await db.updateLead(outreach.leadId, crmPatch);
     if (!skipMonthlySendMeter(poolMailbox?.mailbox)) {
       await db.incrementWorkspaceUsage(ctx.workspaceId, { sends: 1 });
+    }
+    if ((outreach.sequenceStep ?? 0) === 0) {
+      await enqueueFollowUpDrafts(ctx, updated ?? outreach, lead).catch((err) =>
+        console.error("[follow-up-sequence] enqueue failed", err),
+      );
     }
     return {
       ok: true,
@@ -2295,6 +2386,9 @@ export async function sendTestEmail(
   error?: string;
   demo?: boolean;
 }> {
+  if (ctx.userId?.startsWith("apikey_")) {
+    return { ok: false, error: "API keys cannot send email." };
+  }
   const to = parseRecipientEmail(toRaw);
   if (!to) {
     return { ok: false, error: "Enter a valid email address" };
@@ -2512,11 +2606,12 @@ async function renderTestPitch(
   const lead = real ?? sample.lead;
   const run =
     (real && (await ctx.db.getRun(real.runId))) || sample.run;
+  const copy = draftCopyForLead(profile, lead);
   const draft = generateDraft(lead, run, {
-    forceLang: lang,
+    forceLang: copy.lang,
     signOff: resolveSignature(profile),
-    offerNotes: source.pitch,
-    subjectTemplate: source.subject || undefined,
+    offerNotes: copy.offerNotes,
+    subjectTemplate: copy.subjectTemplate || undefined,
     aiPersonalize: false,
     staticBody: true,
   });
@@ -2524,30 +2619,9 @@ async function renderTestPitch(
   return { subject: draft.subject || fallback.subject, body: draft.body };
 }
 
-function domainKey(website: string | null | undefined): string | null {
-  if (!website || /\[object\s+Object\]/i.test(website)) return null;
-  try {
-    const host = new URL(
-      website.startsWith("http") ? website : `https://${website}`,
-    ).hostname
-      .replace(/^www\./, "")
-      .toLowerCase();
-    // Never dedupe/merge on consumer mail hosts (many unrelated @gmail.com leads).
-    if (!host || isFreeMailDomain(host)) return null;
-    return host;
-  } catch {
-    const host =
-      website.replace(/^https?:\/\//i, "").replace(/^www\./, "").split("/")[0]?.toLowerCase() ||
-      null;
-    if (!host || isFreeMailDomain(host)) return null;
-    return host;
-  }
-}
-
 /**
  * Import dedupe key — company name only.
- * Aggregators (Booksy, Instagram, Facebook, Doctoralia…) share emails/domains
- * across unrelated locations, so website/email must not collapse those rows.
+ * Domain/email matching uses `@/lib/import-dedupe` (directory hosts skipped).
  */
 function companyKey(name: string | null | undefined): string | null {
   if (!name) return null;
@@ -2655,6 +2729,7 @@ export async function setOutreachDeliveryStatus(
         await ctx.db.updateLead(existing.leadId, patch);
       }
     }
+    await cancelFollowUpSequence(ctx, existing.leadId);
   }
 
   let outreach: Outreach | null = existing;
@@ -2706,6 +2781,7 @@ export async function setOutreachDeliveryStatus(
         await ctx.db.updateLead(outreach.leadId, patch);
       }
     }
+    await cancelFollowUpSequence(ctx, outreach.leadId);
   }
 
   return outreach;
@@ -3521,6 +3597,13 @@ async function applyLeadCrmPatch(
     { ...next, updatedByName: ctx.userName?.trim() || ctx.userEmail?.trim() || null },
     expectedVersion,
   );
+  if (
+    saved &&
+    patch.crmStage &&
+    shouldCancelSequence({ crmStage: patch.crmStage })
+  ) {
+    await cancelFollowUpSequence({ ...ctx, db }, leadId);
+  }
   // Removing an email must also drop it from the unsent draft's To — the
   // outreach queue / send path read outreach.to_email first, so a stale To
   // kept removed addresses in the queue (and sendable). Sent outreach To is
@@ -3772,14 +3855,39 @@ export async function importLeads(
     const offerNotes = (opts?.offerNotes ?? run.offerNotes)?.trim() || "";
 
     try {
-      const prior = await db.listLeads();
-      // Name-only within the target board — never silently relocate a lead from
-      // another board (multi-board campaigns share common company names).
+      const companyKeys = [
+        ...new Set(
+          cleaned.map((r) => importCompanyKey(r.company)).filter((k): k is string => !!k),
+        ),
+      ];
+      const domains = [
+        ...new Set(
+          cleaned.map((r) => importDomainKey(r.website)).filter((k): k is string => !!k),
+        ),
+      ];
+      const emails = [
+        ...new Set(
+          cleaned
+            .map((r) => primaryEmailKey(r.emails))
+            .filter((k): k is string => !!k),
+        ),
+      ];
+      const prior = await db.findLeadsForImportDedupe(boardId, {
+        companyKeys,
+        domains,
+        emails,
+      });
+      // Board-scoped: never silently relocate a lead from another board.
       const byCompany = new Map<string, Lead>();
+      const byDomain = new Map<string, Lead>();
+      const byEmail = new Map<string, Lead>();
       for (const l of prior) {
-        if (l.boardId !== boardId) continue;
-        const ck = companyKey(l.company);
+        const ck = importCompanyKey(l.company);
         if (ck) byCompany.set(ck, l);
+        const dk = importDomainKey(l.website);
+        if (dk) byDomain.set(dk, l);
+        const ek = primaryEmailKey(l.emails);
+        if (ek) byEmail.set(ek, l);
       }
 
       const freshRows: typeof cleaned = [];
@@ -3789,8 +3897,14 @@ export async function importLeads(
       let skipped = 0;
 
       for (const r of cleaned) {
-        const ck = companyKey(r.company);
-        const match = ck ? byCompany.get(ck) ?? null : null;
+        const ck = importCompanyKey(r.company);
+        const dk = importDomainKey(r.website);
+        const ek = primaryEmailKey(r.emails);
+        const match =
+          (ck ? byCompany.get(ck) : undefined) ??
+          (dk ? byDomain.get(dk) : undefined) ??
+          (ek ? byEmail.get(ek) : undefined) ??
+          null;
 
         if (!match) {
           if (ck && freshByCompany.has(ck)) {
@@ -4793,4 +4907,188 @@ export async function deleteTask(
   }
 
   return found.db.deleteTask(taskId);
+}
+
+async function enqueueFollowUpDrafts(
+  ctx: Ctx,
+  sent: Outreach,
+  lead: Lead | null,
+): Promise<void> {
+  if (!lead) return;
+  const already = await ctx.db.listOpenSequenceDrafts(lead.id);
+  if (already.length > 0) return;
+  const ws = await ctx.db.getWorkspace(lead.workspaceId ?? ctx.workspaceId);
+  const profileId = await profileIdForLead(ctx.db, lead);
+  const profile = profileFromWorkspaceJson(ws?.outreachProfilesJson, profileId);
+  if (!profile) return;
+  const steps = sequenceForSegment(profile, lead.companyType);
+  if (steps.length === 0) return;
+  const sentAt = sent.sentAt ?? nowIso();
+  const thread = threadHeaders({
+    parentMessageId: sent.messageId,
+    parentReferences: sent.referencesHeader,
+  });
+  const now = nowIso();
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i]!;
+    const draft = generateDraft(lead, (await ctx.db.getRun(lead.runId)) ?? {
+      id: lead.runId,
+      workspaceId: lead.workspaceId,
+      boardId: lead.boardId,
+      niche: "",
+      location: lead.location,
+      offerNotes: step.body,
+      senderName: null,
+      status: "complete",
+      mode: "demo",
+      provider: "import",
+      leadCount: 0,
+      error: null,
+      createdAt: now,
+      completedAt: now,
+    }, {
+      signOff: resolveSignature(profile),
+      offerNotes: step.body,
+      subjectTemplate: step.subject,
+      staticBody: true,
+      aiPersonalize: false,
+    });
+    await ctx.db.upsertOutreach({
+      id: newId("out"),
+      workspaceId: lead.workspaceId ?? ctx.workspaceId,
+      leadId: lead.id,
+      runId: lead.runId,
+      toEmail: sent.toEmail,
+      subject: draft.subject,
+      body: draft.body,
+      status: "draft",
+      deliveryStatus: "unknown",
+      sentAt: null,
+      error: null,
+      mailboxId: sent.mailboxId ?? null,
+      mailboxEmail: sent.mailboxEmail ?? null,
+      scheduledFor: followUpDueAt(sentAt, step.delayDays),
+      sequenceStep: i + 1,
+      inReplyTo: thread.inReplyTo,
+      referencesHeader: thread.references,
+      messageId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+}
+
+export async function cancelFollowUpSequence(
+  ctx: Ctx,
+  leadId: string,
+): Promise<number> {
+  const drafts = await ctx.db.listOpenSequenceDrafts(leadId);
+  let n = 0;
+  for (const d of drafts) {
+    if (await ctx.db.deleteOutreach(d.id)) n++;
+  }
+  return n;
+}
+
+export async function bulkUpdateLeads(
+  ctx: Ctx,
+  input: {
+    ids: string[];
+    crmStage?: CrmStage;
+    companyType?: string | null;
+    addTags?: string[];
+    removeTags?: string[];
+    redraft?: boolean;
+  },
+): Promise<{ updated: number; redrafted: number }> {
+  const ids = [...new Set(input.ids.map((id) => id.trim()).filter(Boolean))].slice(
+    0,
+    500,
+  );
+  if (ids.length === 0) throw new Error("No lead ids");
+  const patches: Array<{ id: string; patch: Partial<Lead> }> = [];
+  for (const id of ids) {
+    const found = await findLeadAccess(ctx, id);
+    if (!found) continue;
+    if (found.access !== "owner" && found.access !== "editor") continue;
+    const lead = found.lead;
+    const patch: Partial<Lead> = {};
+    if (input.crmStage) patch.crmStage = input.crmStage;
+    if (input.companyType !== undefined) {
+      patch.companyType = input.companyType?.trim() || null;
+    }
+    if (input.addTags?.length || input.removeTags?.length) {
+      const remove = new Set(
+        (input.removeTags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean),
+      );
+      const next = [
+        ...lead.tags.filter((t) => !remove.has(t.trim().toLowerCase())),
+        ...(input.addTags ?? []).map((t) => t.trim()).filter(Boolean),
+      ];
+      patch.tags = [...new Set(next)];
+    }
+    if (Object.keys(patch).length > 0) patches.push({ id, patch });
+    if (
+      input.crmStage &&
+      shouldCancelSequence({ crmStage: input.crmStage })
+    ) {
+      await cancelFollowUpSequence({ ...ctx, db: found.db }, id);
+    }
+  }
+  const updated = patches.length > 0 ? await ctx.db.updateLeads(patches) : 0;
+  let redrafted = 0;
+  if (input.redraft) {
+    for (const id of ids) {
+      const row = await draftOutreach(ctx, id);
+      if (row) redrafted++;
+    }
+  }
+  return { updated, redrafted };
+}
+
+export async function drainScheduledOutreach(
+  ctx: Ctx,
+  limit = 10,
+): Promise<{ sent: number; skipped: number; errors: number }> {
+  const due = await ctx.db.listDueScheduledOutreach(nowIso(), limit);
+  let sent = 0;
+  let skipped = 0;
+  let errors = 0;
+  for (const row of due) {
+    // Follow-up drafts become due on their delay date but still need a human
+    // Send click (ADR 0029). Drain only executes rows a human already queued
+    // via Send with the Madrid window (sequence_step 0 or explicit queue).
+    if ((row.sequenceStep ?? 0) > 0) {
+      skipped++;
+      continue;
+    }
+    const result = await sendApprovedOutreach(ctx, row.id, { drain: true });
+    if (result.ok) sent++;
+    else errors++;
+  }
+  return { sent, skipped, errors };
+}
+
+export async function listWorkspaceApiKeys(ctx: Ctx) {
+  const { toPublicApiKey } = await import("@/lib/api-keys");
+  const rows = await ctx.db.listApiKeys();
+  return rows.filter((k) => !k.revokedAt).map(toPublicApiKey);
+}
+
+export async function createWorkspaceApiKey(
+  ctx: Ctx,
+  input: { name: string; scopes: string[] },
+) {
+  const { mintApiKey, toPublicApiKey } = await import("@/lib/api-keys");
+  const { record, secret } = await mintApiKey({
+    workspaceId: ctx.workspaceId,
+    name: input.name,
+    scopes: input.scopes,
+  });
+  await ctx.db.saveApiKey(record);
+  return { key: toPublicApiKey(record), secret };
+}
+
+export async function revokeWorkspaceApiKey(ctx: Ctx, id: string) {
+  return ctx.db.revokeApiKey(id);
 }

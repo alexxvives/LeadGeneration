@@ -11,6 +11,7 @@ import { shortLocation } from "@/lib/format-location";
 import { useLeadColumnState } from "@/components/studio/LeadColumnsMenu";
 import { BulkLockable, useBoardLockUi } from "@/components/studio/board-lock";
 import { useDraftField } from "@/components/studio/use-draft-field";
+import { api } from "@/lib/client-api";
 
 const STAGE_OPTIONS: CrmStage[] = [
   "new",
@@ -43,6 +44,7 @@ export function LeadTable({
   onUpdateLead,
   onDeleteLead,
   onDeleteLeads,
+  onBulkUpdate,
 }: {
   leads: LeadWithOutreach[];
   /** Already filtered by Studio; used for header filter menu sync. */
@@ -65,7 +67,9 @@ export function LeadTable({
   onDeleteLead?: (leadId: string) => void;
   /** Bulk delete — preferred when selecting multiple. */
   onDeleteLeads?: (leadIds: string[]) => void | Promise<void>;
+  onBulkUpdate?: () => void | Promise<void>;
 }) {
+
   const { bulkLocked, hint: lockHint } = useBoardLockUi();
   const [openId, setOpenId] = useState<string | null>(null);
   const [pipelineMenuOpen, setPipelineMenuOpen] = useState(false);
@@ -198,6 +202,19 @@ export function LeadTable({
     else setSelected(new Set(sortedLeads.map((l) => l.id)));
   };
 
+  const runBulk = async (body: {
+    crmStage?: CrmStage;
+    companyType?: string | null;
+    addTags?: string[];
+    removeTags?: string[];
+    redraft?: boolean;
+  }) => {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    await api.bulkUpdateLeads({ ids, ...body });
+    await onBulkUpdate?.();
+  };
+
   const runBulkDelete = async () => {
     const ids = [...selected];
     if (ids.length === 0) return;
@@ -225,10 +242,20 @@ export function LeadTable({
             const phone = l.phones.find((p) => p.trim()) ?? null;
             return (
               <li key={l.id}>
+                <div className="flex items-start gap-2 px-3 pt-3">
+                  <label className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(l.id)}
+                      onChange={() => toggleOne(l.id)}
+                      aria-label={`Select ${l.company}`}
+                      className="h-4 w-4 accent-aurora-400"
+                    />
+                  </label>
                 <button
                   type="button"
                   onClick={() => onOpen(l.id)}
-                  className="flex min-h-11 w-full flex-col gap-1.5 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+                  className="flex min-h-11 min-w-0 flex-1 flex-col gap-1.5 py-0 pb-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
                 >
                   <span className="flex items-start justify-between gap-2">
                     <span className="min-w-0 truncate font-medium text-mist-100">
@@ -245,7 +272,8 @@ export function LeadTable({
                     </span>
                   </span>
                 </button>
-                <div className="flex items-center gap-2 px-4 pb-3">
+                </div>
+                <div className="flex items-center gap-2 px-4 pb-3 pl-14">
                   {email ? (
                     <a
                       href={`mailto:${email}`}
@@ -691,7 +719,7 @@ export function LeadTable({
       </div>
 
       {selected.size > 0 ? (
-        <div className="absolute bottom-4 left-1/2 z-20 flex w-[min(100%-2rem,28rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-ink-900/95 px-3 py-2 shadow-2xl backdrop-blur-xl animate-float-up">
+        <div className="absolute bottom-4 left-1/2 z-20 flex w-[min(100%-1.5rem,42rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-ink-900/95 px-3 py-2 shadow-2xl backdrop-blur-xl animate-float-up">
           {confirmBulk ? (
             <>
               <p className="min-w-0 flex-1 truncate px-1 text-xs text-mist-200">
@@ -719,10 +747,73 @@ export function LeadTable({
             </>
           ) : (
             <>
-              <p className="min-w-0 flex-1 truncate px-1 text-xs text-mist-200">
+              <p className="shrink-0 px-1 text-xs text-mist-200">
                 <span className="font-semibold text-aurora-300">{selected.size}</span>{" "}
                 selected
               </p>
+              <BulkLockable>
+                <button
+                  type="button"
+                  disabled={deleting || bulkLocked}
+                  onClick={() => {
+                    const stage = window.prompt(
+                      "Set stage: new, contacted, in_conversation, closed, not_interested",
+                    );
+                    if (!stage) return;
+                    void runBulk({
+                      crmStage: stage as
+                        | "new"
+                        | "contacted"
+                        | "in_conversation"
+                        | "closed"
+                        | "not_interested",
+                    });
+                  }}
+                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+                >
+                  Stage
+                </button>
+              </BulkLockable>
+              <BulkLockable>
+                <button
+                  type="button"
+                  disabled={deleting || bulkLocked}
+                  onClick={() => {
+                    const tag = window.prompt("Add tag");
+                    if (!tag?.trim()) return;
+                    void runBulk({ addTags: [tag.trim()] });
+                  }}
+                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+                >
+                  Tag
+                </button>
+              </BulkLockable>
+              <BulkLockable>
+                <button
+                  type="button"
+                  disabled={deleting || bulkLocked}
+                  onClick={() => {
+                    const seg = window.prompt("Set segment / company type");
+                    if (seg == null) return;
+                    void runBulk({ companyType: seg.trim() || null });
+                  }}
+                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+                >
+                  Segment
+                </button>
+              </BulkLockable>
+              <BulkLockable>
+                <button
+                  type="button"
+                  disabled={deleting || bulkLocked}
+                  onClick={() =>
+                    void runBulk({ redraft: true })
+                  }
+                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+                >
+                  Re-draft
+                </button>
+              </BulkLockable>
               <BulkLockable>
                 <button
                   type="button"

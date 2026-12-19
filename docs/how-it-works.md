@@ -65,7 +65,9 @@ Search  →  Enrich  →  Draft  →  Send
   ops nav (**Dashboard · Users**) and
   an ops-only Settings page (no outreach/send profiles). Views use `?view=`:
 
-  - **Dashboard** (`?view=dashboard`) — workspace-wide stats across all boards
+  - **Dashboard** (`?view=dashboard`) — conversion funnel (Imported → With
+    email → Drafted → Sent → Replied → Closed), mailbox health, and
+    workspace-wide stats across all boards
     (pipeline stages, sends, recent runs). Admins see the **platform** dashboard
     (`?view=admin`) instead.
 
@@ -74,7 +76,8 @@ Search  →  Enrich  →  Draft  →  Send
     suggestion). If the sidebar already has a board, Find leads / Import skip
     the board picker and land there; the picker still opens when the workspace
     has no boards yet (create one). Import dedupes by **company
-    name** only (not website/email — aggregators share those). Live search
+    name**, website domain, and primary email (directory hosts such as
+    Booksy/Instagram are not used as domain keys). Live search
     when Firecrawl is configured; otherwise load demo data. After a run, the
     app redirects to Pipeline. Integration status lives in Settings (no mode
     banner). **Find leads** can be paused per account by an admin — the Find
@@ -154,10 +157,12 @@ Search  →  Enrich  →  Draft  →  Send
     the queue hides behind a pager and Queue sheet so the composer keeps
     the full height. Previous and next sit in the top bar on desktop and
     in the sticky pager on phones. **Send and next** and **Next** sit
-    under the draft. **Send and next** sends that email and opens the
+    under the draft.     **Send and next** sends that email and opens the
     following lead, unless another lead was opened while the send was in
     flight — then the queue stays on that lead. **Next** skips without
-    sending. The From pill links to Settings.
+    sending. Keyboard: `j`/`k` next/prev, `e` editor, `a` focus Send, `s`
+    send, `x` skip, `?` shortcut hint (ignored while typing). The From pill
+    links to Settings.
     Phone-only leads show the number and a call button instead of a draft.
     **Save** or **Skip details** marks the call connected and the lead leaves;
     **Missed call** journals the miss and the lead stays. The same miss path
@@ -271,8 +276,10 @@ Search  →  Enrich  →  Draft  →  Send
   `templateLang` and only changes the **preview** — template editors stay as
   written; preview may translate for display), **Sending** Easy path
   (Resend/Maileroo/SMTP + DNS health). Easy **From + provider keys are per
-  outreach profile** (follows the board selected in the sidebar). Plus **Send a
-  test email**, plan/usage, Boards link, Integrations status, and **Danger
+  outreach profile** (follows the board selected in the sidebar). Profiles
+  can override copy per segment (`companyType`) and optional Day 3/7/14
+  follow-up drafts. Plus **Send a test email**, **Agent API keys** (no send
+  scope), plan/usage, Boards link, Integrations status, and **Danger
   zone** self-serve account deletion (live app only; type `DELETE`).
   Resources (Getting started wizard, How it works, Plans). No env-var names in
   the UI. Secrets are never shown. Reopen the guide via **Getting started**.

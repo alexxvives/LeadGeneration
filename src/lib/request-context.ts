@@ -33,6 +33,12 @@ import type { WorkspaceSummary } from "@/lib/types";
  */
 export async function getCtx(): Promise<Ctx> {
   const binding = await getD1Binding();
+  if (binding) {
+    const { ensureWave3Schema } = await import("@/lib/db/ensure-schema");
+    await ensureWave3Schema(binding).catch((err) => {
+      console.error("[getCtx] ensureWave3Schema failed", err);
+    });
+  }
 
   // Production D1 without AUTH_SECRET must never fall open into unmetered
   // demo mode (audit C2.6). Local `npm run dev` has no binding — still open.
@@ -98,6 +104,50 @@ export async function getCtx(): Promise<Ctx> {
         } catch {
           // headers() unavailable outside a request — ignore
         }
+      }
+    }
+
+    if (!resolved) {
+      try {
+        const h = await headers();
+        const bearer =
+          h.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? "";
+        if (bearer.startsWith("hm_")) {
+          const { hashApiKey, keyHasScope, scopeForApiPath } = await import(
+            "@/lib/api-keys"
+          );
+          const db = getDb(binding);
+          const found = await db.findApiKeyByHash(await hashApiKey(bearer));
+          if (found) {
+            const pathname =
+              h.get("x-hermes-path") ??
+              h.get("x-invoke-path") ??
+              h.get("next-url") ??
+              "";
+            const method = h.get("x-hermes-method") ?? "GET";
+            const needed = pathname
+              ? scopeForApiPath(pathname, method)
+              : method.toUpperCase() === "GET"
+                ? "leads:read"
+                : "deny-send";
+            if (needed === "deny-send") {
+              throw new AuthError("API keys cannot send email.", 403);
+            }
+            if (needed && !keyHasScope(found, needed)) {
+              throw new AuthError("API key missing required scope.", 403);
+            }
+            workspaceId = found.workspaceId;
+            resolved = true;
+            userId = `apikey_${found.id}`;
+            userName = found.name;
+            isAdmin = false;
+            await db.touchApiKey(found.id, new Date().toISOString()).catch(
+              () => undefined,
+            );
+          }
+        }
+      } catch (err) {
+        if (err instanceof AuthError) throw err;
       }
     }
 

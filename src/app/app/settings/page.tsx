@@ -8,6 +8,7 @@ import type { Workspace } from "@/lib/types";
 import { UsageBar } from "@/components/studio/UpgradeModal";
 import { BillingActions } from "@/components/studio/BillingActions";
 import { SenderProfileForm } from "@/components/studio/SenderProfileForm";
+import { ApiKeysPanel } from "@/components/studio/ApiKeysPanel";
 import { SendSetupPanel } from "@/components/studio/SendSetupPanel";
 import { DeleteAccountPanel } from "@/components/studio/DeleteAccountPanel";
 import { SettingsContextHeader } from "@/components/studio/SettingsContextHeader";
@@ -145,6 +146,11 @@ export default async function SettingsPage() {
             physicalAddress: env.physicalAddress(),
           }}
         />
+      </section>
+
+      <section className="mt-8">
+        <h2 className="kicker mb-3">Agent API keys</h2>
+        <ApiKeysPanel />
       </section>
 
       <section className="mt-8">

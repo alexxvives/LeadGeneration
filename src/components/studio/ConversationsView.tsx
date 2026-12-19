@@ -18,6 +18,26 @@ import { EmptyState } from "@/components/studio/StudioHelpers";
 import { MarqueeText } from "@/components/studio/MarqueeText";
 import { AuthorAvatar } from "@/components/studio/JournalEntries";
 
+function replySnippet(lead: LeadWithOutreach): string | null {
+  const inbound = sortFollowUpsNewestFirst(lead.followUps ?? []).find((f) => {
+    const note = f.note.trim();
+    if (!note) return false;
+    const kind = resolveFollowUpKind(f);
+    return (
+      kind === "email" ||
+      /^reply received/i.test(note) ||
+      /^re:/i.test(note)
+    );
+  });
+  if (inbound?.note.trim()) return inbound.note.trim();
+  if (lead.outreach?.deliveryStatus === "replied") {
+    return lead.outreach.subject
+      ? `Reply on “${lead.outreach.subject}”`
+      : "Reply received";
+  }
+  return null;
+}
+
 function recentComments(
   followUps: FollowUp[] | undefined,
 ): Array<{ id: string; text: string; author: string | null }> {
@@ -86,6 +106,7 @@ export function ConversationsView({
           tasksByLeadId?.get(lead.id),
         );
         const comments = recentComments(lead.followUps);
+        const reply = replySnippet(lead);
         const name = lead.contactName?.trim() || lead.company || "Untitled";
         const cityCountry = shortLocation(lead.location);
         const lastContact = formatLastContact(lead);
@@ -147,6 +168,11 @@ export function ConversationsView({
                   ) : null}
                 </span>
               </div>
+              {reply ? (
+                <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-aurora-200">
+                  {reply}
+                </p>
+              ) : null}
               {comments.length > 0 ? (
                 <ul className="mt-2 space-y-1.5">
                   {comments.map((c) => (

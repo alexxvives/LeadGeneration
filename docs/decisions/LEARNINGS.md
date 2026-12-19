@@ -4,6 +4,15 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-19 — Wave 3 follow-ups stay drafts until Send
+- Sequence steps write extra outreach rows after the first human send.
+  `pickCurrentOutreach` prefers the open follow-up draft. Drain skips
+  `sequence_step > 0` so a Cron Worker cannot send a follow-up unattended.
+- D1 `upsertOutreach` must persist `sequence_step` / threading columns;
+  otherwise follow-up drafts lose `In-Reply-To` on the next read.
+- Segment `subjectTemplate` has to win over the language subject, or a
+  filled default subject hides the segment override.
+
 ### 2026-12-19 — Nested History button broke Outreach hydration
 - The phone lead header was a `<button>` that contained the History
   `<button>`. HTML forbids that nest, and Next reported a hydration error.

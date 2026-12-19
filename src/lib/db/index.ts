@@ -15,6 +15,9 @@ import type {
 } from "@/lib/types";
 import type { SmtpMailbox } from "@/lib/email/mailbox-pool";
 import type { LeadHydrateLane } from "@/lib/lead-lanes";
+import type { WorkspaceApiKey } from "@/lib/api-keys";
+import type { ConversionFunnel } from "@/lib/types";
+import type { ImportDedupeKeys } from "@/lib/import-dedupe";
 import { JsonStore } from "./json-store";
 import { D1Store, type D1Database } from "./d1-store";
 
@@ -182,6 +185,16 @@ export interface LeadRepository {
   ): Promise<number>;
   getLead(id: string): Promise<Lead | null>;
   listLeads(filter?: LeadListFilter): Promise<Lead[]>;
+  /**
+   * Board-scoped import candidates matching any of the given company keys,
+   * website domains, or primary emails. Avoids loading the whole workspace.
+   */
+  findLeadsForImportDedupe(
+    boardId: string,
+    keys: ImportDedupeKeys,
+  ): Promise<Lead[]>;
+  /** Domain + email pairs for search dedupe without full lead bodies. */
+  listLeadDedupeIndex(): Promise<Array<{ website: string | null; emails: string[] }>>;
   /** Optional: run several lead lists in one round trip (D1 batch). */
   listLeadsMany?(filters: LeadListFilter[]): Promise<Lead[][]>;
   /** Fast count for import progress (avoids loading every lead row). */
@@ -208,6 +221,7 @@ export interface LeadRepository {
     sentCount: number;
     draftedCount: number;
   }>;
+  summarizeFunnel(boardId?: string | null): Promise<ConversionFunnel>;
   /** Deletes the lead and its outreach row(s). */
   deleteLead(id: string): Promise<boolean>;
   /** Bulk delete leads + their outreach. Returns number removed. */
@@ -260,6 +274,15 @@ export interface LeadRepository {
   reserveMailboxSend(mailboxId: string, day: string, cap: number): Promise<boolean>;
   releaseMailboxSend(mailboxId: string, day: string): Promise<void>;
   lastMailboxForLead(leadId: string): Promise<string | null>;
+  listWorkspaceMailboxes(): Promise<SmtpMailbox[]>;
+  updateMailboxCircuit(
+    id: string,
+    patch: {
+      consecutiveErrors: number;
+      pausedUntil: string | null;
+      lastError: string | null;
+    },
+  ): Promise<void>;
   /** Any SMTP pool mailbox in this workspace (BYO sender → no platform send meter). */
   workspaceHasMailboxes(): Promise<boolean>;
   getOutreach(id: string): Promise<Outreach | null>;
@@ -270,6 +293,18 @@ export interface LeadRepository {
     leadIds: string[],
     opts?: { omitBody?: boolean },
   ): Promise<Outreach[]>;
+  /** Open follow-up drafts for a lead (sequence_step > 0, not sent). */
+  listOpenSequenceDrafts(leadId: string): Promise<Outreach[]>;
+  /** Due queued sends (scheduled_for <= now) still waiting for drain. */
+  listDueScheduledOutreach(nowIso: string, limit?: number): Promise<Outreach[]>;
+  deleteOutreach(id: string): Promise<boolean>;
+
+  listApiKeys(): Promise<WorkspaceApiKey[]>;
+  saveApiKey(key: WorkspaceApiKey): Promise<void>;
+  revokeApiKey(id: string): Promise<boolean>;
+  /** Cross-workspace lookup by SHA-256 hash (auth). */
+  findApiKeyByHash(keyHash: string): Promise<WorkspaceApiKey | null>;
+  touchApiKey(id: string, lastUsedAt: string): Promise<void>;
 
   /**
    * Cross-workspace: latest sent outreach for a recipient (inbound reply match).

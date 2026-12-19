@@ -277,7 +277,7 @@ export function richToPlain(input: string): string {
   return s.replace(/\n{3,}/g, "\n\n").trim();
 }
 
-const TEMPLATE_PH_RE = /\{(company|lead_name|location)\}/gi;
+const TEMPLATE_PH_RE = /\{(company|lead_name|location|segment|city|website_domain)\}/gi;
 
 /**
  * Tint `{company}` / `{lead_name}` / `{location}` in editor HTML.

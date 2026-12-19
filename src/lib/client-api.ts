@@ -296,6 +296,19 @@ export const api = {
   getBoardLock: (boardId: string) =>
     jsonFetch<{ lock: BoardLock | null }>(`/api/boards/${boardId}/lock`),
 
+  bulkUpdateLeads: (body: {
+    ids: string[];
+    crmStage?: CrmStage;
+    companyType?: string | null;
+    addTags?: string[];
+    removeTags?: string[];
+    redraft?: boolean;
+  }) =>
+    jsonFetch<{ updated: number; redrafted: number }>("/api/leads/bulk-update", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
   dashboard: (boardId?: string | null) => {
     const q =
       boardId && boardId !== "all"
