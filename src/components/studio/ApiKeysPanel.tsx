@@ -2,20 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { API_KEY_SCOPES, type ApiKeyScope, type PublicApiKey } from "@/lib/api-keys";
+import { useToast } from "@/components/ui/Toaster";
 
 export function ApiKeysPanel() {
+  const { toast } = useToast();
   const [keys, setKeys] = useState<PublicApiKey[]>([]);
   const [name, setName] = useState("Agent");
   const [scopes, setScopes] = useState<ApiKeyScope[]>(["leads:read", "metrics:read"]);
   const [secret, setSecret] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const reload = async () => {
     const res = await fetch("/api/workspace/api-keys");
     const data = (await res.json()) as { keys?: PublicApiKey[]; error?: string };
     if (!res.ok) {
-      setError(data.error ?? "Could not load API keys");
+      toast("err", data.error ?? "Could not load API keys");
       return;
     }
     setKeys(data.keys ?? []);
@@ -33,7 +34,6 @@ export function ApiKeysPanel() {
 
   const create = async () => {
     setBusy(true);
-    setError(null);
     setSecret(null);
     try {
       const res = await fetch("/api/workspace/api-keys", {
@@ -46,10 +46,11 @@ export function ApiKeysPanel() {
         error?: string;
       };
       if (!res.ok) {
-        setError(data.error ?? "Could not create key");
+        toast("err", data.error ?? "Could not create key");
         return;
       }
       setSecret(data.secret ?? null);
+      toast("ok", "API key created. Copy it now — it is shown once.");
       await reload();
     } finally {
       setBusy(false);
@@ -57,13 +58,13 @@ export function ApiKeysPanel() {
   };
 
   const revoke = async (id: string) => {
-    setError(null);
     const res = await fetch(`/api/workspace/api-keys/${id}`, { method: "DELETE" });
     if (!res.ok) {
       const data = (await res.json()) as { error?: string };
-      setError(data.error ?? "Could not revoke key");
+      toast("err", data.error ?? "Could not revoke key");
       return;
     }
+    toast("ok", "API key revoked.");
     await reload();
   };
 
@@ -110,7 +111,6 @@ export function ApiKeysPanel() {
           Copy now — shown once: <code>{secret}</code>
         </p>
       ) : null}
-      {error ? <p className="mt-2 text-xs text-rose-300">{error}</p> : null}
       <ul className="mt-4 space-y-2">
         {keys.map((k) => (
           <li

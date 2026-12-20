@@ -10,6 +10,9 @@ import { Modal } from "@/components/ui/Modal";
 const STORAGE_KEY = "hermes_active_board";
 const STORAGE_LEGACY = ["leadify_active_board", "lodestar_active_board"];
 
+/** Fired when the sidebar board changes so Settings can follow without a reload. */
+export const ACTIVE_BOARD_CHANGE_EVENT = "hermes-active-board-change";
+
 export function loadStoredBoardFilter(): string {
   if (typeof window === "undefined") return "";
   const v = readMigratedKey(STORAGE_KEY, STORAGE_LEGACY) || "";
@@ -20,9 +23,12 @@ export function loadStoredBoardFilter(): string {
 export function storeBoardFilter(id: string): void {
   if (id === "all") {
     localStorage.removeItem(STORAGE_KEY);
-    return;
+  } else {
+    localStorage.setItem(STORAGE_KEY, id);
   }
-  localStorage.setItem(STORAGE_KEY, id);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(ACTIVE_BOARD_CHANGE_EVENT));
+  }
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   loadSenderProfile,
   saveSenderProfile,
 } from "@/lib/sender-profile";
+import { useToast } from "@/components/ui/Toaster";
 import type { EasyEmailProvider } from "@/lib/types";
 
 /** Visual stand-in when a key is saved — never the real secret (Art. III.5). */
@@ -58,6 +59,7 @@ export function EmailSettingsForm({
   onEasyProviderChange?: (p: EasyEmailProvider) => void;
   profileId?: string | null;
 }) {
+  const { toast } = useToast();
   const [values, setValues] = useState({
     fromName: initial.fromName,
     fromEmail: initial.fromEmail,
@@ -79,17 +81,7 @@ export function EmailSettingsForm({
   const [hasMailerooKey, setHasMailerooKey] = useState(!!initial.hasMailerooKey);
   const [hasSmtpPass, setHasSmtpPass] = useState(!!initial.hasSmtpPass);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [savedHint, setSavedHint] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastField = useRef<string | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (savedTimer.current) clearTimeout(savedTimer.current);
-    };
-  }, []);
 
   useEffect(() => {
     setValues({
@@ -122,8 +114,6 @@ export function EmailSettingsForm({
     easyProvider ?? values.easyEmailProvider ?? "resend";
 
   const setField = (key: "fromName" | "fromEmail", v: string) => {
-    setSaved(false);
-    setSavedHint(null);
     lastField.current = key;
     setValues((prev) => ({ ...prev, [key]: v || null }));
   };
@@ -132,15 +122,11 @@ export function EmailSettingsForm({
     key: "smtpHost" | "smtpPort" | "smtpUser",
     v: string,
   ) => {
-    setSaved(false);
-    setSavedHint(null);
     lastField.current = key;
     setValues((prev) => ({ ...prev, [key]: v }));
   };
 
   const setProvider = (p: EasyEmailProvider) => {
-    setSaved(false);
-    setSavedHint(null);
     setValues((prev) => {
       // Prefill a Workers-reachable SMTP host when switching with an empty host.
       if (p === "smtp" && !prev.smtpHost.trim()) {
@@ -209,9 +195,6 @@ export function EmailSettingsForm({
   const save = async (opts?: { providerOverride?: EasyEmailProvider }) => {
     if (!canEdit || saving) return;
     setSaving(true);
-    setSaved(false);
-    setSavedHint(null);
-    setError(null);
     const activeProvider = opts?.providerOverride ?? provider;
     try {
       const payload: Record<string, unknown> = {
@@ -250,7 +233,7 @@ export function EmailSettingsForm({
       });
       if (!res.ok) {
         const data = (await res.json()) as { error?: string };
-        setError(data.error ?? "Save failed");
+        toast("err", data.error ?? "Save failed");
       } else {
         // Sync From name → profile displayName only when the user edited From
         // name (not on provider switch — that was reloading Sending twice).
@@ -277,16 +260,10 @@ export function EmailSettingsForm({
         setResendDraft(nextHasResend ? SAVED_KEY_MASK : "");
         setMailerooDraft(nextHasMaileroo ? SAVED_KEY_MASK : "");
         setSmtpPassDraft(nextHasSmtp ? SAVED_KEY_MASK : "");
-        setSaved(true);
-        setSavedHint(lastField.current);
-        if (savedTimer.current) clearTimeout(savedTimer.current);
-        savedTimer.current = setTimeout(() => {
-          setSaved(false);
-          setSavedHint(null);
-        }, 2000);
+        toast("ok", "Sender settings saved.", 4500, "settings-sender-saved");
       }
     } catch {
-      setError("Network error");
+      toast("err", "Network error");
     } finally {
       setSaving(false);
     }
@@ -308,8 +285,6 @@ export function EmailSettingsForm({
     which: "resend" | "maileroo" | "smtpPass",
     raw: string,
   ) => {
-    setSaved(false);
-    setSavedHint(null);
     lastField.current =
       which === "resend"
         ? "resendKey"
@@ -362,7 +337,6 @@ export function EmailSettingsForm({
         <Field
           label="Your name"
           hint="Shown as the inbox From name"
-          saved={saved && savedHint === "fromName"}
         >
           <input
             value={values.fromName ?? ""}
@@ -376,7 +350,6 @@ export function EmailSettingsForm({
         </Field>
         <Field
           label="From email"
-          saved={saved && savedHint === "fromEmail"}
         >
           <input
             type="email"
@@ -436,7 +409,6 @@ export function EmailSettingsForm({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field
                       label="SMTP host"
-                      saved={saved && savedHint === "smtpHost"}
                     >
                       <input
                         value={values.smtpHost}
@@ -451,7 +423,6 @@ export function EmailSettingsForm({
                     </Field>
                     <Field
                       label="Port"
-                      saved={saved && savedHint === "smtpPort"}
                     >
                       <input
                         value={values.smtpPort}
@@ -467,7 +438,6 @@ export function EmailSettingsForm({
                     </Field>
                     <Field
                       label="Username"
-                      saved={saved && savedHint === "smtpUser"}
                     >
                       <input
                         value={values.smtpUser}
@@ -482,7 +452,6 @@ export function EmailSettingsForm({
                     </Field>
                     <Field
                       label="Password"
-                      saved={saved && savedHint === "smtpPass"}
                     >
                       <PasswordField
                         value={smtpPassDraft}
@@ -503,7 +472,6 @@ export function EmailSettingsForm({
               ) : isMaileroo ? (
                 <Field
                   label="Maileroo sending key"
-                  saved={saved && savedHint === "mailerooKey"}
                   hint={
                     <span className="max-w-[16rem] text-right leading-snug sm:max-w-[20rem]">
                       Free account at{" "}
@@ -533,7 +501,6 @@ export function EmailSettingsForm({
               ) : (
                 <Field
                   label="Resend API key"
-                  saved={saved && savedHint === "resendKey"}
                   hint={
                     <span className="max-w-[16rem] text-right leading-snug sm:max-w-[20rem]">
                       Free account at{" "}
@@ -566,16 +533,13 @@ export function EmailSettingsForm({
           {isMaileroo ? <WebhookHint liveAppUrl={liveAppUrl} /> : null}
         </div>
 
-      {(error || saving) && (
+      {saving ? (
         <div className="flex items-center justify-end gap-3">
-          {error && <p className="text-sm text-rose-300">{error}</p>}
-          {saving && (
-            <span className="flex items-center gap-1.5 text-sm text-mist-500">
-              <Spinner className="h-3.5 w-3.5" /> Saving…
-            </span>
-          )}
+          <span className="flex items-center gap-1.5 text-sm text-mist-500">
+            <Spinner className="h-3.5 w-3.5" /> Saving…
+          </span>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -583,12 +547,10 @@ export function EmailSettingsForm({
 function Field({
   label,
   hint,
-  saved,
   children,
 }: {
   label: string;
   hint?: ReactNode;
-  saved?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -596,14 +558,6 @@ function Field({
       <div className="mb-1.5 flex items-center gap-2">
         <p className="relative text-sm font-medium text-mist-100">
           {label}
-          <span
-            aria-live="polite"
-            className={`pointer-events-none absolute left-full top-0 ml-2 whitespace-nowrap text-xs font-medium text-aurora-300 transition-opacity ${
-              saved ? "opacity-100" : "opacity-0"
-            }`}
-          >
-            Saved
-          </span>
         </p>
         {hint ? (
           <div className="ml-auto min-w-0 text-[11px] text-mist-500">{hint}</div>
@@ -621,7 +575,7 @@ function WebhookHint({ liveAppUrl }: { liveAppUrl?: string | null }) {
     liveAppUrl?.replace(/\/$/, "") ||
     "https://leadgeneration.alexxvives.workers.dev";
   const url = `${origin}/api/webhooks/maileroo`;
-  const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
 
   return (
     <div className="mt-4 rounded-lg border border-white/8 bg-ink-950/40 px-3 py-2.5">
@@ -640,13 +594,12 @@ function WebhookHint({ liveAppUrl }: { liveAppUrl?: string | null }) {
           type="button"
           onClick={() => {
             void navigator.clipboard.writeText(url).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1600);
+              toast("ok", "Webhook URL copied.");
             });
           }}
           className="shrink-0 rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-mist-300 hover:border-aurora-400/40 hover:text-mist-100"
         >
-          {copied ? "Copied" : "Copy"}
+          Copy
         </button>
       </div>
     </div>

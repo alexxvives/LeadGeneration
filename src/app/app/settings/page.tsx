@@ -12,6 +12,7 @@ import { ApiKeysPanel } from "@/components/studio/ApiKeysPanel";
 import { SendSetupPanel } from "@/components/studio/SendSetupPanel";
 import { DeleteAccountPanel } from "@/components/studio/DeleteAccountPanel";
 import { SettingsContextHeader } from "@/components/studio/SettingsContextHeader";
+import { SettingsBoardScope } from "@/components/studio/SettingsBoardScope";
 import { isAdminSession } from "@/lib/admin";
 import { auth } from "@/auth";
 import Link from "next/link";
@@ -93,7 +94,7 @@ export default async function SettingsPage() {
         <div className="min-w-0">
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Settings</h1>
           <p className="mt-0.5 text-sm text-mist-500">
-            Profiles, sending setup, and workspace preferences.
+            Sending setup and workspace preferences for the selected board.
           </p>
         </div>
         <div className="shrink-0">
@@ -101,13 +102,14 @@ export default async function SettingsPage() {
         </div>
       </div>
 
+      <SettingsBoardScope>
       <SettingsContextHeader />
 
       {adminTools}
 
       <section className="mt-8">
         <h2 className="kicker mb-3">
-          Outreach profiles
+          Pitch &amp; follow-up templates
         </h2>
         <SenderProfileForm />
       </section>
@@ -273,6 +275,7 @@ export default async function SettingsPage() {
         </h2>
         <DeleteAccountPanel email={userEmail} liveApp={authRequired()} />
       </section>
+      </SettingsBoardScope>
     </main>
   );
 }

@@ -10,10 +10,10 @@ import { Select } from "@/components/ui/Select";
 import { TrashIcon } from "@/components/icons";
 import { AdminUsersSkeleton, useDeferredLoading } from "./skeletons";
 import { Modal } from "@/components/ui/Modal";
-
-type Toast = { id: number; kind: "ok" | "err"; text: string };
+import { useToast } from "@/components/ui/Toaster";
 
 export function AdminUsersView() {
+  const { toast } = useToast();
   const [users, setUsers] = useState<AdminUserRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -25,13 +25,6 @@ export function AdminUsersView() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRow | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState("");
-  const [toasts, setToasts] = useState<Toast[]>([]);
-
-  function toast(kind: Toast["kind"], text: string) {
-    const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, kind, text }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
-  }
 
   useEffect(() => {
     let cancelled = false;
@@ -479,21 +472,6 @@ export function AdminUsersView() {
           </>
         ) : null}
       </Modal>
-
-      <div className="pointer-events-none fixed bottom-6 right-6 z-[80] flex flex-col gap-2">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto rounded-xl border px-4 py-2 text-sm shadow-lg ${
-              t.kind === "ok"
-                ? "border-aurora-400/30 bg-ink-900 text-mist-100"
-                : "border-rose-400/30 bg-ink-900 text-rose-200"
-            }`}
-          >
-            {t.text}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

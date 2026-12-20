@@ -4,6 +4,15 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-20 — Settings Test Send used the wrong brand and a real lead
+- Settings still had an Outreach profiles switcher, so the edited profile
+  could drift from the sidebar board. Test Send then resolved
+  `outreachProfilesJson.activeId` and filled `{company}` from a board lead
+  (`CEU Sevilla` on an AKADEMO pitch).
+- Test Send now requires the active `boardId`, uses that board’s profile and
+  provider, and substitutes `TEST`. Settings rebinds panels when the sidebar
+  board changes. Transient save/test/copy notes go through the global toaster.
+
 ### 2026-12-19 — Wave 3 follow-ups stay drafts until Send
 - Sequence steps write extra outreach rows after the first human send.
   `pickCurrentOutreach` prefers the open follow-up draft. Drain skips

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckIcon, XIcon } from "@/components/icons";
 import { Spinner } from "@/components/ui";
 import type { DomainDnsRecord, DomainHealthResult } from "@/lib/email/domain-health";
+import { useToast } from "@/components/ui/Toaster";
 
 function statusTone(status: DomainDnsRecord["status"]) {
   switch (status) {
@@ -103,6 +104,7 @@ function chipTone(item: StatusItem): string {
  * fits inside the sending-identity card.
  */
 export function DomainHealthPanel({ compact = false }: { compact?: boolean }) {
+  const { toast } = useToast();
   const [health, setHealth] = useState<DomainHealthResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +147,7 @@ export function DomainHealthPanel({ compact = false }: { compact?: boolean }) {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(key);
+      toast("ok", "Copied.");
       window.setTimeout(() => setCopied(null), 1500);
     } catch {
       /* ignore */

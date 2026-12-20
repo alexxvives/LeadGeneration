@@ -125,8 +125,10 @@ Lodestar already helps on (5). Product work should bias toward (1)–(4).
   links to one profile (`outreach_profile_id`, ADR 0022). Legacy workspace
   SMTP/From columns remain as fallback. Password never echoed — Settings gets
   `hasSmtpPass` only. Platform `SMTP_*` env stays auth / last-resort fallback.
-  **Send a test email** (`POST /api/send/test`) uses the active profile via
-  `sendEmail()`. API keys are server-side only; Settings receives
+  **Send a test email** (`POST /api/send/test`) uses the **sidebar board’s**
+  linked outreach profile (`boardId` / `profileId`) via `sendEmail()`.
+  Placeholders fill with `TEST` and sample values, never a real lead.
+  API keys are server-side only; Settings receives
   `hasResendKey` / `hasMailerooKey` / `hasSmtpPass` flags.
 - **Hostinger Sent:** API sends (Resend/Maileroo) never appear in
   Hostinger webmail Sent. Easy → SMTP through `smtp.hostinger.com` uses
