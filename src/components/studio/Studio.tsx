@@ -10,7 +10,6 @@ import {
 import type { Deletion } from "@/lib/types";
 import { DeletedNotice } from "@/components/studio/DeletedNotice";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
@@ -52,7 +51,7 @@ import { prefetchLeadGeocodes } from "@/lib/geocode-client";
 import { UpgradeModal } from "./UpgradeModal";
 import { VerifyLimitModal } from "./VerifyLimitModal";
 import { crmStageLabel, Spinner } from "@/components/ui";
-import { CheckIcon } from "@/components/icons";
+import { useToast } from "@/components/ui/Toaster";
 import { ExportButton } from "./ExportButton";
 import { FindEmailsButton } from "./FindEmailsButton";
 import { isSystemCustomField } from "@/lib/lead-ownership";
@@ -151,13 +150,6 @@ const CRM_STAGE_FILTERS: CrmStage[] = [
   "not_interested",
 ];
 
-type Toast = {
-  id: string;
-  kind: "ok" | "err";
-  text: string;
-  actionLabel?: string;
-  onAction?: () => void;
-};
 type UpgradePrompt = { kind: "leads" | "sends"; planId: PlanId };
 type StudioView =
   | "board"
@@ -361,13 +353,11 @@ export function Studio() {
   const loadTokenRef = useRef(0);
   /** Background pages after first paint — UI stays interactive. */
   const [leadsBackfilling, setLeadsBackfilling] = useState(false);
-  const [toasts, setToasts] = useState<Toast[]>([]);
   const [noteUndo, setNoteUndo] = useState<{
     leadId: string;
     note: FollowUp;
   } | null>(null);
   const noteUndoTimerRef = useRef<number | null>(null);
-  const [toastHost, setToastHost] = useState<HTMLElement | null>(null);
   const [upgrade, setUpgrade] = useState<UpgradePrompt | null>(null);
   const [verifyLimitPlan, setVerifyLimitPlan] = useState<PlanId | null>(null);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
@@ -449,47 +439,7 @@ export function Studio() {
     [router],
   );
 
-  const toastTimers = useRef(new Map<string, number>());
-  const toast = useCallback(
-    (
-      kind: Toast["kind"],
-      text: string,
-      ms = 4200,
-      key?: string,
-      action?: { label: string; onClick: () => void },
-    ) => {
-      const id = key ?? `t-${Date.now()}-${Math.random()}`;
-      const prev = toastTimers.current.get(id);
-      if (prev) window.clearTimeout(prev);
-      setToasts((t) => [
-        ...t.filter((x) => x.id !== id),
-        {
-          id,
-          kind,
-          text,
-          actionLabel: action?.label,
-          onAction: action?.onClick,
-        },
-      ]);
-      const timer = window.setTimeout(() => {
-        toastTimers.current.delete(id);
-        setToasts((t) => t.filter((x) => x.id !== id));
-      }, ms);
-      toastTimers.current.set(id, timer);
-    },
-    [],
-  );
-
-  const dismissToast = useCallback((key: string) => {
-    const prev = toastTimers.current.get(key);
-    if (prev) window.clearTimeout(prev);
-    toastTimers.current.delete(key);
-    setToasts((t) => t.filter((x) => x.id !== key));
-  }, []);
-
-  useEffect(() => {
-    setToastHost(document.body);
-  }, []);
+  const { toast, dismissToast } = useToast();
 
   useEffect(
     () => () => {
@@ -3879,48 +3829,6 @@ export function Studio() {
           setPendingImport(null);
         }}
       />
-
-      {/* Toasts — portaled so overflow-hidden main / drawer overlay cannot hide Undo */}
-      {toastHost
-        ? createPortal(
-            <div
-              className="pointer-events-none fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-4 right-4 z-[2000] flex flex-col gap-2 sm:left-6 sm:right-auto"
-              role="status"
-              aria-live="polite"
-            >
-              {toasts.map((t) => (
-                <div
-                  key={t.id}
-                  className={`animate-float-up pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-3 text-sm shadow-xl ring-1 ${
-                    t.kind === "ok"
-                      ? "bg-ink-800 text-aurora-200 ring-aurora-400/25"
-                      : "bg-ink-800 text-rose-200 ring-rose-400/30"
-                  }`}
-                >
-                  {t.kind === "ok" ? (
-                    <CheckIcon className="h-4 w-4 shrink-0" />
-                  ) : (
-                    <span>⚠</span>
-                  )}
-                  <span className="min-w-0">{t.text}</span>
-                  {t.actionLabel && t.onAction ? (
-                    <button
-                      type="button"
-                      className="shrink-0 rounded-full bg-aurora-400/20 px-2.5 py-1 text-xs font-medium text-aurora-100 hover:bg-aurora-400/30"
-                      onClick={() => {
-                        t.onAction?.();
-                        dismissToast(t.id);
-                      }}
-                    >
-                      {t.actionLabel}
-                    </button>
-                  ) : null}
-                </div>
-              ))}
-            </div>,
-            toastHost,
-          )
-        : null}
     </main>
     </BoardLockUiProvider>
   );

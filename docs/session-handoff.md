@@ -9,28 +9,23 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2026-12-19 (Europe/Madrid)
+## ⏱️ Status — updated 2026-12-20 (Europe/Madrid)
 
-**Feature:** Wave 3 product & architecture upgrades. Branch
-`cursor/wave3-product-architecture-78f2`. **Do not deploy** until the PR is
-reviewed. Verified locally: `tsc --noEmit`, `npm run lint`, `npm test`,
-`npm run build`.
+**Feature:** Settings follows the sidebar board; Test Send uses that board’s
+pitch/provider with `TEST`; transient notes use a global toaster. Branch
+`cursor/settings-board-sync-toasts-1c7d`. **Do not deploy** until the PR is
+reviewed. Verify: `tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`.
 
-- Segment templates + `{segment}` / `{city}` / `{website_domain}` placeholders.
-- Email finder: Catalan/Spanish contact & legal paths, sitemap.xml, DoH MX skip.
-- Import/search dedupe by company, domain, and primary email (no full-table load
-  of lead bodies).
-- Bulk stage/tag/segment/re-draft + Outreach keyboard cockpit (`j/k/e/a/s/x/?`).
-- SMTP circuit breaker, Madrid send window + jitter, Cron drain of queued
-  first-touch sends.
-- Follow-up sequences auto-draft after first Send; cancel on reply/bounce/stage.
-- Dashboard funnel + mailbox health; Conversations reply snippets.
-- Hashed workspace API keys; `email:send` permanently excluded.
-- D1: additive migration `0050` + runtime `ensureWave3Schema`.
+- Settings is 1:1 with the selected board. Outreach profiles switcher removed;
+  `outreach_profiles` + `board.outreachProfileId` stay. Unlinked boards bind
+  or create a profile behind the scenes.
+- `POST /api/send/test` requires the board/profile and never falls back to
+  another brand. `{company}` / `{lead_name}` → `TEST`.
+- Global toaster for Settings/Studio action feedback.
 
-**Still true:** Wave 1 security (encryption at rest, XSS/SSRF, SMTP uncertain,
-BYO SMTP quota skip) and Wave 2 responsive/WCAG chrome. "Find emails" finder
-(`POST /api/boards/:id/find-emails`). Optional `EMAIL_FINDER_WORKSPACE_ID`.
+**Previously shipped:** Wave 3 product & architecture (segment templates,
+finder paths, bulk actions, follow-up sequences, hashed API keys). Wave 1
+security and Wave 2 responsive/WCAG chrome remain in force.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

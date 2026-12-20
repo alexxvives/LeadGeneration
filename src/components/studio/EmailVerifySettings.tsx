@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/ui";
 import { api } from "@/lib/client-api";
-import { loadStoredBoardFilter } from "@/components/studio/BoardPicker";
+import { useSettingsBoard } from "@/components/studio/SettingsBoardScope";
+import { useToast } from "@/components/ui/Toaster";
 
 /**
  * Easy-path toggle: verify recipient emails before send (MyEmailVerifier).
@@ -22,39 +23,36 @@ export function EmailVerifySettings({
   canEdit: boolean;
 }) {
   const router = useRouter();
+  const { boardId } = useSettingsBoard();
+  const { toast } = useToast();
   const [enabled, setEnabled] = useState(initialEnabled);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [boardId, setBoardId] = useState<string | null>(null);
 
   useEffect(() => {
     setEnabled(initialEnabled);
   }, [initialEnabled]);
 
-  // Resolve active board + its flag (Settings UI unchanged).
+  // Follow the sidebar board so verify stays in sync with Settings.
   useEffect(() => {
     let cancelled = false;
-    const id = loadStoredBoardFilter();
-    setBoardId(id);
-    if (!id) return;
+    if (!boardId) return;
     void api
       .listBoards()
       .then(({ boards }) => {
         if (cancelled) return;
-        const b = boards.find((x) => x.id === id);
+        const b = boards.find((x) => x.id === boardId);
         if (b) setEnabled(b.emailVerifyEnabled !== false);
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [boardId]);
 
   async function toggle() {
     if (!canEdit || !canVerify || busy) return;
     const next = !enabled;
     setBusy(true);
-    setMsg(null);
     try {
       if (boardId) {
         const { board } = await api.updateBoard(boardId, {
@@ -80,12 +78,12 @@ export function EmailVerifySettings({
             : next;
         setEnabled(confirmed);
         if (confirmed !== next) {
-          setMsg("Could not update verify setting — try again.");
+          toast("err", "Could not update verify setting — try again.");
         }
       }
       router.refresh();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Could not save");
+      toast("err", e instanceof Error ? e.message : "Could not save");
     } finally {
       setBusy(false);
     }
@@ -131,7 +129,6 @@ export function EmailVerifySettings({
           />
         </span>
       </button>
-      {msg ? <p className="mt-2 text-xs text-rose-300">{msg}</p> : null}
     </div>
   );
 }

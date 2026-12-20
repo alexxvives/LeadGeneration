@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 
 const Schema = z.object({
   to: z.string().min(3).max(254),
+  boardId: z.string().min(1).max(80).optional(),
+  profileId: z.string().min(1).max(80).optional(),
 });
 
 /**
@@ -30,7 +32,10 @@ export async function POST(req: Request) {
 
   try {
     const ctx = await getCtx();
-    const result = await sendTestEmail(ctx, parsed.data.to);
+    const result = await sendTestEmail(ctx, parsed.data.to, {
+      boardId: parsed.data.boardId,
+      profileId: parsed.data.profileId,
+    });
     if (!result.ok) {
       const status = result.error?.toLowerCase().includes("rate limit")
         ? 429

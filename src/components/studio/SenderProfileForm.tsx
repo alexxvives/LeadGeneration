@@ -6,10 +6,11 @@ import {
   hydrateOutreachProfilesFromServer,
   loadOutreachProfiles,
   saveSenderProfile,
-  setActiveOutreachProfile,
   SIGNATURE_PLACEHOLDER,
   type OutreachProfile,
 } from "@/lib/sender-profile";
+import { useSettingsBoard } from "@/components/studio/SettingsBoardScope";
+import { useToast } from "@/components/ui/Toaster";
 import { generateDraft } from "@/lib/outreach/draft-preview";
 import {
   langLabel,
@@ -19,7 +20,7 @@ import {
 import { normalizePitchHtml } from "@/lib/outreach/rich-text";
 import type { Lead, Run } from "@/lib/types";
 import { Spinner } from "@/components/ui";
-import { ChevronDownIcon, HelpIcon, SparkIcon } from "@/components/icons";
+import { HelpIcon, SparkIcon } from "@/components/icons";
 import { PitchEditor } from "@/components/studio/PitchEditor";
 import { PlaceholderInput } from "@/components/studio/PlaceholderText";
 
@@ -180,13 +181,14 @@ async function translateForPreview(
 type SavedField = "subject" | "pitch" | "signOff" | null;
 
 /**
- * List of outreach profiles; each holds pitch versions per language.
+ * Pitch editor for the sidebar board's linked outreach profile.
  * Saves on blur only when the value actually changed.
  */
 export function SenderProfileForm() {
+  const { ready, profileId } = useSettingsBoard();
+  const { toast } = useToast();
   const [profiles, setProfiles] = useState<OutreachProfile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [savedField, setSavedField] = useState<SavedField>(null);
   /** Flag on the preview panel only — never selects editor text. */
   const [previewLang, setPreviewLang] = useState<OutreachLang>("en");
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -195,7 +197,6 @@ export function SenderProfileForm() {
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
   const [genProvider, setGenProvider] = useState<string | null>(null);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [translatedPreview, setTranslatedPreview] = useState<{
     subject: string;
@@ -203,22 +204,23 @@ export function SenderProfileForm() {
     lang: OutreachLang;
     sourceKey: string;
   } | null>(null);
-  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const translateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
-  const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const focusSnapshot = useRef<string | null>(null);
   /** Always-current profile for flag-switch / debounce save (avoids stale closures). */
   const profileRef = useRef<OutreachProfile | null>(null);
 
-  const profile = profiles.find((p) => p.id === activeId) ?? profiles[0] ?? null;
+  const profile =
+    (profileId && profiles.find((p) => p.id === profileId)) ||
+    profiles.find((p) => p.id === activeId) ||
+    null;
   profileRef.current = profile;
 
   const reload = () => {
     const store = loadOutreachProfiles();
     setProfiles(store.profiles);
-    setActiveId(store.activeId);
+    setActiveId(profileId ?? store.activeId);
   };
 
   useEffect(() => {
@@ -226,7 +228,9 @@ export function SenderProfileForm() {
       await hydrateOutreachProfilesFromServer();
       reload();
     })();
-  }, []);
+    // Reload when the sidebar board's profile changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId]);
 
   // Restore preview flag only — never touch editor content on mount/refresh.
   useEffect(() => {
@@ -240,28 +244,21 @@ export function SenderProfileForm() {
 
   useEffect(() => {
     return () => {
-      if (savedTimer.current) clearTimeout(savedTimer.current);
       if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
       if (translateTimer.current) clearTimeout(translateTimer.current);
     };
   }, []);
 
   useEffect(() => {
-    if (!langMenuOpen && !profileMenuOpen) return;
+    if (!langMenuOpen) return;
     const onDown = (e: MouseEvent) => {
       if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
         setLangMenuOpen(false);
       }
-      if (
-        profileMenuRef.current &&
-        !profileMenuRef.current.contains(e.target as Node)
-      ) {
-        setProfileMenuOpen(false);
-      }
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [langMenuOpen, profileMenuOpen]);
+  }, [langMenuOpen]);
 
   // Live editor values — always the canonical template the user typed.
   const source = profile ? canonicalTemplateSource(profile) : null;
@@ -349,13 +346,13 @@ export function SenderProfileForm() {
     translatedPreview,
   ]);
 
-  if (!profile) {
+  if (!ready || !profile) {
     return (
       <div
         className="space-y-4 rounded-xl2 border border-stroke p-5"
         role="status"
         aria-busy="true"
-        aria-label="Loading profiles"
+        aria-label="Loading board pitch"
       >
         <div className="h-10 w-56 max-w-full rounded-lg shimmer" />
         <div className="h-3 w-80 max-w-full rounded shimmer" />
@@ -371,12 +368,6 @@ export function SenderProfileForm() {
     );
   }
 
-  const flashSaved = (field: SavedField) => {
-    setSavedField(field);
-    if (savedTimer.current) clearTimeout(savedTimer.current);
-    savedTimer.current = setTimeout(() => setSavedField(null), 2000);
-  };
-
   const persist = (next: OutreachProfile, field: SavedField) => {
     if (autosaveTimer.current) {
       clearTimeout(autosaveTimer.current);
@@ -385,18 +376,17 @@ export function SenderProfileForm() {
     saveSenderProfile(next);
     setProfiles((prev) => prev.map((p) => (p.id === next.id ? next : p)));
     setActiveId(next.id);
-    if (field) flashSaved(field);
+    if (field) toast("ok", "Pitch saved.", 4500, "settings-pitch-saved");
   };
 
-  const schedulePersist = (next: OutreachProfile, field: SavedField) => {
+  const schedulePersist = (next: OutreachProfile) => {
     setProfiles((prev) =>
       prev.map((p) => (p.id === next.id ? next : p)),
     );
     setActiveId(next.id);
-    setSavedField(null);
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     autosaveTimer.current = setTimeout(() => {
-      persist(next, field);
+      persist(next, null);
     }, 600);
   };
 
@@ -406,7 +396,6 @@ export function SenderProfileForm() {
     setProfiles((prev) =>
       prev.map((p) => (p.id === profile.id ? next : p)),
     );
-    setSavedField(null);
   };
 
   const pitchValue = sourcePitch;
@@ -447,7 +436,6 @@ export function SenderProfileForm() {
     if (!current) return;
     // Only persist the flag — leave subject/body/sign-off untouched.
     persist({ ...current, templateLang: lang }, null);
-    setSavedField(null);
   };
 
   const captureFocus = () => {
@@ -480,7 +468,9 @@ export function SenderProfileForm() {
         error?: string;
       };
       if (!res.ok) {
-        setGenError(data.error ?? "Could not generate pitch");
+        const message = data.error ?? "Could not generate pitch";
+        setGenError(message);
+        toast("err", message);
         return;
       }
       if (data.pitch) {
@@ -500,6 +490,7 @@ export function SenderProfileForm() {
       }
     } catch {
       setGenError("Network error");
+      toast("err", "Network error");
     } finally {
       setGenerating(false);
     }
@@ -507,17 +498,6 @@ export function SenderProfileForm() {
 
   const activeCc =
     PREVIEW_LANGS.find((l) => l.id === previewLang)?.cc ?? "gb";
-
-  const SavedHint = ({ field }: { field: SavedField }) => (
-    <span
-      aria-live="polite"
-      className={`text-xs font-medium text-aurora-300 transition-opacity ${
-        savedField === field ? "opacity-100" : "pointer-events-none opacity-0"
-      }`}
-    >
-      Saved
-    </span>
-  );
 
   const PlaceholderHelp = () => (
     <span
@@ -542,74 +522,9 @@ export function SenderProfileForm() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div ref={profileMenuRef} className="relative min-w-0 flex-1 sm:min-w-[14rem]">
-          <div className="flex overflow-hidden rounded-lg border border-white/10 bg-ink-900/60 focus-within:border-aurora-400/60">
-            <input
-              value={profile.name}
-              onChange={(e) => patch({ name: e.target.value })}
-              onFocus={captureFocus}
-              onBlur={() => {
-                const name = profile.name.trim() || "Untitled";
-                const next = { ...profile, name };
-                const prev = loadOutreachProfiles().profiles.find(
-                  (p) => p.id === profile.id,
-                );
-                if (prev && prev.name === name) return;
-                persist(next, null);
-              }}
-              aria-label="Outreach profile name"
-              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-            />
-            {profiles.length > 1 ? (
-              <button
-                type="button"
-                onClick={() => setProfileMenuOpen((o) => !o)}
-                aria-label="Switch outreach profile"
-                aria-expanded={profileMenuOpen}
-                aria-haspopup="listbox"
-                className="shrink-0 border-l border-white/10 px-2.5 text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100"
-              >
-                <ChevronDownIcon
-                  className={`h-3.5 w-3.5 transition-transform ${
-                    profileMenuOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-            ) : null}
-          </div>
-          {profileMenuOpen && profiles.length > 1 ? (
-            <ul
-              role="listbox"
-              className="absolute left-0 right-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-white/10 bg-ink-900 py-1 shadow-xl"
-            >
-              {profiles.map((p) => (
-                <li key={p.id} role="option" aria-selected={p.id === profile.id}>
-                  <button
-                    type="button"
-                    className={`flex w-full px-3 py-2 text-left text-sm ${
-                      p.id === profile.id
-                        ? "bg-aurora-400/10 text-aurora-300"
-                        : "text-mist-200 hover:bg-white/5"
-                    }`}
-                    onClick={() => {
-                      setActiveOutreachProfile(p.id);
-                      setActiveId(p.id);
-                      setSavedField(null);
-                      setProfileMenuOpen(false);
-                    }}
-                  >
-                    {p.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      </div>
       <p className="text-xs text-mist-500">
-        Outreach profiles are created with each board and stay linked — fill the
-        pitch and From address here. Delete a board to remove its profile.
+        This pitch belongs to the board selected in the sidebar. Switch boards
+        there to edit another brand. Delete a board to remove its profile.
       </p>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -620,7 +535,6 @@ export function SenderProfileForm() {
                 Email subject template
               </span>
               <PlaceholderHelp />
-              <SavedHint field="subject" />
             </div>
             <PlaceholderInput
               value={subjectValue}
@@ -634,7 +548,6 @@ export function SenderProfileForm() {
                     previewLang,
                     trim: false,
                   }),
-                  "subject",
                 );
               }}
               onBlur={() => saveOnBlur("subject")}
@@ -648,7 +561,6 @@ export function SenderProfileForm() {
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-mist-500">
                 Email body template
                 <PlaceholderHelp />
-                <SavedHint field="pitch" />
               </span>
               <button
                 type="button"
@@ -714,7 +626,6 @@ export function SenderProfileForm() {
                     previewLang,
                     trim: false,
                   }),
-                  "pitch",
                 );
               }}
               onBlur={() => saveOnBlur("pitch")}
@@ -735,7 +646,6 @@ export function SenderProfileForm() {
                 Email sign-off template
               </span>
               <PlaceholderHelp />
-              <SavedHint field="signOff" />
             </div>
             {/* Div, not label: a label click activates Bold (first button), not the caret. */}
             <PitchEditor

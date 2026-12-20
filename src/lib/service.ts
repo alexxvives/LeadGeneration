@@ -29,7 +29,6 @@ import {
   type OutreachLang,
 } from "@/lib/outreach/locale";
 import {
-  canonicalTemplateSource,
   draftCopyForLead,
   pitchForLang,
   profileFromWorkspaceJson,
@@ -73,6 +72,10 @@ import {
   type PublicProfileSendSettings,
 } from "@/lib/email/profile-send-settings";
 import { checkSendRate } from "@/lib/email/rate-limit";
+import {
+  renderTestPitchFromWorkspaceJson,
+  resolveTestSendTarget,
+} from "@/lib/outreach/test-send";
 import { env } from "@/lib/config";
 import {
   clearCachedVerify,
@@ -2377,15 +2380,35 @@ async function sendClaimedOutreach(
  * Explicit user action — not outreach, so no approved-outreach gate.
  * Does not consume monthly send quota; still uses the send rate window.
  */
-export async function sendTestEmail(
+export type TestSendRequest = {
+  boardId?: string | null;
+  profileId?: string | null;
+};
+
+export type PreparedTestSend =
+  | {
+      ok: true;
+      to: string;
+      boardId: string | null;
+      profileId: string;
+      provider: "resend" | "maileroo" | "smtp";
+      fromName: string | null;
+      fromEmail: string | null;
+      replyTo: string | null;
+      subject: string;
+      body: string;
+    }
+  | { ok: false; error: string };
+
+/**
+ * Resolve the board/profile Test Send will use, including pitch + provider.
+ * Does not send. Used by sendTestEmail and unit tests.
+ */
+export async function prepareTestSend(
   ctx: Ctx,
   toRaw: string,
-): Promise<{
-  ok: boolean;
-  provider?: "google" | "resend" | "maileroo" | "smtp" | "demo";
-  error?: string;
-  demo?: boolean;
-}> {
+  req: TestSendRequest = {},
+): Promise<PreparedTestSend> {
   if (ctx.userId?.startsWith("apikey_")) {
     return { ok: false, error: "API keys cannot send email." };
   }
@@ -2394,16 +2417,17 @@ export async function sendTestEmail(
     return { ok: false, error: "Enter a valid email address" };
   }
 
-  const rate = await checkSendRate(ctx.db);
-  if (!rate.allowed) {
-    return {
-      ok: false,
-      error: `Rate limit reached (${rate.limit}/min). Try again shortly.`,
-    };
-  }
-
   const ws = await ensureProfileSendSettingsMigrated(ctx);
-  const testPool = await sendProfileFor(ctx, null);
+  const boards = await ctx.db.listBoards();
+  const target = resolveTestSendTarget({
+    boards,
+    knownProfileIds: profileIdsFromJson(ws?.outreachProfilesJson),
+    boardId: req.boardId,
+    profileId: req.profileId,
+  });
+  if (!target.ok) return target;
+
+  const testPool = await sendProfileFor(ctx, target.profileId);
   if (
     testPool.profileId &&
     (await ctx.db.listMailboxes(testPool.profileId)).length > 0
@@ -2414,13 +2438,59 @@ export async function sendTestEmail(
         "This profile sends through its mailbox pool. Use the Test button on a mailbox in Settings → Sending → Mailbox pool.",
     };
   }
-  const sendIdentity = ws ? resolveSendIdentity(ws) : undefined;
-  const rendered = await renderTestPitch(ctx, ws);
+
+  const resolved = ws
+    ? resolveProfileSendSettings(ws, target.profileId)
+    : null;
+  const rendered = renderTestPitchFromWorkspaceJson(
+    ws?.outreachProfilesJson,
+    target.profileId,
+    ctx.workspaceId,
+  );
+  return {
+    ok: true,
+    to,
+    boardId: target.boardId,
+    profileId: target.profileId,
+    provider: resolved?.settings.easyEmailProvider ?? "resend",
+    fromName: resolved?.settings.fromName ?? null,
+    fromEmail: resolved?.settings.fromEmail ?? null,
+    replyTo: resolved?.settings.replyTo ?? null,
+    subject: rendered.subject,
+    body: rendered.body,
+  };
+}
+
+export async function sendTestEmail(
+  ctx: Ctx,
+  toRaw: string,
+  req: TestSendRequest = {},
+): Promise<{
+  ok: boolean;
+  provider?: "google" | "resend" | "maileroo" | "smtp" | "demo";
+  error?: string;
+  demo?: boolean;
+}> {
+  const prepared = await prepareTestSend(ctx, toRaw, req);
+  if (!prepared.ok) return prepared;
+
+  const rate = await checkSendRate(ctx.db);
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      error: `Rate limit reached (${rate.limit}/min). Try again shortly.`,
+    };
+  }
+
+  const ws = await ensureProfileSendSettingsMigrated(ctx);
+  const sendIdentity = ws
+    ? resolveSendIdentity(ws, prepared.profileId)
+    : undefined;
   const result = await sendEmail(
     {
-      to,
-      subject: rendered.subject,
-      body: rendered.body,
+      to: prepared.to,
+      subject: prepared.subject,
+      body: prepared.body,
       tags: [
         { name: "hermes_ws", value: ctx.workspaceId.slice(0, 256) },
         { name: "hermes_test", value: "1" },
@@ -2454,169 +2524,6 @@ export async function sendTestEmail(
   }
 
   return { ok: true, provider: result.provider };
-}
-
-const TEST_SAMPLE: Record<
-  OutreachLang,
-  { company: string; name: string; location: string; host: string; niche: string }
-> = {
-  en: {
-    company: "Bright Dental",
-    name: "Maria",
-    location: "Austin, TX",
-    host: "brightdental.com",
-    niche: "dental clinics",
-  },
-  es: {
-    company: "Clínica Dental Sol",
-    name: "María",
-    location: "Madrid",
-    host: "clinicadentalsol.es",
-    niche: "clínicas dentales",
-  },
-  fr: {
-    company: "Cabinet Dentaire Lumière",
-    name: "Marie",
-    location: "Lyon",
-    host: "dentaire-lumiere.fr",
-    niche: "cabinets dentaires",
-  },
-  it: {
-    company: "Studio Dentistico Aurora",
-    name: "Giulia",
-    location: "Milano",
-    host: "studioaurora.it",
-    niche: "studi dentistici",
-  },
-  pt: {
-    company: "Clínica Dental Atlântico",
-    name: "Ana",
-    location: "Lisboa",
-    host: "dentalatlantico.pt",
-    niche: "clínicas dentárias",
-  },
-  pl: {
-    company: "Gabinet Stomatologiczny Wisła",
-    name: "Anna",
-    location: "Kraków",
-    host: "stomatologia-wisla.pl",
-    niche: "gabinety stomatologiczne",
-  },
-  de: {
-    company: "Zahnarztpraxis Linden",
-    name: "Anna",
-    location: "Berlin",
-    host: "praxis-linden.de",
-    niche: "Zahnarztpraxen",
-  },
-};
-
-function sampleLeadAndRun(
-  lang: OutreachLang,
-  workspaceId: string,
-): { lead: Lead; run: Run } {
-  const sample = TEST_SAMPLE[lang] ?? TEST_SAMPLE.en;
-  const now = new Date(0).toISOString();
-  const lead: Lead = {
-    id: "test_preview",
-    workspaceId,
-    boardId: "test_preview",
-    runId: "test_preview",
-    company: sample.company,
-    website: `https://${sample.host}`,
-    contactName: sample.name,
-    emails: [],
-    phones: [],
-    location: sample.location,
-    aboutBlurb: null,
-    companyType: null,
-    tags: [],
-    fitScore: 80,
-    fitReasons: [],
-    sourceUrl: `https://${sample.host}`,
-    status: "new",
-    crmStage: "new",
-    contactMethods: [],
-    contactedByUserId: null,
-    contactedByName: null,
-    notes: null,
-    followUps: [],
-    customFields: {},
-    waitingOnUs: false,
-    demoDone: false,
-    conversationStep: null,
-    conversationStepAt: null,
-    createdAt: now,
-  };
-  const run: Run = {
-    id: "test_preview",
-    workspaceId,
-    boardId: "test_preview",
-    niche: sample.niche,
-    location: sample.location,
-    offerNotes: null,
-    senderName: null,
-    status: "complete",
-    mode: "demo",
-    provider: "demo",
-    leadCount: 1,
-    error: null,
-    createdAt: now,
-    completedAt: now,
-  };
-  return { lead, run };
-}
-
-async function pickTestLead(
-  ctx: Ctx,
-  profileId: string | null,
-): Promise<Lead | null> {
-  const boards = await ctx.db.listBoards();
-  const linked = profileId
-    ? boards.find((b) => b.outreachProfileId === profileId)
-    : boards[0];
-  if (!linked) return null;
-  const leads = await ctx.db.listLeads({ boardId: linked.id, limit: 20 });
-  return leads.find((l) => l.company.trim()) ?? leads[0] ?? null;
-}
-
-/** Render the active profile pitch for a test send, or generic fallback. */
-async function renderTestPitch(
-  ctx: Ctx,
-  ws: Workspace | null,
-): Promise<{ subject: string; body: string }> {
-  const fallback = {
-    subject: "HERMES mail — test send",
-    body: [
-      "This is a test email from your HERMES mail workspace.",
-      "",
-      "If you received it, sending is configured correctly.",
-      "",
-      "— HERMES mail",
-    ].join("\n"),
-  };
-  if (!ws) return fallback;
-  const profile = profileFromWorkspaceJson(ws.outreachProfilesJson);
-  if (!profile) return fallback;
-  const source = canonicalTemplateSource(profile);
-  if (!source.pitch.trim()) return fallback;
-  const lang = source.lang;
-  const real = await pickTestLead(ctx, profile.id);
-  const sample = sampleLeadAndRun(lang, ctx.workspaceId);
-  const lead = real ?? sample.lead;
-  const run =
-    (real && (await ctx.db.getRun(real.runId))) || sample.run;
-  const copy = draftCopyForLead(profile, lead);
-  const draft = generateDraft(lead, run, {
-    forceLang: copy.lang,
-    signOff: resolveSignature(profile),
-    offerNotes: copy.offerNotes,
-    subjectTemplate: copy.subjectTemplate || undefined,
-    aiPersonalize: false,
-    staticBody: true,
-  });
-  if (!draft.body.trim()) return fallback;
-  return { subject: draft.subject || fallback.subject, body: draft.body };
 }
 
 /**

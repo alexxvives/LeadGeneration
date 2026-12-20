@@ -61,9 +61,11 @@ Search  →  Enrich  →  Draft  →  Send
   account card. **Below `lg`** the sidebar is hidden — a top bar opens a
   labeled overlay (ADR 0037) and the board pill sits in that bar. Settings
   is a labeled overlay row above the account card (logout icon on that
-  card, same as `lg+`) — not a top-bar gear. **Platform admins** get a slim
-  ops nav (**Dashboard · Users**) and
-  an ops-only Settings page (no outreach/send profiles). Views use `?view=`:
+  card, same as `lg+`) — not a top-bar gear. Settings follows the board
+  selected in the sidebar (pitch, From/keys, mailbox pool, Test Send).
+  **Platform admins** get a slim
+  ops nav (**Dashboard · Users**) plus an Admin tools card on Settings.
+  Views use `?view=`:
 
   - **Dashboard** (`?view=dashboard`) — conversion funnel (Imported → With
     email → Drafted → Sent → Replied → Closed), mailbox health, and

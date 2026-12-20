@@ -15,6 +15,8 @@ import {
   loadOutreachProfiles,
   OUTREACH_PROFILE_CHANGE_EVENT,
 } from "@/lib/sender-profile";
+import { useSettingsBoard } from "@/components/studio/SettingsBoardScope";
+import { useToast } from "@/components/ui/Toaster";
 import type { EasyEmailProvider } from "@/lib/types";
 
 type PublicSend = {
@@ -70,6 +72,9 @@ export function SendSetupPanel({
   emailVerifyEnabled?: boolean;
 }) {
   void _canSendEmail;
+  const { ready, boardId, boardName, profileId: boundProfileId } =
+    useSettingsBoard();
+  const { toast } = useToast();
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileName, setProfileName] = useState<string>("");
   const [sendValues, setSendValues] = useState<EmailSettingsValues>(() => ({
@@ -81,22 +86,21 @@ export function SendSetupPanel({
   );
   const [testTo, setTestTo] = useState("");
   const [testBusy, setTestBusy] = useState(false);
-  const [testMsg, setTestMsg] = useState<string | null>(null);
-  const [testOk, setTestOk] = useState<boolean | null>(null);
   const [loadingSend, setLoadingSend] = useState(false);
   const loadSeq = useRef(0);
   const loadedProfileId = useRef<string | null>(null);
 
-  const applyLocalProfile = useCallback(() => {
+  const applyBoundProfile = useCallback(() => {
     const store = loadOutreachProfiles();
-    const active =
-      store.profiles.find((p) => p.id === store.activeId) ?? store.profiles[0];
-    const nextId = active?.id ?? null;
-    const nextName = active?.name?.trim() || "Profile";
+    const nextId = boundProfileId;
+    const active = nextId
+      ? store.profiles.find((p) => p.id === nextId)
+      : undefined;
+    const nextName = boardName?.trim() || active?.name?.trim() || "";
     setProfileId((prev) => (prev === nextId ? prev : nextId));
     setProfileName((prev) => (prev === nextName ? prev : nextName));
     return nextId;
-  }, []);
+  }, [boundProfileId, boardName]);
 
   const loadSendForProfile = useCallback(
     async (id: string | null) => {
@@ -133,7 +137,9 @@ export function SendSetupPanel({
   );
 
   useEffect(() => {
-    const id = applyLocalProfile();
+    if (!ready) return;
+    const id = applyBoundProfile();
+    if (id === loadedProfileId.current && loadedProfileId.current) return;
     loadedProfileId.current = id;
     void loadSendForProfile(id);
     // Ensure workspace prefers Easy (Pro mailbox path removed from product UI).
@@ -145,12 +151,11 @@ export function SendSetupPanel({
         ...(id ? { profileId: id } : {}),
       }),
     }).catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only
-  }, []);
+  }, [ready, applyBoundProfile, loadSendForProfile]);
 
   useEffect(() => {
     const onChange = () => {
-      const id = applyLocalProfile();
+      const id = applyBoundProfile();
       // Template keystrokes persist the profile store and fire this event.
       // Reloading send settings on every save flashed "Loading send settings…".
       if (id === loadedProfileId.current) return;
@@ -161,7 +166,7 @@ export function SendSetupPanel({
     return () => {
       window.removeEventListener(OUTREACH_PROFILE_CHANGE_EVENT, onChange);
     };
-  }, [applyLocalProfile, loadSendForProfile]);
+  }, [applyBoundProfile, loadSendForProfile]);
 
   const showResendDns = easyProvider === "resend";
 
@@ -169,13 +174,17 @@ export function SendSetupPanel({
     const to = testTo.trim();
     if (!to) return;
     setTestBusy(true);
-    setTestMsg(null);
-    setTestOk(null);
     try {
       const res = await fetch("/api/send/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to }),
+        body: JSON.stringify({
+          to,
+          ...(boardId ? { boardId } : {}),
+          ...((boundProfileId || profileId)
+            ? { profileId: boundProfileId || profileId }
+            : {}),
+        }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -184,22 +193,20 @@ export function SendSetupPanel({
         demo?: boolean;
       };
       if (!res.ok || !data.ok) {
-        setTestOk(false);
-        setTestMsg(data.error ?? "Could not send test email");
+        toast("err", data.error ?? "Could not send test email");
         return;
       }
-      setTestOk(true);
       if (data.demo) {
-        setTestMsg(
+        toast(
+          "ok",
           "Demo mode — no provider configured. Send was simulated (check server logs).",
         );
       } else {
         const via = data.provider ? ` via ${data.provider}` : "";
-        setTestMsg(`Test email sent${via}. Check ${to}.`);
+        toast("ok", `Test email sent${via}. Check ${to}.`);
       }
     } catch {
-      setTestOk(false);
-      setTestMsg("Network error");
+      toast("err", "Network error");
     } finally {
       setTestBusy(false);
     }
@@ -267,8 +274,8 @@ export function SendSetupPanel({
       <div className="rounded-xl2 border border-white/10 p-5">
         <h3 className="text-sm font-semibold text-mist-100">Send a test email</h3>
         <p className="mt-1 text-xs text-mist-500">
-          Sends the active profile&apos;s real pitch (subject, body, signature,
-          placeholders filled with a sample or board lead)
+          Sends this board&apos;s real pitch (subject, body, signature) with
+          TEST as the company name
           {profileName ? ` · ${profileName}` : ""}. Falls back to a short
           connectivity check only when no pitch is saved yet.
         </p>
@@ -278,8 +285,6 @@ export function SendSetupPanel({
             value={testTo}
             onChange={(e) => {
               setTestTo(e.target.value);
-              setTestMsg(null);
-              setTestOk(null);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && testTo.trim() && !testBusy && canEdit) {
@@ -292,7 +297,7 @@ export function SendSetupPanel({
           />
           <button
             type="button"
-            disabled={!canEdit || testBusy || !testTo.trim()}
+            disabled={!canEdit || testBusy || !testTo.trim() || !ready || !boardId}
             onClick={() => void sendTest()}
             className="inline-flex items-center gap-2 rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100"
           >
@@ -300,19 +305,6 @@ export function SendSetupPanel({
             {testBusy ? "Sending…" : "Send test"}
           </button>
         </div>
-        {testMsg ? (
-          <p
-            className={`mt-3 text-sm ${
-              testOk === false
-                ? "text-rose-300"
-                : testOk
-                  ? "text-aurora-300"
-                  : "text-mist-300"
-            }`}
-          >
-            {testMsg}
-          </p>
-        ) : null}
       </div>
     </div>
   );
