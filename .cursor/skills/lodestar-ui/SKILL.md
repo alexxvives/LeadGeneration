@@ -119,8 +119,8 @@ token becomes the page color in light mode).
   and includes Import beside Add lead.
 - **Kanban / multi-column queues** (Pipeline, Tasks): keep columns at `lg+`.
   Below `lg`, use stage/bucket **tabs** + a single list. Outreach lists
-  uncontacted ready leads in a `17.5rem` rail from `lg`. Each row has a
-  trash control that asks once, then deletes the lead. The composer keeps
+  uncontacted ready leads in a `17.5rem` rail from `lg`. Delete leads from
+  the Leads page. The composer keeps
   the remaining width, with a context strip (board, From, company, fit)
   and a Lead history drawer. Previous / next sit centered in the top bar
   at `lg+`. Below `lg` a sticky pager and Queue sheet replace the rail so

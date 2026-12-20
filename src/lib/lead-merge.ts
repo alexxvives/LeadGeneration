@@ -8,13 +8,16 @@
  *  - both changed it differently → conflict ("Changed by X — keep yours / theirs")
  * Lists merge as add/remove sets, the journal (followUps) merges by entry id,
  * and customFields merge key by key, so non-overlapping edits never conflict.
+ * Email order is significant: the first address is the lead's primary, so a
+ * reorder (Make primary) must survive the set merge.
  */
 
 export type MergeConflict = { field: string; yours: unknown; theirs: unknown };
 
 type Rec = Record<string, unknown>;
 
-const SET_FIELDS = new Set(["emails", "phones", "contactMethods", "leadTree"]);
+const SET_FIELDS = new Set(["phones", "contactMethods", "leadTree"]);
+const ORDERED_SET_FIELDS = new Set(["emails"]);
 
 export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -31,6 +34,25 @@ function mergeSet(current: unknown, base: unknown, patch: unknown): string[] {
   const removed = new Set([...b].filter((x) => !pSet.has(x)));
   const out = cur.filter((x) => !removed.has(x));
   for (const x of p) if (!b.has(x) && !out.includes(x)) out.push(x);
+  return out;
+}
+
+/** Same add/remove merge as `mergeSet`, then apply the patch order (primary first). */
+function mergeOrderedSet(current: unknown, base: unknown, patch: unknown): string[] {
+  const merged = mergeSet(current, base, patch);
+  const patchList = Array.isArray(patch) ? (patch as string[]) : [];
+  const remaining = new Set(merged);
+  const out: string[] = [];
+  for (const x of patchList) {
+    if (!remaining.has(x)) continue;
+    out.push(x);
+    remaining.delete(x);
+  }
+  for (const x of merged) {
+    if (!remaining.has(x)) continue;
+    out.push(x);
+    remaining.delete(x);
+  }
   return out;
 }
 
@@ -75,6 +97,10 @@ export function mergeLeadPatch(
     }
     const was = base[field];
     const now = current[field];
+    if (ORDERED_SET_FIELDS.has(field)) {
+      apply[field] = mergeOrderedSet(now, was, mine);
+      continue;
+    }
     if (SET_FIELDS.has(field)) {
       apply[field] = mergeSet(now, was, mine);
       continue;

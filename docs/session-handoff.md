@@ -11,21 +11,20 @@ first, and update the top block at the end of any session that changes state.**
 
 ## ⏱️ Status — updated 2026-12-20 (Europe/Madrid)
 
-**Feature:** Settings follows the sidebar board; Test Send uses that board’s
-pitch/provider with `TEST`; transient notes use a global toaster. Branch
-`cursor/settings-board-sync-toasts-1c7d`. **Do not deploy** until the PR is
-reviewed. Verify: `tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`.
+**Feature:** Dashboard follows the sidebar board; Make primary persists;
+Outreach chrome cleanup. Branch `cursor/dashboard-email-outreach-cleanup-b6b8`.
+**Do not deploy** until the PR is reviewed. Verify: `tsc --noEmit`,
+`npm run lint`, `npm test`, `npm run build`.
 
-- Settings is 1:1 with the selected board. Outreach profiles switcher removed;
-  `outreach_profiles` + `board.outreachProfileId` stay. Unlinked boards bind
-  or create a profile behind the scenes.
-- `POST /api/send/test` requires the board/profile and never falls back to
-  another brand. `{company}` / `{lead_name}` → `TEST`.
-- Global toaster for Settings/Studio action feedback.
+- Dashboard has no board dropdown. Stats follow the sidebar board 1:1.
+- Make primary failed because `mergeLeadPatch` treated `emails` as an
+  unordered set. Primary is `emails[0]`; merge now keeps patch order.
+- Outreach: language filters, `X of Y` counter, and queue trash removed.
+  `x` still skips. Delete leads from Leads.
+- Leads view: inspected; no extra tag/search block beyond the table toolbar.
 
-**Previously shipped:** Wave 3 product & architecture (segment templates,
-finder paths, bulk actions, follow-up sequences, hashed API keys). Wave 1
-security and Wave 2 responsive/WCAG chrome remain in force.
+**Previously shipped:** Settings follows the sidebar board (PR #4). Wave 3
+product, Wave 2 chrome, Wave 1 security.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

@@ -65,11 +65,15 @@ export function DashboardView({
   boardFilterId,
   boards: boardsProp,
 }: {
-  /** Sidebar board filter (`null` = all). */
+  /** Sidebar board id. Dashboard follows this 1:1. */
   boardFilterId?: string | null;
   boards?: BoardSummary[];
 }) {
-  const filter = boardFilterId ?? "all";
+  // Sidebar always has one board; fall back to the first board, never "all".
+  const filter =
+    boardFilterId && boardFilterId !== "all"
+      ? boardFilterId
+      : (boardsProp?.[0]?.id ?? "all");
   const [data, setData] = useState<(DashboardStats & { workspace: WorkspaceSummary }) | null>(
     null,
   );
