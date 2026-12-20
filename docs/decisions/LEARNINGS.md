@@ -4,6 +4,14 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-20 — Make primary was a silent no-op
+- The studio PATCHes lead emails with a `base` snapshot. `mergeLeadPatch`
+  treated `emails` as an unordered set, so reordering to put another address
+  first merged back to the stored order. `updateLeadCrm` then saw no change
+  and returned the old lead. Primary is `emails[0]`; there is no separate
+  `isPrimary` column. The merge now keeps add/remove semantics and applies
+  the patch order.
+
 ### 2026-12-20 — Settings Test Send used the wrong brand and a real lead
 - Settings still had an Outreach profiles switcher, so the edited profile
   could drift from the sidebar board. Test Send then resolved

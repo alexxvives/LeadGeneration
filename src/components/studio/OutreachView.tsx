@@ -19,7 +19,6 @@ import {
   PencilIcon,
   PhoneIcon,
   SendIcon,
-  TrashIcon,
 } from "@/components/icons";
 import { Bone, useStableDuringLoad } from "./skeletons";
 import { isOutreachReadyStatus } from "@/lib/lead-lanes";
@@ -34,8 +33,6 @@ import { Modal } from "@/components/ui/Modal";
 type OutreachBucket = "review" | "ready" | "contacted";
 /** Send-list contact-channel filter. */
 type ReadyChannelFilter = "all" | "email" | "phone";
-/** Send-list language filter. */
-type LangFilter = "all" | "es" | "en" | "fr" | "mismatch";
 
 function leadLangMeta(
   lead: LeadWithOutreach,
@@ -264,7 +261,6 @@ export function OutreachView({
   onDraftAll,
   onMarkContacted,
   onLogCall,
-  onDeleteLead,
 }: {
   leads: LeadWithOutreach[];
   /** Board profile geography → language mapping (AKADEMO vs default). */
@@ -301,18 +297,15 @@ export function OutreachView({
   ) => Promise<void>;
   /** Phone-only: open the call log without leaving the queue yet. */
   onLogCall?: (leadId: string) => void;
-  onDeleteLead: (leadId: string) => Promise<void> | void;
 }) {
   const { bulkLocked: editLocked, hint: lockHint } = useBoardLockUi();
   const busySet = useMemo(() => new Set(busyIds), [busyIds]);
   const [readyChannel, setReadyChannel] = useState<ReadyChannelFilter>("all");
-  const [langFilter, setLangFilter] = useState<LangFilter>("all");
   const [drafting, setDrafting] = useState<null | "remaining" | "redraft">(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [headerOpen, setHeaderOpen] = useState(false);
   const skipReadyChannelPersist = useRef(true);
-  const skipLangFilterPersist = useRef(true);
   const [focusId, setFocusId] = useState<string | null>(null);
   const pendingFocus = useRef<string | null>(null);
   const focusIdRef = useRef(focusId);
@@ -324,16 +317,6 @@ export function OutreachView({
       const raw = sessionStorage.getItem("hermes_outreach_ready_channel");
       if (raw === "email" || raw === "phone" || raw === "all") {
         setReadyChannel(raw);
-      }
-      const langRaw = sessionStorage.getItem("hermes_outreach_lang_filter");
-      if (
-        langRaw === "es" ||
-        langRaw === "en" ||
-        langRaw === "fr" ||
-        langRaw === "mismatch" ||
-        langRaw === "all"
-      ) {
-        setLangFilter(langRaw);
       }
     } catch {
       /* ignore */
@@ -351,18 +334,6 @@ export function OutreachView({
       /* ignore */
     }
   }, [readyChannel]);
-
-  useEffect(() => {
-    if (skipLangFilterPersist.current) {
-      skipLangFilterPersist.current = false;
-      return;
-    }
-    try {
-      sessionStorage.setItem("hermes_outreach_lang_filter", langFilter);
-    } catch {
-      /* ignore */
-    }
-  }, [langFilter]);
 
   const draftRemainingCount = useMemo(
     () => leads.filter(needsOutreachDraft).length,
@@ -386,13 +357,8 @@ export function OutreachView({
         : readyChannel === "phone"
           ? ready.filter((l) => !leadEmail(l) && Boolean(leadPhone(l)))
           : ready;
-    if (langFilter === "all") return byChannel;
-    return byChannel.filter((lead) => {
-      const meta = leadLangMeta(lead, langRouting);
-      if (langFilter === "mismatch") return Boolean(meta.mismatch);
-      return meta.lang === langFilter;
-    });
-  }, [leads, readyChannel, langFilter, langRouting]);
+    return byChannel;
+  }, [leads, readyChannel]);
 
   const rows = useStableDuringLoad(groupedReady, byQueue, backfilling);
 
@@ -564,79 +530,45 @@ export function OutreachView({
       ) : null}
       <div className="grid shrink-0 grid-cols-1 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto justify-self-start [scrollbar-width:none] lg:block lg:overflow-visible">
-        {onTypeFilterChange ? (
-          <div className="shrink-0 lg:hidden">
-            <TypeFilterMenu
-              value={typeFilter}
-              options={typeOptions}
-              onChange={onTypeFilterChange}
-            />
+          {onTypeFilterChange ? (
+            <div className="shrink-0 lg:hidden">
+              <TypeFilterMenu
+                value={typeFilter}
+                options={typeOptions}
+                onChange={onTypeFilterChange}
+              />
+            </div>
+          ) : null}
+          <div
+            className="inline-flex shrink-0 rounded-full border border-white/10 bg-ink-900/60 p-1"
+            role="group"
+            aria-label="Filter by contact channel"
+          >
+            {(
+              [
+                ["all", "All"],
+                ["email", "Email"],
+                ["phone", "Phone"],
+              ] as const
+            ).map(([id, label]) => {
+              const active = readyChannel === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setReadyChannel(id)}
+                  aria-pressed={active}
+                  className={`min-h-8 rounded-full px-2.5 py-1 text-sm font-medium transition-colors sm:px-3 ${
+                    active
+                      ? "bg-aurora-400 text-on-accent"
+                      : "text-mist-300 hover:text-mist-100"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
-        ) : null}
-        <div
-          className="inline-flex shrink-0 rounded-full border border-white/10 bg-ink-900/60 p-1"
-          role="group"
-          aria-label="Filter by contact channel"
-        >
-          {(
-            [
-              ["all", "All"],
-              ["email", "Email"],
-              ["phone", "Phone"],
-            ] as const
-          ).map(([id, label]) => {
-            const active = readyChannel === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setReadyChannel(id)}
-                aria-pressed={active}
-                className={`min-h-8 rounded-full px-2.5 py-1 text-sm font-medium transition-colors sm:px-3 ${
-                  active
-                    ? "bg-aurora-400 text-on-accent"
-                    : "text-mist-300 hover:text-mist-100"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        <div
-          className="inline-flex shrink-0 flex-nowrap rounded-full border border-white/10 bg-ink-900/60 p-1 lg:mt-2"
-          role="group"
-          aria-label="Filter by language"
-        >
-          {(
-            [
-              ["all", "All"],
-              ["es", "ES"],
-              ["en", "EN"],
-              ["fr", "FR"],
-              ["mismatch", "Mismatch"],
-            ] as const
-          ).map(([id, label]) => {
-            const active = langFilter === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setLangFilter(id)}
-                aria-pressed={active}
-                className={`min-h-8 rounded-full px-2.5 py-1 text-sm font-medium transition-colors sm:px-3 ${
-                  active
-                    ? id === "mismatch"
-                      ? "bg-rose-400 text-on-accent"
-                      : "bg-aurora-400 text-on-accent"
-                    : "text-mist-300 hover:text-mist-100"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
         </div>
         <div className="hidden justify-center lg:flex">
           {lead ? (
@@ -759,14 +691,6 @@ export function OutreachView({
                 focusId={lead.id}
                 activeIndex={index}
                 onSelect={setFocusId}
-                onDelete={(id) => {
-                  if (id === focusId) {
-                    const nextId =
-                      rows[index + 1]?.id ?? rows[index - 1]?.id ?? null;
-                    setFocusId(nextId);
-                  }
-                  void onDeleteLead(id);
-                }}
               />
             </div>
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
@@ -776,7 +700,6 @@ export function OutreachView({
                   total={rows.length}
                   onPrev={() => go(-1)}
                   onNext={() => go(1)}
-                  compact
                 />
                 <button
                   type="button"
@@ -914,14 +837,6 @@ export function OutreachView({
                 setFocusId(id);
                 setQueueOpen(false);
               }}
-              onDelete={(id) => {
-                if (id === focusId) {
-                  const nextId =
-                    rows[index + 1]?.id ?? rows[index - 1]?.id ?? null;
-                  setFocusId(nextId);
-                }
-                void onDeleteLead(id);
-              }}
             />
           ) : null}
         </div>
@@ -946,13 +861,11 @@ function LeadPager({
   total,
   onPrev,
   onNext,
-  compact = false,
 }: {
   index: number;
   total: number;
   onPrev: () => void;
   onNext: () => void;
-  compact?: boolean;
 }) {
   return (
     <div className="inline-flex items-center gap-1 rounded-full border border-stroke bg-ink-900/60 px-1 py-0.5">
@@ -965,9 +878,6 @@ function LeadPager({
       >
         <ChevronLeftIcon className="h-4 w-4" />
       </button>
-      <p className="min-w-[4.5rem] text-center text-xs tabular-nums text-mist-400">
-        {compact ? `${index + 1} / ${total}` : `${index + 1} of ${total}`}
-      </p>
       <button
         type="button"
         onClick={onNext}
@@ -994,16 +904,13 @@ function LeadQueue({
   focusId,
   activeIndex,
   onSelect,
-  onDelete,
 }: {
   rows: LeadWithOutreach[];
   langRouting: LangRouting;
   focusId: string;
   activeIndex: number;
   onSelect: (id: string) => void;
-  onDelete: (id: string) => void;
 }) {
-  const [confirmId, setConfirmId] = useState<string | null>(null);
   return (
     <aside
       aria-label="Leads to contact"
@@ -1029,7 +936,6 @@ function LeadQueue({
           const selected = row.id === focusId;
           const email = leadEmail(row);
           const subtitle = queueSubtitle(row);
-          const confirming = confirmId === row.id;
           const meta = leadLangMeta(row, langRouting);
           return (
             <div
@@ -1042,7 +948,6 @@ function LeadQueue({
               <button
                 type="button"
                 onClick={() => {
-                  if (confirmId === row.id) setConfirmId(null);
                   onSelect(row.id);
                 }}
                 aria-current={selected ? "true" : undefined}
@@ -1084,41 +989,6 @@ function LeadQueue({
                   </span>
                 ) : null}
               </button>
-              {confirming ? (
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmId(null);
-                      onDelete(row.id);
-                    }}
-                    className="inline-flex min-h-8 items-center rounded-full bg-rose-400 px-2.5 text-xs font-medium text-on-accent hover:bg-rose-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400/60"
-                  >
-                    Delete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmId(null)}
-                    aria-label={`Cancel delete ${row.company}`}
-                    className="inline-flex min-h-8 items-center rounded-full px-2 text-xs text-mist-400 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelect(row.id);
-                      setConfirmId(row.id);
-                    }}
-                    aria-label={`Delete ${row.company}`}
-                    title="Delete lead"
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mist-500 transition-colors hover:bg-rose-400/10 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 disabled:opacity-50 sm:h-8 sm:w-8"
-                  >
-                    <TrashIcon className="h-4 w-4" />
-                  </button>
-              )}
             </div>
           );
         }}
@@ -1310,7 +1180,7 @@ function ReviewAction({
       {email && lead.outreach ? (
         lead.detailLoaded === true ? (
           <EmailComposer
-            key={`${lead.id}:${lead.outreach.id}`}
+            key={`${lead.id}:${lead.outreach.id}:${lead.outreach.toEmail ?? ""}:${lead.emails[0] ?? ""}`}
             lead={lead}
             langRouting={langRouting}
             profileId={profileId}

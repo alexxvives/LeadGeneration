@@ -1977,6 +1977,16 @@ export function Studio() {
         }
         const { lead } = await api.updateLead(leadId, body, { base });
         applyServerLead(leadId, lead, body, writeAt);
+        const prevPrimary = prior?.emails?.[0]?.trim() ?? "";
+        const nextPrimary = lead.emails?.[0]?.trim() ?? "";
+        if (
+          body.emails &&
+          nextPrimary &&
+          prevPrimary &&
+          nextPrimary !== prevPrimary
+        ) {
+          toast("ok", "Primary email updated.");
+        }
         // Activation date → server upserts the follow-up tasks.
         if (body.followUps || body.customFields) refreshTasks();
       });
@@ -2622,7 +2632,7 @@ export function Studio() {
           </div>
           <p className="mt-0.5 text-sm text-mist-500">
             {view === "dashboard"
-              ? "Overview of leads and activity across your boards."
+              ? "Overview of leads and activity on this board."
               : view === "boards"
                 ? "Named lists for campaigns or niches. Invite collaborators to work on them together."
                 : view === "pipeline"
@@ -2703,28 +2713,6 @@ export function Studio() {
               total={board?.leadsTotal ?? 0}
             />
           ) : null}
-          {view === "dashboard" && boards.length > 0 ? (
-            <label className="inline-flex items-center">
-              <span className="sr-only">Filter by board</span>
-              <select
-                value={filterBoardId ?? boards[0]!.id}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  storeBoardFilter(v);
-                  router.replace(`/app?view=dashboard&board=${v}`, {
-                    scroll: false,
-                  });
-                }}
-                className="select-glass glass rounded-xl border border-stroke py-2 pl-4 text-sm font-medium text-mist-100 outline-none transition-colors hover:border-stroke-strong focus:border-aurora-400/50 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-              >
-                {boards.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
           {showLeadSearch && view !== "leads" ? (
             <div className="hidden min-h-9 items-center justify-end gap-2 lg:flex">
               {view === "outreach" ? (
@@ -2777,7 +2765,10 @@ export function Studio() {
       >
       {/* Dashboard */}
       {view === "dashboard" && (
-        <DashboardView boardFilterId={filterBoardId} boards={boards} />
+        <DashboardView
+          boardFilterId={filterBoardId ?? boards[0]?.id ?? null}
+          boards={boards}
+        />
       )}
 
       {/* Admin (platform + users) — nav gated in StudioShell */}
@@ -3229,7 +3220,6 @@ export function Studio() {
               onDraftAll={onDraftAllOutreach}
               onMarkContacted={onMarkContacted}
               onLogCall={onLogCall}
-              onDeleteLead={onDeleteLead}
             />
           )}
         </div>

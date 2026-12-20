@@ -9,6 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { D1Store } from "@/lib/db/d1-store";
 import { updateLeadCrm, type Ctx } from "@/lib/service";
+import { mergeLeadPatch } from "@/lib/lead-merge";
 import {
   MAX_LEAD_EMAILS,
   normalizeLookupEmail,
@@ -133,3 +134,55 @@ const saved = (await updateLeadCrm(ctx, "L3", {
 assert.deepEqual(saved.emails, ["b@x.es", "a@x.es"]);
 assert.equal(saved.outreach?.toEmail, "b@x.es", "unsent draft To follows the new primary");
 console.log("PASS updateLeadCrm primary switch updates draft To");
+
+// The studio always PATCHes with `base`. Concurrent merge used to treat emails
+// as an unordered set, so Make primary was a silent no-op.
+const reorder = mergeLeadPatch(
+  { emails: ["a@x.es", "b@x.es"] },
+  { emails: ["a@x.es", "b@x.es"] },
+  { emails: ["b@x.es", "a@x.es"] },
+);
+assert.deepEqual(
+  reorder.apply.emails,
+  ["b@x.es", "a@x.es"],
+  "mergeLeadPatch keeps Make primary order",
+);
+const concurrentAdd = mergeLeadPatch(
+  { emails: ["a@x.es", "b@x.es", "c@x.es"] },
+  { emails: ["a@x.es", "b@x.es"] },
+  { emails: ["b@x.es", "a@x.es"] },
+);
+assert.deepEqual(
+  concurrentAdd.apply.emails,
+  ["b@x.es", "a@x.es", "c@x.es"],
+  "reorder keeps a teammate's newly added address",
+);
+console.log("PASS mergeLeadPatch preserves primary email order");
+
+sql.exec(`INSERT INTO leads (id, run_id, company, emails, source_url, status, created_at, workspace_id, board_id)
+  VALUES ('L4','r1','Primary','["a@x.es","b@x.es"]','x','queued','2026-10-04','ws','b1')`);
+sql.exec(`INSERT INTO outreach (id, lead_id, run_id, to_email, subject, body, status, created_at, updated_at, workspace_id)
+  VALUES ('O4','L4','r1','a@x.es','s','b','draft','2026-11-01T00:00:00.000Z','2026-11-01T00:00:00.000Z','ws')`);
+
+const switched = (await updateLeadCrm(
+  ctx,
+  "L4",
+  { emails: ["b@x.es", "a@x.es"] },
+  { base: { emails: ["a@x.es", "b@x.es"] } },
+)) as LeadWithOutreach;
+assert.deepEqual(
+  switched.emails,
+  ["b@x.es", "a@x.es"],
+  "PATCH with base must persist the new primary",
+);
+assert.equal(switched.emails[0], "b@x.es");
+assert.equal(
+  switched.outreach?.toEmail,
+  "b@x.es",
+  "draft To follows the new primary when the client sends base",
+);
+const stored = sql.prepare("SELECT emails FROM leads WHERE id = 'L4'").get() as {
+  emails: string;
+};
+assert.deepEqual(JSON.parse(stored.emails), ["b@x.es", "a@x.es"]);
+console.log("PASS updateLeadCrm primary switch with client base");

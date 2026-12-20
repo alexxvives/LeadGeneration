@@ -69,9 +69,9 @@ Search  →  Enrich  →  Draft  →  Send
 
   - **Dashboard** (`?view=dashboard`) — conversion funnel (Imported → With
     email → Drafted → Sent → Replied → Closed), mailbox health, and
-    workspace-wide stats across all boards
-    (pipeline stages, sends, recent runs). Admins see the **platform** dashboard
-    (`?view=admin`) instead.
+    pipeline stats for the board selected in the sidebar (same 1:1 scope as
+    Settings). There is no second board dropdown on this view. Admins see the
+    **platform** dashboard (`?view=admin`) instead.
 
   - **Search** (default / no `?view=`) — always-expanded search form + CSV/Excel
     import. Niche is required; location is optional (type free-text or pick a
@@ -153,12 +153,11 @@ Search  →  Enrich  →  Draft  →  Send
     the green journal line and creates the matching `Task` row.
 
   - **Outreach** (`?view=outreach`) — uncontacted ready leads in a compact
-    queue rail from `lg`. Each row has a trash icon; it asks once, then
-    deletes that lead. The composer shows a context strip (board, From
-    sender/pool, company, fit) and **Lead history** for facts. Below `lg`
-    the queue hides behind a pager and Queue sheet so the composer keeps
-    the full height. Previous and next sit in the top bar on desktop and
-    in the sticky pager on phones. **Send and next** and **Next** sit
+    queue rail from `lg`. Delete leads from the Leads page. The composer
+    shows a context strip (board, From sender/pool, company, fit) and
+    **Lead history** for facts. Below `lg` the queue hides behind a pager
+    and Queue sheet so the composer keeps the full height. Previous and
+    next sit in the top bar on desktop and in the sticky pager on phones. **Send and next** and **Next** sit
     under the draft.     **Send and next** sends that email and opens the
     following lead, unless another lead was opened while the send was in
     flight — then the queue stays on that lead. **Next** skips without
