@@ -128,7 +128,7 @@ function StudioNavLink({
       className={`group flex items-center gap-2.5 rounded-lg px-2.5 font-medium transition-colors ${
         sheet
           ? "min-h-11 justify-start py-2.5 text-base"
-          : `py-2 text-[1.05rem] ${wide ? "justify-start" : "justify-center"}`
+          : `min-h-9 py-2 text-sm ${wide ? "justify-start" : "justify-center"}`
       } ${
         active
           ? "bg-aurora-400/10 text-aurora-300"
@@ -698,10 +698,10 @@ export function StudioShell({
     ));
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden lg:flex-row">
+    <div className="studio-root relative flex h-dvh flex-col overflow-hidden lg:flex-row">
       <div className="pointer-events-none fixed inset-0 -z-10 aurora-glow opacity-40" />
 
-      <header className="sticky top-0 z-40 flex shrink-0 items-center gap-2 border-b border-stroke bg-ink-950/90 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-stroke bg-ink-950/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
         <button
           type="button"
           aria-expanded={navOpen}
@@ -721,7 +721,7 @@ export function StudioShell({
           )}
         </button>
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <p className="flex min-w-0 flex-1 items-center gap-0.5 font-display text-lg font-semibold text-mist-100">
+          <p className="flex min-w-0 flex-1 items-center gap-0.5 font-display text-lg font-semibold tracking-tight text-mist-100">
             <span className="truncate">{viewTitle}</span>
             <span id="studio-phone-live" className="inline-flex shrink-0" />
           </p>

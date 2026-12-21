@@ -225,7 +225,7 @@ export function SendSetupPanel({
         </h2>
         <div
           id="sending-identity"
-          className="scroll-mt-8 rounded-xl2 border border-white/10 p-5"
+          className="scroll-mt-8 rounded-xl border border-stroke p-5"
           data-tour="sending-identity"
         >
           <h3 className="mb-1 text-sm font-semibold text-mist-100">
@@ -271,7 +271,7 @@ export function SendSetupPanel({
 
       <MailboxPoolPanel profileId={profileId} canEdit={canEdit} />
 
-      <div className="rounded-xl2 border border-white/10 p-5">
+      <div className="rounded-xl border border-stroke p-5">
         <h3 className="text-sm font-semibold text-mist-100">Send a test email</h3>
         <p className="mt-1 text-xs text-mist-500">
           Sends this board&apos;s real pitch (subject, body, signature) with
@@ -299,7 +299,7 @@ export function SendSetupPanel({
             type="button"
             disabled={!canEdit || testBusy || !testTo.trim() || !ready || !boardId}
             onClick={() => void sendTest()}
-            className="inline-flex items-center gap-2 rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100"
+            className="btn-primary"
           >
             {testBusy ? <Spinner className="h-3.5 w-3.5" /> : <MailIcon className="h-4 w-4" />}
             {testBusy ? "Sending…" : "Send test"}

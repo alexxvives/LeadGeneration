@@ -349,14 +349,14 @@ export function SenderProfileForm() {
   if (!ready || !profile) {
     return (
       <div
-        className="space-y-4 rounded-xl2 border border-stroke p-5"
+        className="space-y-4 rounded-xl border border-stroke p-5"
         role="status"
         aria-busy="true"
         aria-label="Loading board pitch"
       >
         <div className="h-10 w-56 max-w-full rounded-lg shimmer" />
         <div className="h-3 w-80 max-w-full rounded shimmer" />
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 min-[520px]:grid-cols-2">
           <div className="space-y-3">
             <div className="h-10 w-full rounded-lg shimmer" />
             <div className="h-10 w-full rounded-lg shimmer" />
@@ -527,8 +527,8 @@ export function SenderProfileForm() {
         there to edit another brand. Delete a board to remove its profile.
       </p>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="space-y-4 rounded-xl2 border border-white/10 p-5">
+      <div className="grid gap-5 min-[520px]:grid-cols-2">
+        <div className="space-y-4 rounded-xl border border-stroke p-5">
           <label className="block">
             <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-xs font-medium text-mist-500">
@@ -665,7 +665,7 @@ export function SenderProfileForm() {
         </div>
 
         {preview ? (
-          <div className="relative rounded-xl2 border border-white/10 bg-ink-900/40 p-5">
+          <div className="relative rounded-xl border border-stroke bg-ink-900/40 p-5">
             <button
               type="button"
               role="switch"

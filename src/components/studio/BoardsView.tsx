@@ -215,7 +215,7 @@ export function BoardsView({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleAccept(inv.id)}
-                  className="w-full rounded-full bg-aurora-400 px-4 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
+                  className="btn-primary w-full"
                 >
                   Accept invite
                 </button>
@@ -501,7 +501,7 @@ function CreateBoardModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full px-4 py-2 text-sm font-medium text-mist-300 transition-colors hover:bg-white/5 hover:text-mist-100"
+            className="btn-ghost"
           >
             Cancel
           </button>
@@ -509,7 +509,7 @@ function CreateBoardModal({
             type="button"
             disabled={busy}
             onClick={() => void submit()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-aurora-400 px-5 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
+            className="btn-primary"
           >
             {busy ? <Spinner className="h-4 w-4" /> : null}
             Create board
@@ -621,7 +621,7 @@ function BoardInviteModal({
               type="button"
               disabled={busy}
               onClick={() => void handleInvite()}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-aurora-400 px-4 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
+              className="btn-primary shrink-0"
             >
               {busy ? <Spinner className="h-4 w-4" /> : <UsersIcon className="h-4 w-4" />}
               Invite

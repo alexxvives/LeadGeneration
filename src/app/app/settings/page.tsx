@@ -74,13 +74,13 @@ export default async function SettingsPage() {
   const adminTools = isAdmin ? (
     <section className="mt-8">
       <h2 className="kicker mb-3">Admin tools</h2>
-      <div className="rounded-xl2 border border-stroke p-5">
+      <div className="rounded-xl border border-stroke p-5">
         <p className="font-medium text-mist-100">{userEmail ?? "Admin"}</p>
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
-          <Link href="/app?view=admin" className="text-aurora-300 hover:underline">
+          <Link href="/app?view=admin" className="inline-flex min-h-10 items-center text-aurora-300 hover:underline">
             Platform dashboard
           </Link>
-          <Link href="/app?view=admin-users" className="text-aurora-300 hover:underline">
+          <Link href="/app?view=admin-users" className="inline-flex min-h-10 items-center text-aurora-300 hover:underline">
             Users
           </Link>
         </div>
@@ -89,11 +89,11 @@ export default async function SettingsPage() {
   ) : null;
 
   return (
-    <main className="relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-8">
+    <main className="studio-root relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-8">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Settings</h1>
-          <p className="mt-0.5 text-sm text-mist-500">
+          <h1 className="hidden font-display text-[1.75rem] font-semibold tracking-tight lg:block lg:text-[2rem]">Settings</h1>
+          <p className="mt-0.5 hidden text-sm text-mist-500 lg:block">
             Sending setup and workspace preferences for the selected board.
           </p>
         </div>
@@ -159,7 +159,7 @@ export default async function SettingsPage() {
         <h2 className="kicker mb-3">
           Plan &amp; usage
         </h2>
-        <div className="rounded-xl2 border border-stroke p-5">
+        <div className="rounded-xl border border-stroke p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="font-display text-xl font-semibold">{plan.name} plan</p>
@@ -178,8 +178,8 @@ export default async function SettingsPage() {
               <div
                 className={`grid gap-4 ${
                   caps.emailVerify && usage.emailVerifyEnabled
-                    ? "sm:grid-cols-3"
-                    : "sm:grid-cols-2"
+                    ? "min-[520px]:grid-cols-3"
+                    : "min-[520px]:grid-cols-2"
                 }`}
               >
                 {usage.planId === "insider" ? (
@@ -232,7 +232,7 @@ export default async function SettingsPage() {
         <h2 className="kicker mb-3">
           Resources
         </h2>
-        <div className="overflow-hidden rounded-xl2 border border-stroke">
+        <div className="overflow-hidden rounded-xl border border-stroke">
           <Link
             href="/how-it-works"
             className="flex items-center gap-4 p-5 transition-colors hover:bg-white/[0.03]"

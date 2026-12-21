@@ -78,7 +78,7 @@ export function UpgradeModal({
           {!insider ? (
             <Link
               href="/pricing"
-              className="group inline-flex items-center gap-2 rounded-full bg-aurora-400 px-5 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-105"
+              className="btn-primary group"
             >
               See plans
               <ArrowIcon className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -86,7 +86,7 @@ export function UpgradeModal({
           ) : null}
           <button
             onClick={onClose}
-            className="rounded-full px-4 py-2.5 text-sm text-mist-300 transition-colors hover:text-mist-100"
+            className="btn-ghost"
           >
             {insider ? "OK" : "Not now"}
           </button>

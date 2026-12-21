@@ -390,7 +390,7 @@ export function SearchPanel({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="glass inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-mist-100 transition-transform hover:scale-[1.02]"
+        className="btn-secondary"
       >
         <SearchIcon size={16} className="flex text-aurora-300" aria-hidden />
         New search
@@ -401,17 +401,17 @@ export function SearchPanel({
   return (
     <form
       onSubmit={submit}
-      className="glass w-full rounded-xl2 p-5 sm:p-6"
+      className="studio-surface w-full p-5 sm:p-6"
       data-tour="search-panel"
     >
-      <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
+      <div className="grid gap-4 min-[520px]:grid-cols-[1.4fr_1fr]">
         <Field label="Who do you want to reach?">
           <input
             autoFocus
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
             placeholder="e.g. dentist clinics"
-            className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-4 py-3 text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60"
+            className="w-full rounded-lg border border-stroke bg-ink-900/60 px-4 py-3 text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60"
           />
         </Field>
         <Field label="Location" hint="Optional">
@@ -522,7 +522,7 @@ export function SearchPanel({
           <div
             role="radiogroup"
             aria-label="Search mode"
-            className="inline-flex rounded-full border border-white/10 bg-ink-900/60 p-1"
+            className="inline-flex rounded-lg border border-stroke bg-ink-900/60 p-1"
           >
             {STRATEGIES.map((s) => {
               const isActive = s.id === searchStrategy;
@@ -534,7 +534,7 @@ export function SearchPanel({
                   aria-checked={isActive}
                   title={s.summary}
                   onClick={() => setSearchStrategy(s.id)}
-                  className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                  className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
                     isActive
                       ? "bg-aurora-400 text-on-accent"
                       : "text-mist-300 hover:text-mist-100"
@@ -548,7 +548,7 @@ export function SearchPanel({
           <div
             role="radiogroup"
             aria-label="Number of leads to find"
-            className="inline-flex flex-wrap gap-1 rounded-full border border-white/10 bg-ink-900/60 p-1"
+            className="inline-flex flex-wrap gap-1 rounded-lg border border-stroke bg-ink-900/60 p-1"
           >
             {LEAD_COUNT_OPTIONS.map((n) => {
               const overPlan = n > planCap;
@@ -575,7 +575,7 @@ export function SearchPanel({
                         : `Find ${n} leads`
                   }
                   onClick={() => !disabled && setMaxLeads(n)}
-                  className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
                     isActive
                       ? "bg-aurora-400 text-on-accent"
                       : disabled
@@ -603,7 +603,7 @@ export function SearchPanel({
             type="submit"
             disabled={!canSubmit}
             title={editLocked ? lockHint : undefined}
-            className="btn-aurora-shine inline-flex items-center justify-center rounded-full px-8 py-3 font-semibold text-on-accent shadow-[0_0_24px_-6px_rgba(67,224,168,0.55)] transition-transform hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:[animation:none]"
+            className="btn-primary min-w-[9rem] px-8 disabled:cursor-not-allowed"
           >
           {running ? (
             <>

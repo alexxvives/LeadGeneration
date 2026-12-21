@@ -53,7 +53,7 @@ token becomes the page color in light mode).
 .font-display   /* Fraunces font */
 ```
 
-`rounded-xl2` = `border-radius: 1.25rem` (custom token, use for cards/panels).
+`rounded-xl2` = `border-radius: 0.75rem` (12px cards/panels). Controls use `rounded-lg` (8px).
 
 ## Component patterns
 
@@ -68,14 +68,14 @@ token becomes the page color in light mode).
 
 ### Primary CTA button
 ```tsx
-<button className="inline-flex items-center gap-2 rounded-full bg-aurora-400 px-6 py-3 font-medium text-ink-950 transition-all hover:scale-[1.03] disabled:opacity-50">
+<button className="btn-primary">
   Label <ArrowIcon className="h-4 w-4" />
 </button>
 ```
 
 ### Ghost / secondary button
 ```tsx
-<button className="glass inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-mist-100 transition-transform hover:scale-[1.02]">
+<button className="btn-secondary">
   Label
 </button>
 ```

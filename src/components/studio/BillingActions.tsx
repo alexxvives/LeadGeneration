@@ -32,7 +32,7 @@ export function BillingActions({ paid }: { paid: boolean }) {
     <div className="flex flex-wrap items-center gap-3">
       <Link
         href="/pricing"
-        className="inline-flex items-center gap-2 rounded-full bg-aurora-400 px-5 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-105"
+        className="btn-primary"
       >
         {paid ? "Change plan" : "Upgrade"}
       </Link>
@@ -40,7 +40,7 @@ export function BillingActions({ paid }: { paid: boolean }) {
         <button
           onClick={openPortal}
           disabled={busy}
-          className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-mist-100 transition-colors hover:bg-white/5 disabled:opacity-50"
+          className="btn-secondary"
         >
           {busy ? <Spinner className="h-4 w-4" /> : null}
           Manage billing

@@ -41,7 +41,7 @@ export function FromSenderPill({
   return (
     <Link
       href="/app/settings"
-      className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-stroke bg-ink-900/60 px-3 py-1.5 text-xs text-mist-200 transition-colors hover:border-aurora-400/40 hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:min-h-8"
+      className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-lg border border-stroke bg-ink-900/60 px-3 py-1.5 text-xs text-mist-200 transition-colors hover:border-aurora-400/40 hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:min-h-8"
       title="Open sending identity in Settings"
     >
       <span className="shrink-0 font-medium text-mist-500">From:</span>
