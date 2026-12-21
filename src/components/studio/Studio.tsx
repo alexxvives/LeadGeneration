@@ -53,7 +53,6 @@ import { VerifyLimitModal } from "./VerifyLimitModal";
 import { crmStageLabel, Spinner } from "@/components/ui";
 import { useToast } from "@/components/ui/Toaster";
 import { ExportButton } from "./ExportButton";
-import { FindEmailsButton } from "./FindEmailsButton";
 import { isSystemCustomField } from "@/lib/lead-ownership";
 import { PipelineFocusToggle, PipelineView } from "./PipelineView";
 import {
@@ -402,8 +401,6 @@ export function Studio() {
   } | null>(null);
   const [pendingSearch, setPendingSearch] = useState<SearchValues | null>(null);
   const [pendingImport, setPendingImport] = useState<ImportLeadRow[] | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
-  const [leadsMoreOpen, setLeadsMoreOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignMode, setAssignMode] = useState<"search" | "import">("search");
   const [boardCreateReq, setBoardCreateReq] = useState(0);
@@ -2553,7 +2550,7 @@ export function Studio() {
     <BoardLockUiProvider locked={editLocked} holder={lockHolder} kind={lockKind}>
     <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pt-8 lg:px-6 lg:pt-8">
       <div
-        className={`flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between lg:gap-3 ${
+        className={`flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:gap-3 ${
           phoneHeader ? "mb-2 lg:mb-6" : "mb-0 lg:mb-6"
         }`}
       >
@@ -2619,37 +2616,26 @@ export function Studio() {
                   Add collaborator
                 </button>
             ) : null}
+            {view === "leads" && board ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void onAddLead()}
+                  disabled={addingLead || loading || leadsHydrating}
+                  className="btn-primary"
+                >
+                  {addingLead ? (
+                    <Spinner className="h-3.5 w-3.5" />
+                  ) : (
+                    <span aria-hidden>+</span>
+                  )}
+                  Add lead
+                </button>
+                {hasLeads ? <ExportButton boardId={filterBoardId} /> : null}
+              </>
+            ) : null}
             {editLocked ? <BulkActivityChip holder={lockHolder} kind={lockKind} /> : null}
           </div>
-          <p className="mt-0.5 text-sm text-mist-500">
-            {view === "dashboard"
-              ? "Overview of leads and activity on this board."
-              : view === "boards"
-                ? "Named lists for campaigns or niches. Invite collaborators to work on them together."
-                : view === "pipeline"
-                  ? pipelineFocus === "conversation"
-                    ? "In-conversation leads, from pre-demo through onboarding. A red clock means unresponsive."
-                    : "Drag leads between stages as conversations progress."
-                  : view === "leads"
-                    ? "All prospects on this board — filter, edit, and export."
-                    : view === "outreach"
-                      ? "Review the queue, confirm From, then send one lead at a time."
-                      : view === "conversations"
-                        ? "Active dialogues — step, waiting, and recent notes."
-                        : view === "contacts"
-                          ? "Collaborators on this board — notes and follow-ups land on Calendar."
-                        : view === "tasks"
-                          ? "Workspace to-dos — assign an owner and a deadline."
-                      : view === "calendar"
-                        ? "Follow-ups, tasks, emails sent, and phone calls — day by day."
-                      : view === "runs"
-                        ? "History of searches in this workspace."
-                        : view === "admin"
-                          ? "Cross-workspace health — workspaces, usage, and billing signals."
-                          : view === "admin-users"
-                            ? "Plan, usage, and send setup across workspaces."
-                            : "Find prospects by niche and location."}
-          </p>
         </div>
         {editLocked ? (
           <PhoneTopBarSlot id="studio-phone-live">
@@ -2720,13 +2706,32 @@ export function Studio() {
               />
             </div>
           ) : null}
-          {showLeadSearch && view === "leads" ? (
-            <div className="hidden lg:flex min-h-9 items-center justify-end">
-              <CollapsibleLeadSearch
-                value={leadSearch}
-                onChange={setLeadSearch}
-                mode="field"
-              />
+          {view === "leads" ? (
+            <div className="hidden min-h-9 items-center justify-end gap-2 lg:flex">
+              <Select
+                value={pipelineFilter}
+                onChange={(e) =>
+                  setPipelineFilter(
+                    e.target.value === "all" ? "all" : (e.target.value as CrmStage),
+                  )
+                }
+                className="min-w-0 py-1.5 text-xs sm:min-w-[9rem]"
+                aria-label="Filter by pipeline stage"
+              >
+                <option value="all">All stages</option>
+                {CRM_STAGE_FILTERS.map((s) => (
+                  <option key={s} value={s}>
+                    {crmStageLabel(s)}
+                  </option>
+                ))}
+              </Select>
+              {showLeadSearch ? (
+                <CollapsibleLeadSearch
+                  value={leadSearch}
+                  onChange={setLeadSearch}
+                  mode="field"
+                />
+              ) : null}
             </div>
           ) : null}
           {view === "tasks" ? (
@@ -2780,7 +2785,7 @@ export function Studio() {
       )}
 
       {deletedBoard && deletedBoard.entityId === filterBoardId ? (
-        <div className="mx-auto mb-4 w-full max-w-3xl">
+        <div className="mb-4 w-full">
           <DeletedNotice
             text={deletionNoticeText(deletedBoard, "board")}
             actionLabel="Back to all boards"
@@ -2791,7 +2796,7 @@ export function Studio() {
 
       {/* Search view — always show the full panel */}
       {view === "board" && (
-        <div className="mx-auto mb-8 w-full max-w-3xl">
+        <div className="mb-8 w-full">
           <SearchPanel
             onSearch={requestSearch}
             running={running}
@@ -2921,184 +2926,54 @@ export function Studio() {
               stage={pipelineFilter}
               onStage={setPipelineFilter}
             />
-            <div className="relative sm:hidden">
+            {hasLeads ? <ExportButton compact boardId={filterBoardId} /> : null}
+            {board ? (
               <button
                 type="button"
-                onClick={() => setLeadsMoreOpen((v) => !v)}
-                aria-expanded={leadsMoreOpen}
-                aria-haspopup="menu"
-                className="inline-flex h-11 min-w-11 items-center justify-center rounded-xl border border-stroke px-3 text-sm font-medium text-mist-200"
+                onClick={() => void onAddLead()}
+                disabled={addingLead || loading || leadsHydrating}
+                aria-label="Add lead"
+                className="btn-primary h-11 w-11 shrink-0 px-0"
               >
-                More
+                {addingLead ? (
+                  <Spinner className="h-4 w-4" />
+                ) : (
+                  <PlusIcon className="h-4 w-4" />
+                )}
               </button>
-              {leadsMoreOpen ? (
-                <div
-                  role="menu"
-                  className="absolute right-0 z-30 mt-1 min-w-[10rem] overflow-hidden rounded-xl border border-stroke bg-ink-900 py-1 shadow-xl"
-                >
-                  {hasLeads ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="block w-full px-3 py-2.5 text-left text-sm text-mist-200 hover:bg-white/5"
-                      onClick={() => {
-                        setLeadsMoreOpen(false);
-                        setImportOpen(true);
-                      }}
-                    >
-                      Import
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="block w-full px-3 py-2.5 text-left text-sm text-mist-200 hover:bg-white/5"
-                      onClick={() => {
-                        setLeadsMoreOpen(false);
-                        setImportOpen(true);
-                      }}
-                    >
-                      Import
-                    </button>
-                  )}
-                  {hasLeads ? (
-                    <div className="px-2 py-1">
-                      <FindEmailsButton
-                        boardId={filterBoardId}
-                        onFinished={() => void refresh()}
-                      />
-                    </div>
-                  ) : null}
-                  {hasLeads ? (
-                    <div className="px-2 py-1">
-                      <ExportButton boardId={filterBoardId} />
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-            <div className="hidden items-center gap-1.5 sm:flex">
-            {hasLeads ? (
-              <FindEmailsButton
-                compact
-                boardId={filterBoardId}
-                onFinished={() => void refresh()}
-              />
-            ) : null}
-            {hasLeads ? <ExportButton compact boardId={filterBoardId} /> : null}
-            <button
-              type="button"
-              onClick={() => setImportOpen(true)}
-              className="inline-flex h-11 items-center rounded-lg border border-stroke px-3 text-sm text-mist-200"
-            >
-              Import
-            </button>
-            </div>
-            {board ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void onAddLead()}
-                  disabled={
-                    addingLead || loading || leadsHydrating
-                  }
-                  aria-label="Add lead"
-                  className="btn-primary h-11 w-11 shrink-0 px-0"
-                >
-                  {addingLead ? (
-                    <Spinner className="h-4 w-4" />
-                  ) : (
-                    <PlusIcon className="h-4 w-4" />
-                  )}
-                </button>
-              </>
             ) : null}
           </div>
-          <div className="hidden shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 lg:grid">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm text-mist-500">
-                <span className="font-semibold tabular-nums text-mist-200">
-                  {loading ||
-                  leadsHydrating ||
-                  !board ||
-                  leadsFilterPending ||
-                  (hasLeads && !leadsBodyReady)
-                    ? "…"
-                    : filteredLeads.length}
-                </span>
-                {board &&
-                hasLeads &&
-                (pipelineFilter !== "all" || leadSearch.trim()) ? (
-                  <>
-                    {" "}
-                    of{" "}
-                    <span className="font-semibold tabular-nums text-mist-200">
-                      {board.leadsTotal ?? board.leads.length}
-                    </span>
-                  </>
-                ) : null}{" "}
-                leads
-              </p>
-              {board ? (
+          <div className="hidden shrink-0 items-center justify-between gap-2 lg:flex">
+            <p className="text-sm text-mist-500">
+              <span className="font-semibold tabular-nums text-mist-200">
+                {loading ||
+                leadsHydrating ||
+                !board ||
+                leadsFilterPending ||
+                (hasLeads && !leadsBodyReady)
+                  ? "…"
+                  : filteredLeads.length}
+              </span>
+              {board &&
+              hasLeads &&
+              (pipelineFilter !== "all" || leadSearch.trim()) ? (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => void onAddLead()}
-                    disabled={
-                      addingLead || loading || leadsHydrating
-                    }
-                    className="btn-primary"
-                  >
-                    {addingLead ? (
-                      <Spinner className="h-3.5 w-3.5" />
-                    ) : (
-                      <span aria-hidden>+</span>
-                    )}
-                    Add lead
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setImportOpen(true)}
-                    className="btn-secondary"
-                  >
-                    Import
-                  </button>
-                  {hasLeads ? (
-                    <FindEmailsButton
-                      boardId={filterBoardId}
-                      onFinished={() => void refresh()}
-                    />
-                  ) : null}
+                  {" "}
+                  of{" "}
+                  <span className="font-semibold tabular-nums text-mist-200">
+                    {board.leadsTotal ?? board.leads.length}
+                  </span>
                 </>
-              ) : null}
-            </div>
-            <div className="inline-flex items-center justify-self-start rounded-lg border border-stroke bg-ink-900/60 p-1 text-sm sm:justify-self-center">
+              ) : null}{" "}
+              leads
+            </p>
+            <div className="inline-flex items-center rounded-lg border border-stroke bg-ink-900/60 p-1 text-sm">
               <LayoutToggle active={shownLayoutTab === "table"} onClick={() => selectLayout("table")}>
                 Table
               </LayoutToggle>
               <LayoutToggle active={shownLayoutTab === "map"} onClick={() => selectLayout("map")}>
                 Map
               </LayoutToggle>
-            </div>
-            <div className="flex items-center justify-start gap-2 sm:justify-end">
-              {hasLeads ? <ExportButton boardId={filterBoardId} /> : null}
-              <Select
-                value={pipelineFilter}
-                onChange={(e) =>
-                  setPipelineFilter(
-                    e.target.value === "all" ? "all" : (e.target.value as CrmStage),
-                  )
-                }
-                className="min-w-0 py-1.5 text-xs sm:min-w-[9rem]"
-                aria-label="Filter by pipeline stage"
-              >
-                <option value="all">All stages</option>
-                {CRM_STAGE_FILTERS.map((s) => (
-                  <option key={s} value={s}>
-                    {crmStageLabel(s)}
-                  </option>
-                ))}
-              </Select>
             </div>
           </div>
           <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -3765,36 +3640,6 @@ export function Studio() {
           onClose={() => setVerifyLimitPlan(null)}
         />
       )}
-
-      <Modal
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        title="Import leads"
-        className="max-w-lg"
-      >
-        <ImportLeadsPanel
-          onPickFile={async (leads) => {
-            setImportOpen(false);
-            const list = boards.length ? boards : board?.boards ?? [];
-            const preferred =
-              (filterBoardId && list.some((b) => b.id === filterBoardId)
-                ? filterBoardId
-                : null) ?? list[0]?.id ?? null;
-            if (preferred) {
-              try {
-                await executeImport(leads, { boardId: preferred });
-              } catch (e) {
-                handleError(e);
-              }
-              return;
-            }
-            setPendingImport(leads);
-            setPendingSearch(null);
-            setAssignMode("import");
-            setAssignOpen(true);
-          }}
-        />
-      </Modal>
 
       <BoardAssignModal
         open={assignOpen}

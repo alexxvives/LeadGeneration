@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ContactMethod, LeadWithOutreach } from "@/lib/types";
 import { loadWarmupProfile, warmupStatus } from "@/lib/email/warmup";
 import { parseRecipientEmail } from "@/lib/email/address";
@@ -24,9 +24,7 @@ import { Bone, useStableDuringLoad } from "./skeletons";
 import { isOutreachReadyStatus } from "@/lib/lead-lanes";
 import { PitchEditor } from "./PitchEditor";
 import { BulkLockable, useBoardLockUi } from "./board-lock";
-import { displayWebsite, isUsableWebsite } from "@/lib/website";
 import { VirtualColumnList } from "./virtual-list";
-import { FromSenderPill } from "./FromSenderPill";
 import { TypeFilterMenu } from "./TypeFilterMenu";
 import { Modal } from "@/components/ui/Modal";
 
@@ -302,7 +300,6 @@ export function OutreachView({
   const [readyChannel, setReadyChannel] = useState<ReadyChannelFilter>("all");
   const [drafting, setDrafting] = useState<null | "remaining" | "redraft">(null);
   const [queueOpen, setQueueOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [headerOpen, setHeaderOpen] = useState(false);
   const skipReadyChannelPersist = useRef(true);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -715,16 +712,6 @@ export function OutreachView({
                   </BulkLockable>
                 ) : null}
               </div>
-              <div className="hidden shrink-0 items-center justify-between gap-2 lg:flex">
-                <FromSenderPill profileId={warmupScopeId} pool={poolView} />
-                <button
-                  type="button"
-                  onClick={() => setHistoryOpen(true)}
-                  className="inline-flex min-h-8 items-center rounded-lg border border-stroke px-3 text-xs font-medium text-mist-200 hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-                >
-                  Lead history
-                </button>
-              </div>
               <div className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-stroke px-3 lg:hidden">
                 <button
                   type="button"
@@ -743,13 +730,6 @@ export function OutreachView({
                 <span className="shrink-0 text-xs tabular-nums text-mist-500">
                   Fit {lead.fitScore}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setHistoryOpen(true)}
-                  className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-stroke px-2.5 text-xs font-medium text-mist-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-                >
-                  History
-                </button>
               </div>
               {headerOpen ? (
                 <div className="max-h-40 overflow-y-auto rounded-xl border border-stroke px-3 py-2 text-sm text-mist-300 lg:hidden">
@@ -768,8 +748,6 @@ export function OutreachView({
             <ReviewAction
               lead={lead}
               langRouting={langRouting}
-              profileId={warmupScopeId}
-              pool={poolView}
               busy={
                 busySet.has(lead.id) ||
                 (!!lead.outreach?.id && busySet.has(lead.outreach.id))
@@ -816,16 +794,6 @@ export function OutreachView({
         </div>
       </Modal>
 
-      <Modal
-        open={historyOpen && Boolean(lead)}
-        onClose={() => setHistoryOpen(false)}
-        title={lead ? lead.company : "Lead history"}
-        className="max-w-lg"
-      >
-        {lead ? (
-          <LeadFacts lead={lead} onOpenInfo={() => onOpenInfo(lead.id)} />
-        ) : null}
-      </Modal>
     </div>
   );
 }
@@ -1011,100 +979,6 @@ function LeadQueue({
   );
 }
 
-function LeadFacts({
-  lead,
-  onOpenInfo,
-}: {
-  lead: LeadWithOutreach;
-  onOpenInfo: () => void;
-}) {
-  const email = leadEmail(lead);
-  const phone = leadPhone(lead);
-  const about = lead.aboutBlurb?.trim();
-  return (
-    <aside className="flex min-h-0 shrink-0 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-950/40">
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        <p className="kicker">Lead</p>
-        <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-mist-100">
-          {lead.company}
-        </h2>
-        {lead.contactName ? (
-          <p className="mt-1 text-sm text-mist-300">{lead.contactName}</p>
-        ) : null}
-        <dl className="mt-4 space-y-2 text-sm">
-          {email ? (
-            <Fact icon={<MailIcon className="h-3.5 w-3.5" />} value={email} />
-          ) : null}
-          {phone ? (
-            <Fact icon={<PhoneIcon className="h-3.5 w-3.5" />} value={phone} />
-          ) : null}
-          {lead.location ? <Fact label="Location" value={lead.location} /> : null}
-          {lead.companyType ? (
-            <Fact label="Type" value={lead.companyType} />
-          ) : null}
-          {isUsableWebsite(lead.website) ? (
-            <div className="min-w-0">
-              <dt className="text-[11px] uppercase tracking-wide text-mist-500">
-                Website
-              </dt>
-              <dd className="truncate">
-                <a
-                  href={
-                    /^https?:\/\//i.test(lead.website!)
-                      ? lead.website!
-                      : `https://${lead.website}`
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-aurora-300 hover:underline"
-                >
-                  {displayWebsite(lead.website)}
-                </a>
-              </dd>
-            </div>
-          ) : null}
-        </dl>
-        {about ? (
-          <p className="mt-4 text-sm leading-relaxed text-mist-300">{about}</p>
-        ) : null}
-        <button
-          type="button"
-          onClick={onOpenInfo}
-          className="mt-4 text-xs font-medium text-aurora-300 hover:underline"
-        >
-          Open full lead
-        </button>
-      </div>
-    </aside>
-  );
-}
-
-function Fact({
-  label,
-  value,
-  icon,
-}: {
-  label?: string;
-  value: string;
-  icon?: ReactNode;
-}) {
-  return (
-    <div className="min-w-0">
-      {label ? (
-        <dt className="text-[11px] uppercase tracking-wide text-mist-500">
-          {label}
-        </dt>
-      ) : null}
-      <dd className="flex min-w-0 items-center gap-1.5 text-mist-100">
-        {icon ? <span className="shrink-0 text-mist-500">{icon}</span> : null}
-        <span className="truncate" title={value}>
-          {value}
-        </span>
-      </dd>
-    </div>
-  );
-}
-
 function DraftAllPrompt({
   count,
   drafting,
@@ -1145,8 +1019,6 @@ function DraftAllPrompt({
 function ReviewAction({
   lead,
   langRouting,
-  profileId,
-  pool,
   busy,
   canSendEmail,
   hasNext,
@@ -1165,8 +1037,6 @@ function ReviewAction({
 }: {
   lead: LeadWithOutreach;
   langRouting: LangRouting;
-  profileId?: string | null;
-  pool?: { cap: number; sent: number; remaining: number } | null;
   busy: boolean;
   canSendEmail: boolean;
   hasNext: boolean;
@@ -1203,15 +1073,12 @@ function ReviewAction({
             key={`${lead.id}:${lead.outreach.id}:${lead.outreach.toEmail ?? ""}:${lead.emails[0] ?? ""}`}
             lead={lead}
             langRouting={langRouting}
-            profileId={profileId}
-            pool={pool}
             busy={busy}
             canSendEmail={canSendEmail}
             hasNext={hasNext}
             onSaveDraft={onSaveDraft}
             onSend={onSend}
             onAdvance={onAdvance}
-            onSkip={onSkip}
             shortcutHint={shortcutHint}
             onToggleShortcuts={onToggleShortcuts}
             onCloseShortcuts={onCloseShortcuts}
@@ -1309,23 +1176,18 @@ function ReviewAction({
 function EmailComposer({
   lead,
   langRouting,
-  profileId,
-  pool,
   busy,
   canSendEmail,
   hasNext,
   onSaveDraft,
   onSend,
   onAdvance,
-  onSkip,
   shortcutHint,
   onToggleShortcuts,
   onCloseShortcuts,
 }: {
   lead: LeadWithOutreach;
   langRouting: LangRouting;
-  profileId?: string | null;
-  pool?: { cap: number; sent: number; remaining: number } | null;
   busy: boolean;
   canSendEmail: boolean;
   hasNext: boolean;
@@ -1336,7 +1198,6 @@ function EmailComposer({
   ) => Promise<void>;
   onSend: (outreachId: string) => Promise<boolean>;
   onAdvance: (ok: boolean, sentLeadId: string) => void;
-  onSkip: () => void;
   shortcutHint: boolean;
   onToggleShortcuts: () => void;
   onCloseShortcuts: () => void;
@@ -1410,9 +1271,6 @@ function EmailComposer({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 space-y-3 p-4 pb-3 sm:p-5 sm:pb-3">
         <p className="kicker hidden sm:block">Draft</p>
-        <div className="lg:hidden">
-          <FromSenderPill profileId={profileId} pool={pool} />
-        </div>
         <label className="flex min-w-0 items-center gap-2 rounded-lg border border-stroke bg-ink-900/60 px-3 py-1.5 focus-within:border-aurora-400/60 focus-within:ring-2 focus-within:ring-aurora-400/70">
           <span className="shrink-0 text-xs font-medium text-mist-500">To</span>
           <input
@@ -1468,50 +1326,42 @@ function EmailComposer({
           <p className="mt-2 shrink-0 text-xs text-rose-300/90" role="alert">{outreach.error}</p>
         ) : null}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stroke px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2">
-        {dirty ? (
-          <button
-            type="button"
-            onClick={() => void persist().catch(() => undefined)}
-            disabled={saving}
-            className="btn-ghost"
-          >
-            {saving ? "Saving…" : "Save"}
-          </button>
-        ) : null}
-        {hasNext ? (
-          <button
-            type="button"
-            onClick={onSkip}
-            className="btn-ghost"
-          >
-            Next
-          </button>
-        ) : null}
-        <ShortcutHintButton
-          open={shortcutHint}
-          onToggle={onToggleShortcuts}
-          onClose={onCloseShortcuts}
-        />
+      <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-stroke px-4 py-3 sm:px-5">
+        <div className="flex items-center gap-2 justify-self-start">
+          <ShortcutHintButton
+            open={shortcutHint}
+            onToggle={onToggleShortcuts}
+            onClose={onCloseShortcuts}
+          />
+          {dirty ? (
+            <button
+              type="button"
+              onClick={() => void persist().catch(() => undefined)}
+              disabled={saving}
+              className="btn-ghost"
+            >
+              {saving ? "Saving…" : "Save"}
+            </button>
+          ) : null}
         </div>
-          <button
-            type="button"
-            data-outreach-send
-            disabled={busy || saving || !addressOk || outreach.status === "uncertain"}
-            onClick={() => void send()}
-            title={
-              canSendEmail
-                  ? hasNext
-                    ? "Send this email and open the next lead"
-                    : "Send"
-                  : "Send (simulate)"
-            }
-            className="btn-primary"
-          >
-            {busy ? <Spinner className="h-3.5 w-3.5" /> : <SendIcon className="h-3.5 w-3.5" />}
-            {hasNext ? "Send and next" : "Send"}
-          </button>
+        <button
+          type="button"
+          data-outreach-send
+          disabled={busy || saving || !addressOk || outreach.status === "uncertain"}
+          onClick={() => void send()}
+          title={
+            canSendEmail
+                ? hasNext
+                  ? "Send this email and open the next lead"
+                  : "Send"
+                : "Send (simulate)"
+          }
+          className="btn-primary justify-self-center"
+        >
+          {busy ? <Spinner className="h-3.5 w-3.5" /> : <SendIcon className="h-3.5 w-3.5" />}
+          {hasNext ? "Send and next" : "Send"}
+        </button>
+        <div aria-hidden className="justify-self-end" />
       </div>
     </div>
   );

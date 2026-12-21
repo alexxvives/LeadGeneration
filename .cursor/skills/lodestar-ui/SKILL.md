@@ -105,26 +105,26 @@ token becomes the page color in light mode).
   Overlay nav is a fade-scroller; Settings stays pinned under it (no
   bottom tabs). Quota pressure (≥80% leads/verifies, or a 402) is a
   Settings badge + toast — not a header UsageBar. Demo/unmetered stays quiet.
-  View subtitles stay `lg+` only. Board lock is `BoardLiveChip`: compact
+  Studio page titles have no subtitle under them. Board lock is `BoardLiveChip`: compact
   pill beside the desktop title; below `lg` a pulsating dot next to the
   phone top-bar title (tap for who + Take). Search lives in the phone top
   bar; the active board pill sits in the same top bar and in the collapsed
   desktop rail.
-  Add collaborator / Create board sit on the title row (desktop) or
-  a `self-start` phone action — not a second toolbar that justify-betweens
-  against an empty count.
-- **Phone Leads toolbar:** one row — count, layout+stage menu, More, Add.
-  More holds Import, Find emails, and Export. Search is the top-bar icon.
-  Do not stack those actions as full-width rows. Desktop toolbar stays split
-  and includes Import beside Add lead.
+  Add collaborator / Create board / Add lead / Export Excel sit on the title
+  row (desktop) or a `self-start` phone action — not a second toolbar that
+  justify-betweens against an empty count.
+- **Phone Leads toolbar:** one row — count, layout+stage menu, Export, Add.
+  Search is the top-bar icon. Import stays on Search. Do not stack those
+  actions as full-width rows. Desktop Leads header holds Add lead and
+  Export Excel beside the title; All stages sits immediately left of Search.
 - **Kanban / multi-column queues** (Pipeline, Tasks): keep columns at `lg+`.
   Below `lg`, use stage/bucket **tabs** + a single list. Outreach lists
   uncontacted ready leads in a `20.125rem` rail from `lg`. Delete leads from
   the Leads page. The composer keeps
-  the remaining width. From identity and Lead history sit above the draft.
-  **All / Email / Phone** sit centered in the top bar at `lg+`. Below `lg` a
-  sticky pager and Queue sheet replace the rail so the composer stays full
-  height. **Next**, **?**, and **Send and next** sit under the draft.
+  the remaining width. **All / Email / Phone** sit centered in the top bar at
+  `lg+`. Below `lg` a sticky pager and Queue sheet replace the rail so the
+  composer stays full height. **?** sits left and **Send and next** is
+  centered under the draft.
   Phone Pipeline tabs stay on one row and scroll
   (`flex-nowrap overflow-x-auto`) so Closed / Not interested stay reachable.
   Do not put `@dnd-kit` `useDraggable` on cards that render outside

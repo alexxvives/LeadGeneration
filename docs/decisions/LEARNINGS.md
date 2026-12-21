@@ -4,6 +4,15 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-21 — Studio titles drop subtitles; Leads actions move up
+- Page subtitles under studio titles repeated the nav label. Titles now stand
+  alone on every `/app` view, including Settings.
+- Leads Import lived on both Search and Leads. Search keeps the import card;
+  Leads keeps Add lead and Export Excel on the title row. Find emails stays
+  a backend path; the Leads toolbar button is gone.
+- Outreach From and Lead history sat above the draft and crowded the composer.
+  Send identity still lives in Settings and the lead drawer.
+
 ### 2026-12-21 — Settings tabs and Outreach chrome cleanup
 - The sticky Settings board header duplicated the sidebar board. Tabs keep
   Pitch, Sending, Team, and Agent keys reachable without a long scroll.

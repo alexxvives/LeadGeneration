@@ -67,7 +67,7 @@ Search  →  Enrich  →  Draft  →  Send
   Mailboxes**, **Team**, and **Agent API Keys**. Plan, resources, and
   Danger zone stay below the tabs.
   **Platform admins** get a slim
-  ops nav (**Dashboard · Users**) plus an Admin tools card on Settings.
+  ops nav (**Dashboard · Users**) in the sidebar.
   Studio chrome uses 8px controls and 12px cards. Each view keeps one
   primary action (`btn-primary`); secondary actions stay outline or ghost.
   Views use `?view=`:
@@ -79,7 +79,7 @@ Search  →  Enrich  →  Draft  →  Send
     **platform** dashboard (`?view=admin`) instead.
 
   - **Search** (default / no `?view=`) — always-expanded search form + CSV/Excel
-    import. Niche is required; location is optional (type free-text or pick a
+    import, both spanning the studio content width. Niche is required; location is optional (type free-text or pick a
     suggestion). If the sidebar already has a board, Find leads / Import skip
     the board picker and land there; the picker still opens when the workspace
     has no boards yet (create one). Import dedupes by **company
@@ -142,7 +142,8 @@ Search  →  Enrich  →  Draft  →  Send
 
   - **Leads** (`?view=leads`) — full list for the active board filter (table /
     map) with a shared **Pipeline** stage filter; Notes + Type columns
-    always on. Pipeline header menu sorts or filters by stage. **Export Excel**.
+    always on. **Add lead** and **Export Excel** sit beside the page title.
+    **All stages** sits immediately left of Search. Import stays on Search.
     The table has no Fit column so company names and primary emails have
     more room. Table shows a short city label; the drawer keeps the full
     scraped address when available (or a Google search plan-B when no
@@ -162,17 +163,15 @@ Search  →  Enrich  →  Draft  →  Send
   - **Outreach** (`?view=outreach`) — uncontacted ready leads in a compact
     queue rail from `lg`. Each queue row shows the company and the email
     (or phone if there is no email). Delete leads from the Leads page. The
-    composer shows From sender/pool and **Lead history** for facts. Below
-    `lg` the queue hides behind a pager and Queue sheet so the composer
-    keeps the full height. **All / Email / Phone** sit centered on desktop.
-    Previous and next sit in the sticky pager on phones; `j`/`k` still
-    move the queue on desktop. **Send and next**, **Next**, and **?** sit
-    under the draft.     **Send and next** sends that email and opens the
-    following lead, unless another lead was opened while the send was in
-    flight — then the queue stays on that lead. **Next** skips without
-    sending. Keyboard: `j`/`k` next/prev, `e` editor, `a` focus Send, `s`
-    send, `x` skip, `?` shortcut hint (ignored while typing). The From pill
-    links to Settings.
+    composer is the draft itself. Below `lg` the queue hides behind a pager
+    and Queue sheet so the composer keeps the full height. **All / Email /
+    Phone** sit centered on desktop. Previous and next sit in the sticky
+    pager on phones; `j`/`k` still move the queue on desktop. **?** sits
+    left and **Send and next** is centered under the draft. **Send and next**
+    sends that email and opens the following lead, unless another lead was
+    opened while the send was in flight — then the queue stays on that lead.
+    Keyboard: `j`/`k` next/prev, `e` editor, `a` focus Send, `s` send, `x`
+    skip, `?` shortcut hint (ignored while typing).
     Phone-only leads show the number and a call button instead of a draft.
     **Save** or **Skip details** marks the call connected and the lead leaves;
     **Missed call** journals the miss and the lead stays. The same miss path
@@ -227,7 +226,7 @@ Search  →  Enrich  →  Draft  →  Send
     button. Cards share one grid-row height (`auto-rows-fr` + `h-full`, footer
     pinned). Location on the card is city + country only (`shortLocation`).
     Lives under Engage. Follow-ups show on Calendar. Does not consume lead
-    quota. View subtitles stay desktop-only (`lg+`).
+    quota.
 
   - **Runs** (`?view=runs`) — history of search runs (niche, location, provider,
     mode, lead count, status). Click a run to open its leads on **Leads**.
