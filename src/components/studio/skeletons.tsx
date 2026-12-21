@@ -441,17 +441,13 @@ export function LeadsTableSkeleton() {
     <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex shrink-0 items-center gap-2 lg:hidden">
         <Bone className="h-3 w-16" />
-        <Bone className="ml-auto h-9 w-20 rounded-full" />
-        <Bone className="h-9 w-16 rounded-full" />
-        <Bone className="h-9 w-14 rounded-full" />
+        <Bone className="ml-auto h-9 w-11 rounded-full" />
+        <Bone className="h-9 w-11 rounded-full" />
+        <Bone className="h-9 w-11 rounded-full" />
       </div>
-      <div className="hidden shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 lg:grid">
-        <div className="flex items-center gap-2">
-          <Bone className="h-3 w-20" />
-          <Bone className="h-8 w-24 rounded-full" />
-        </div>
-        <Bone className="h-8 w-48 rounded-full justify-self-center" />
-        <Bone className="h-8 w-36 justify-self-end" />
+      <div className="hidden shrink-0 items-center justify-between gap-2 lg:flex">
+        <Bone className="h-3 w-20" />
+        <Bone className="h-8 w-48 rounded-full" />
       </div>
       <div className="min-h-0 flex-1">
         <LeadsTableRowsSkeleton />
@@ -558,7 +554,7 @@ export function ContactsSkeleton() {
 
 export function SearchSkeleton() {
   return (
-    <div className="mx-auto mb-8 w-full max-w-3xl">
+    <div className="mb-8 w-full">
       <div className="glass rounded-xl2 p-5 sm:p-6">
         <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
           <div>
@@ -778,7 +774,6 @@ export function SettingsSkeleton() {
     >
       <Bone className="absolute right-3 top-3 h-8 w-8 rounded-full sm:right-5 sm:top-4" />
       <Bone className="h-9 w-36 sm:h-10" />
-      <Bone className="mt-2 h-3.5 w-72 max-w-full" />
 
       <section className="mt-8">
         <Bone className="mb-3 h-3 w-32" />
@@ -952,10 +947,12 @@ export function StudioViewSkeleton({
               <Bone className="h-8 w-36 rounded-full" />
             ) : null}
             {view === "leads" ? (
-              <Bone className="h-8 w-24 rounded-full" />
+              <>
+                <Bone className="h-8 w-24 rounded-full" />
+                <Bone className="h-8 w-28 rounded-full" />
+              </>
             ) : null}
           </div>
-          <Bone className="mt-2 h-3 w-64 max-w-full" />
         </div>
       </div>
       {view === "boards" || view === "contacts" ? (

@@ -15,7 +15,6 @@ import { SettingsBoardScope } from "@/components/studio/SettingsBoardScope";
 import { SettingsTabs } from "@/components/studio/SettingsTabs";
 import { SettingsTeamPanel } from "@/components/studio/SettingsTeamPanel";
 import { TestSendPanel } from "@/components/studio/TestSendPanel";
-import { isAdminSession } from "@/lib/admin";
 import { auth } from "@/auth";
 import Link from "next/link";
 
@@ -24,7 +23,6 @@ export const dynamic = "force-dynamic";
 
 // Settings: editable outreach profile + capability status.
 // API keys are never rendered — only has* flags reach the client.
-// Platform admins see the full studio settings plus an Admin tools card.
 export default async function SettingsPage() {
   const caps = getCapabilities();
 
@@ -61,9 +59,6 @@ export default async function SettingsPage() {
     ? resolveProfileSendSettings(ws).settings
     : null;
   const session = await auth().catch(() => null);
-  // Local demo: tools stay available. Production: users.is_admin via JWT.
-  const showAdminTools = isAdminSession(session);
-  const isAdmin = showAdminTools;
   const userEmail =
     (session?.user?.email as string | undefined) ?? ctx.userEmail ?? null;
 
@@ -73,31 +68,11 @@ export default async function SettingsPage() {
   const easyProvider =
     activeSend?.easyEmailProvider ?? ws?.easyEmailProvider ?? "resend";
 
-  const adminTools = isAdmin ? (
-    <section className="mt-8">
-      <h2 className="kicker mb-3">Admin tools</h2>
-      <div className="rounded-xl border border-stroke p-5">
-        <p className="font-medium text-mist-100">{userEmail ?? "Admin"}</p>
-        <div className="mt-3 flex flex-wrap gap-3 text-sm">
-          <Link href="/app?view=admin" className="inline-flex min-h-10 items-center text-aurora-300 hover:underline">
-            Platform dashboard
-          </Link>
-          <Link href="/app?view=admin-users" className="inline-flex min-h-10 items-center text-aurora-300 hover:underline">
-            Users
-          </Link>
-        </div>
-      </div>
-    </section>
-  ) : null;
-
   return (
     <main className="studio-root relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-8">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="hidden font-display text-[1.75rem] font-semibold tracking-tight lg:block lg:text-[2rem]">Settings</h1>
-          <p className="mt-0.5 hidden text-sm text-mist-500 lg:block">
-            Sending setup and workspace preferences for the selected board.
-          </p>
         </div>
         <div className="shrink-0">
           <ThemeToggle />
@@ -105,8 +80,6 @@ export default async function SettingsPage() {
       </div>
 
       <SettingsBoardScope>
-      {adminTools}
-
       <SettingsTabs
         pitch={
           <section id="pitch" className="space-y-6">
