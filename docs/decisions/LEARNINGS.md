@@ -4,6 +4,14 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-21 — Settings tabs and Outreach chrome cleanup
+- The sticky Settings board header duplicated the sidebar board. Tabs keep
+  Pitch, Sending, Team, and Agent keys reachable without a long scroll.
+- Outreach `?` collided with **Re-draft all** when it floated at the top
+  right. It now sits in the composer footer beside **Next**.
+- Search strategy copy used to describe scrape paths. User-facing Search
+  copy stays about lead counts and emails.
+
 ### 2026-12-20 — Studio polish uses shared control tokens
 - Pill CTAs with hover-scale made every view feel like a marketing page.
   Studio actions now use `btn-primary` / `btn-secondary` / `btn-ghost`

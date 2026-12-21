@@ -236,8 +236,8 @@ function contactedDayHint(sentToday: number, softCap: number): string {
 /**
  * Uncontacted leads in a list on the left. The open lead’s facts and
  * draft (or call) sit on the right. An email with no draft yet stays in the
- * list, and the draft pane asks to write all of them. Previous / next are
- * centered on the top bar.
+ * list, and the draft pane asks to write all of them. All / Email / Phone
+ * sit centered on the desktop top bar.
  * Send is the per-lead human gate (ADR 0029). A successful send leaves this view.
  */
 export function OutreachView({
@@ -245,7 +245,6 @@ export function OutreachView({
   langRouting = "default",
   sendsToday = 0,
   warmupScopeId = null,
-  boardName = null,
   typeFilter = "all",
   typeOptions = [],
   onTypeFilterChange,
@@ -498,47 +497,7 @@ export function OutreachView({
     setFocusId(nextId);
   };
 
-  return (
-    <div className="relative flex h-full min-h-0 min-w-0 flex-col gap-3">
-      <button
-        type="button"
-        onClick={() => setShortcutHint((v) => !v)}
-        aria-expanded={shortcutHint}
-        aria-label="Keyboard shortcuts"
-        className="absolute right-0 top-0 z-10 inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-white/10 px-2 text-[11px] text-mist-500 hover:text-mist-200"
-      >
-        ?
-      </button>
-      {shortcutHint ? (
-        <div
-          role="dialog"
-          aria-label="Outreach keyboard shortcuts"
-          className="absolute right-0 top-8 z-20 w-56 rounded-xl border border-white/10 bg-ink-900/95 p-3 text-xs text-mist-300 shadow-xl"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setShortcutHint(false);
-          }}
-        >
-          <p className="mb-2 font-medium text-mist-100">Shortcuts</p>
-          <ul className="space-y-1">
-            <li><kbd className="text-aurora-300">j</kbd> / <kbd className="text-aurora-300">k</kbd> next / previous</li>
-            <li><kbd className="text-aurora-300">e</kbd> focus editor</li>
-            <li><kbd className="text-aurora-300">a</kbd> focus Send</li>
-            <li><kbd className="text-aurora-300">s</kbd> send this lead</li>
-            <li><kbd className="text-aurora-300">x</kbd> skip</li>
-          </ul>
-        </div>
-      ) : null}
-      <div className="grid shrink-0 grid-cols-1 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto justify-self-start [scrollbar-width:none] lg:block lg:overflow-visible">
-          {onTypeFilterChange ? (
-            <div className="shrink-0 lg:hidden">
-              <TypeFilterMenu
-                value={typeFilter}
-                options={typeOptions}
-                onChange={onTypeFilterChange}
-              />
-            </div>
-          ) : null}
+  const channelFilter = (
           <div
             className="inline-flex shrink-0 rounded-lg border border-stroke bg-ink-900/60 p-1"
             role="group"
@@ -569,16 +528,41 @@ export function OutreachView({
               );
             })}
           </div>
-        </div>
-        <div className="hidden justify-center lg:flex">
-          {lead ? (
-            <LeadPager
-              index={index}
-              total={rows.length}
-              onPrev={() => go(-1)}
-              onNext={() => go(1)}
+  );
+
+  return (
+    <div className="relative flex h-full min-h-0 min-w-0 flex-col gap-3">
+      <div className="grid shrink-0 grid-cols-1 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="hidden lg:flex lg:justify-self-start">
+          {!lead || rows.length === 0 ? (
+            <ShortcutHintButton
+              open={shortcutHint}
+              onToggle={() => setShortcutHint((v) => !v)}
+              onClose={() => setShortcutHint(false)}
             />
           ) : null}
+        </div>
+        <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto justify-self-start [scrollbar-width:none] lg:hidden">
+          {onTypeFilterChange ? (
+            <div className="shrink-0">
+              <TypeFilterMenu
+                value={typeFilter}
+                options={typeOptions}
+                onChange={onTypeFilterChange}
+              />
+            </div>
+          ) : null}
+          {channelFilter}
+          {!lead || rows.length === 0 ? (
+            <ShortcutHintButton
+              open={shortcutHint}
+              onToggle={() => setShortcutHint((v) => !v)}
+              onClose={() => setShortcutHint(false)}
+            />
+          ) : null}
+        </div>
+        <div className="hidden justify-center lg:flex">
+          {channelFilter}
         </div>
         <div className="hidden flex-wrap items-center justify-end gap-1.5 lg:flex lg:justify-self-end">
           {redraftAllAvailable ? (
@@ -731,25 +715,12 @@ export function OutreachView({
                   </BulkLockable>
                 ) : null}
               </div>
-              <div className="hidden shrink-0 flex-nowrap items-center gap-2 overflow-x-auto rounded-xl border border-stroke bg-ink-900/50 px-3 py-2 [scrollbar-width:none] lg:flex">
-                {boardName ? (
-                  <span className="hidden max-w-[9rem] truncate text-xs font-medium text-mist-200 xl:inline">
-                    {boardName}
-                  </span>
-                ) : null}
-                <span className="hidden lg:inline-flex">
-                  <FromSenderPill profileId={warmupScopeId} pool={poolView} />
-                </span>
-                <span className="hidden min-w-0 truncate text-sm font-medium text-mist-100 lg:inline">
-                  {lead.company}
-                </span>
-                <span className="shrink-0 text-xs tabular-nums text-mist-400 lg:ml-auto">
-                  Fit {lead.fitScore}
-                </span>
+              <div className="hidden shrink-0 items-center justify-between gap-2 lg:flex">
+                <FromSenderPill profileId={warmupScopeId} pool={poolView} />
                 <button
                   type="button"
                   onClick={() => setHistoryOpen(true)}
-                  className="ml-auto inline-flex min-h-11 items-center rounded-full border border-stroke px-3 text-xs font-medium text-mist-200 hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:min-h-8 lg:ml-0"
+                  className="inline-flex min-h-8 items-center rounded-lg border border-stroke px-3 text-xs font-medium text-mist-200 hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
                 >
                   Lead history
                 </button>
@@ -814,6 +785,9 @@ export function OutreachView({
               onMarkContacted={onMarkContacted}
               onLogCall={onLogCall ? () => onLogCall(lead.id) : undefined}
               onSkip={() => go(1)}
+              shortcutHint={shortcutHint}
+              onToggleShortcuts={() => setShortcutHint((v) => !v)}
+              onCloseShortcuts={() => setShortcutHint(false)}
             />
             </div>
           </div>
@@ -856,6 +830,49 @@ export function OutreachView({
   );
 }
 
+function ShortcutHintButton({
+  open,
+  onToggle,
+  onClose,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-label="Keyboard shortcuts"
+        className="inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-stroke px-2 text-[11px] text-mist-500 hover:text-mist-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+      >
+        ?
+      </button>
+      {open ? (
+        <div
+          role="dialog"
+          aria-label="Outreach keyboard shortcuts"
+          className="absolute bottom-full left-0 z-20 mb-2 w-56 rounded-xl border border-stroke bg-ink-900/95 p-3 text-xs text-mist-300 shadow-xl"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onClose();
+          }}
+        >
+          <p className="mb-2 font-medium text-mist-100">Shortcuts</p>
+          <ul className="space-y-1">
+            <li><kbd className="text-aurora-300">j</kbd> / <kbd className="text-aurora-300">k</kbd> next / previous</li>
+            <li><kbd className="text-aurora-300">e</kbd> focus editor</li>
+            <li><kbd className="text-aurora-300">a</kbd> focus Send</li>
+            <li><kbd className="text-aurora-300">s</kbd> send this lead</li>
+            <li><kbd className="text-aurora-300">x</kbd> skip</li>
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function LeadPager({
   index,
   total,
@@ -892,10 +909,7 @@ function LeadPager({
 }
 
 function queueSubtitle(lead: LeadWithOutreach): string {
-  const location = lead.location?.trim() ?? "";
-  const who = lead.contactName?.trim() || leadEmail(lead) || leadPhone(lead) || "";
-  if (location && who && who !== location) return `${location} · ${who}`;
-  return location || who;
+  return leadEmail(lead) || leadPhone(lead) || "";
 }
 
 function LeadQueue({
@@ -914,7 +928,7 @@ function LeadQueue({
   return (
     <aside
       aria-label="Leads to contact"
-      className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-900/40 lg:w-[17.5rem]"
+      className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-900/40 lg:w-[20.125rem]"
     >
       <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-white/5 px-3 py-2.5">
         <span className="h-2 w-2 shrink-0 rounded-full bg-aurora-400" aria-hidden />
@@ -1145,6 +1159,9 @@ function ReviewAction({
   onMarkContacted,
   onLogCall,
   onSkip,
+  shortcutHint,
+  onToggleShortcuts,
+  onCloseShortcuts,
 }: {
   lead: LeadWithOutreach;
   langRouting: LangRouting;
@@ -1170,6 +1187,9 @@ function ReviewAction({
   ) => Promise<void>;
   onLogCall?: () => void;
   onSkip: () => void;
+  shortcutHint: boolean;
+  onToggleShortcuts: () => void;
+  onCloseShortcuts: () => void;
 }) {
   const email = leadEmail(lead);
   const phone = leadPhone(lead);
@@ -1192,22 +1212,43 @@ function ReviewAction({
             onSend={onSend}
             onAdvance={onAdvance}
             onSkip={onSkip}
+            shortcutHint={shortcutHint}
+            onToggleShortcuts={onToggleShortcuts}
+            onCloseShortcuts={onCloseShortcuts}
           />
         ) : (
-          <div className="flex flex-1 flex-col gap-3 p-4" role="status" aria-busy="true" aria-label="Loading draft">
-            <Bone className="h-4 w-16" />
-            <Bone className="h-10 w-full rounded-lg" />
-            <Bone className="h-4 w-20" />
-            <Bone className="h-10 w-full rounded-lg" />
-            <Bone className="min-h-40 w-full flex-1 rounded-lg" />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex flex-1 flex-col gap-3 p-4" role="status" aria-busy="true" aria-label="Loading draft">
+              <Bone className="h-4 w-16" />
+              <Bone className="h-10 w-full rounded-lg" />
+              <Bone className="h-4 w-20" />
+              <Bone className="h-10 w-full rounded-lg" />
+              <Bone className="min-h-40 w-full flex-1 rounded-lg" />
+            </div>
+            <div className="flex shrink-0 items-center border-t border-stroke px-4 py-3 sm:px-5">
+              <ShortcutHintButton
+                open={shortcutHint}
+                onToggle={onToggleShortcuts}
+                onClose={onCloseShortcuts}
+              />
+            </div>
           </div>
         )
       ) : email && needsOutreachDraft(lead) ? (
-        <DraftAllPrompt
-          count={draftRemainingCount}
-          drafting={draftingAll}
-          onDraft={onDraftAll}
-        />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <DraftAllPrompt
+            count={draftRemainingCount}
+            drafting={draftingAll}
+            onDraft={onDraftAll}
+          />
+          <div className="flex shrink-0 items-center border-t border-stroke px-4 py-3 sm:px-5">
+            <ShortcutHintButton
+              open={shortcutHint}
+              onToggle={onToggleShortcuts}
+              onClose={onCloseShortcuts}
+            />
+          </div>
+        </div>
       ) : phoneOnly ? (
         <div className="flex flex-1 flex-col justify-between p-5">
           <div>
@@ -1227,6 +1268,11 @@ function ReviewAction({
                 Next
               </button>
             ) : null}
+            <ShortcutHintButton
+              open={shortcutHint}
+              onToggle={onToggleShortcuts}
+              onClose={onCloseShortcuts}
+            />
               <button
                 type="button"
                 disabled={busy}
@@ -1245,7 +1291,16 @@ function ReviewAction({
           </div>
         </div>
       ) : (
-        <p className="p-5 text-sm text-mist-400">Nothing to send for this lead.</p>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <p className="flex-1 p-5 text-sm text-mist-400">Nothing to send for this lead.</p>
+          <div className="flex shrink-0 items-center border-t border-stroke px-4 py-3 sm:px-5">
+            <ShortcutHintButton
+              open={shortcutHint}
+              onToggle={onToggleShortcuts}
+              onClose={onCloseShortcuts}
+            />
+          </div>
+        </div>
       )}
     </div>
   );
@@ -1263,6 +1318,9 @@ function EmailComposer({
   onSend,
   onAdvance,
   onSkip,
+  shortcutHint,
+  onToggleShortcuts,
+  onCloseShortcuts,
 }: {
   lead: LeadWithOutreach;
   langRouting: LangRouting;
@@ -1279,6 +1337,9 @@ function EmailComposer({
   onSend: (outreachId: string) => Promise<boolean>;
   onAdvance: (ok: boolean, sentLeadId: string) => void;
   onSkip: () => void;
+  shortcutHint: boolean;
+  onToggleShortcuts: () => void;
+  onCloseShortcuts: () => void;
 }) {
   const outreach = lead.outreach!;
   const initialTo = outreach.toEmail ?? lead.emails[0] ?? "";
@@ -1428,6 +1489,11 @@ function EmailComposer({
             Next
           </button>
         ) : null}
+        <ShortcutHintButton
+          open={shortcutHint}
+          onToggle={onToggleShortcuts}
+          onClose={onCloseShortcuts}
+        />
         </div>
           <button
             type="button"

@@ -22,8 +22,8 @@ Search  →  Enrich  →  Draft  →  Send
    "dentist clinics") and an optional **location**. Submitting creates a `Run`.
    After a successful search (or demo load), the app navigates to **Pipeline**.
 2. **Enrich** — Each web result is turned into a `Lead`: company name, website,
-   emails, phones, an "about" blurb. Fit score is shown on lead cards, the
-   leads table, and the Outreach context strip. (See
+   emails, phones, an "about" blurb. Fit score is shown on lead cards and in
+   the lead drawer. (See
    [`search-and-enrichment.md`](search-and-enrichment.md).)
 3. **Draft** — An `Outreach` email is **auto-generated for every lead** as part
    of the run (lead email-status becomes `queued`). CRM stage stays **New** until
@@ -63,6 +63,9 @@ Search  →  Enrich  →  Draft  →  Send
   is a labeled overlay row above the account card (logout icon on that
   card, same as `lg+`) — not a top-bar gear. Settings follows the board
   selected in the sidebar (pitch, From/keys, mailbox pool, Test Send).
+  Settings uses four wrapping tabs: **Pitch & Test Send**, **Sending &
+  Mailboxes**, **Team**, and **Agent API Keys**. Plan, resources, and
+  Danger zone stay below the tabs.
   **Platform admins** get a slim
   ops nav (**Dashboard · Users**) plus an Admin tools card on Settings.
   Studio chrome uses 8px controls and 12px cards. Each view keeps one
@@ -140,9 +143,11 @@ Search  →  Enrich  →  Draft  →  Send
   - **Leads** (`?view=leads`) — full list for the active board filter (table /
     map) with a shared **Pipeline** stage filter; Notes + Type columns
     always on. Pipeline header menu sorts or filters by stage. **Export Excel**.
-    Table shows a short city label; the drawer keeps the full scraped address
-    when available (or a Google search plan-B when no website). Map pins
-    accumulate as the board hydrates; zoom/pan stay put until you change board.
+    The table has no Fit column so company names and primary emails have
+    more room. Table shows a short city label; the drawer keeps the full
+    scraped address when available (or a Google search plan-B when no
+    website). Map pins accumulate as the board hydrates; zoom/pan stay put
+    until you change board.
 
   - **Tasks** (`?view=tasks`) — workspace to-do list. Four columns at `lg+`
     (TO DO · IN PROGRESS · ONGOING · COMPLETED); **drag** cards between columns
@@ -155,11 +160,13 @@ Search  →  Enrich  →  Draft  →  Send
     the green journal line and creates the matching `Task` row.
 
   - **Outreach** (`?view=outreach`) — uncontacted ready leads in a compact
-    queue rail from `lg`. Delete leads from the Leads page. The composer
-    shows a context strip (board, From sender/pool, company, fit) and
-    **Lead history** for facts. Below `lg` the queue hides behind a pager
-    and Queue sheet so the composer keeps the full height. Previous and
-    next sit in the top bar on desktop and in the sticky pager on phones. **Send and next** and **Next** sit
+    queue rail from `lg`. Each queue row shows the company and the email
+    (or phone if there is no email). Delete leads from the Leads page. The
+    composer shows From sender/pool and **Lead history** for facts. Below
+    `lg` the queue hides behind a pager and Queue sheet so the composer
+    keeps the full height. **All / Email / Phone** sit centered on desktop.
+    Previous and next sit in the sticky pager on phones; `j`/`k` still
+    move the queue on desktop. **Send and next**, **Next**, and **?** sit
     under the draft.     **Send and next** sends that email and opens the
     following lead, unless another lead was opened while the send was in
     flight — then the queue stays on that lead. **Next** skips without
@@ -275,19 +282,21 @@ Search  →  Enrich  →  Draft  →  Send
     images, 4 MB — ADR 0038). Sales-stage chips scroll sideways on phone
     instead of wrapping. The header no longer repeats the CRM stage pill.
 
-- **`/app/settings`** — sender profile (language flag persists as
+- **`/app/settings`** — four wrapping tabs for the board selected in the
+  sidebar: **Pitch & Test Send** (sender profile; language flag persists as
   `templateLang` and only changes the **preview** — template editors stay as
-  written; preview may translate for display), **Sending** Easy path
-  (Resend/Maileroo/SMTP + DNS health). Easy **From + provider keys are per
-  outreach profile** (follows the board selected in the sidebar). Profiles
-  can override copy per segment (`companyType`) and optional Day 3/7/14
-  follow-up drafts. Plus **Send a test email**, **Agent API keys** (no send
-  scope), plan/usage, Boards link, Integrations status, and **Danger
-  zone** self-serve account deletion (live app only; type `DELETE`).
-  Resources (Getting started wizard, How it works, Plans). No env-var names in
-  the UI. Secrets are never shown. Reopen the guide via **Getting started**.
-  Platform admins see a slim **Admin settings** page (tools + resources only —
-  no Danger zone / outreach send setup).
+  written; preview may translate for display; Test Send uses `TEST` as the
+  company), **Sending & Mailboxes** (Easy path: Resend/Maileroo/SMTP + DNS
+  health + mailbox pool), **Team** (invite collaborators to the active
+  board), and **Agent API Keys** (no send scope). Easy **From + provider
+  keys are per outreach profile**. Segment templates and follow-up sequence
+  stay in stored profile data; the unused Settings editor for them is gone.
+  Plan/usage, Resources (Getting started wizard, How it works, Plans), and
+  **Danger zone** self-serve account deletion (live app only; type `DELETE`)
+  stay below the tabs. No env-var names in the UI. Secrets are never shown.
+  Reopen the guide via **Getting started**. Platform admins see a slim
+  **Admin settings** page (tools + resources only — no Danger zone /
+  outreach send setup).
 
 ## 4. Demo mode vs live mode
 

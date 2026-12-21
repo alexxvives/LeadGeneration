@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MailIcon } from "@/components/icons";
 import {
   EmailSettingsForm,
   type EmailSettingsDefaults,
@@ -16,7 +15,6 @@ import {
   OUTREACH_PROFILE_CHANGE_EVENT,
 } from "@/lib/sender-profile";
 import { useSettingsBoard } from "@/components/studio/SettingsBoardScope";
-import { useToast } from "@/components/ui/Toaster";
 import type { EasyEmailProvider } from "@/lib/types";
 
 type PublicSend = {
@@ -72,9 +70,7 @@ export function SendSetupPanel({
   emailVerifyEnabled?: boolean;
 }) {
   void _canSendEmail;
-  const { ready, boardId, boardName, profileId: boundProfileId } =
-    useSettingsBoard();
-  const { toast } = useToast();
+  const { ready, boardName, profileId: boundProfileId } = useSettingsBoard();
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileName, setProfileName] = useState<string>("");
   const [sendValues, setSendValues] = useState<EmailSettingsValues>(() => ({
@@ -84,8 +80,6 @@ export function SendSetupPanel({
   const [easyProvider, setEasyProvider] = useState<EasyEmailProvider>(
     initial.easyEmailProvider ?? "resend",
   );
-  const [testTo, setTestTo] = useState("");
-  const [testBusy, setTestBusy] = useState(false);
   const [loadingSend, setLoadingSend] = useState(false);
   const loadSeq = useRef(0);
   const loadedProfileId = useRef<string | null>(null);
@@ -170,48 +164,6 @@ export function SendSetupPanel({
 
   const showResendDns = easyProvider === "resend";
 
-  async function sendTest() {
-    const to = testTo.trim();
-    if (!to) return;
-    setTestBusy(true);
-    try {
-      const res = await fetch("/api/send/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          to,
-          ...(boardId ? { boardId } : {}),
-          ...((boundProfileId || profileId)
-            ? { profileId: boundProfileId || profileId }
-            : {}),
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        provider?: string;
-        demo?: boolean;
-      };
-      if (!res.ok || !data.ok) {
-        toast("err", data.error ?? "Could not send test email");
-        return;
-      }
-      if (data.demo) {
-        toast(
-          "ok",
-          "Demo mode — no provider configured. Send was simulated (check server logs).",
-        );
-      } else {
-        const via = data.provider ? ` via ${data.provider}` : "";
-        toast("ok", `Test email sent${via}. Check ${to}.`);
-      }
-    } catch {
-      toast("err", "Network error");
-    } finally {
-      setTestBusy(false);
-    }
-  }
-
   return (
     <div className="space-y-6">
       <div>
@@ -270,42 +222,6 @@ export function SendSetupPanel({
       </div>
 
       <MailboxPoolPanel profileId={profileId} canEdit={canEdit} />
-
-      <div className="rounded-xl border border-stroke p-5">
-        <h3 className="text-sm font-semibold text-mist-100">Send a test email</h3>
-        <p className="mt-1 text-xs text-mist-500">
-          Sends this board&apos;s real pitch (subject, body, signature) with
-          TEST as the company name
-          {profileName ? ` · ${profileName}` : ""}. Falls back to a short
-          connectivity check only when no pitch is saved yet.
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <input
-            type="email"
-            value={testTo}
-            onChange={(e) => {
-              setTestTo(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && testTo.trim() && !testBusy && canEdit) {
-                void sendTest();
-              }
-            }}
-            placeholder="you@example.com"
-            disabled={!canEdit || testBusy}
-            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none placeholder:text-mist-500 focus:border-aurora-400/60 disabled:opacity-50"
-          />
-          <button
-            type="button"
-            disabled={!canEdit || testBusy || !testTo.trim() || !ready || !boardId}
-            onClick={() => void sendTest()}
-            className="btn-primary"
-          >
-            {testBusy ? <Spinner className="h-3.5 w-3.5" /> : <MailIcon className="h-4 w-4" />}
-            {testBusy ? "Sending…" : "Send test"}
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

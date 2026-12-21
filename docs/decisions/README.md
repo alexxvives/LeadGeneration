@@ -79,5 +79,6 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0043 — Wave 2 responsive studio chrome](0043-wave2-responsive-outreach-chrome.md) _(amends 0037)_
 - [0044 — Wave 3 product architecture for multi-venture outreach](0044-wave3-product-architecture.md) _(amends 0029)_
 - [0045 — Settings follows the sidebar board](0045-settings-follow-sidebar-board.md) _(amends 0021 + 0022)_
+- [0046 — Settings tabs and quieter Outreach chrome](0046-studio-settings-outreach-chrome.md) _(amends 0043 + 0045)_
 ### Research notes (not ADRs)
 - [Competitor features backlog (Smartlead / Instantly / Lemlist) — 2026-07](competitor-features-2026-07.md)

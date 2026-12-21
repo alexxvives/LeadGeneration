@@ -35,5 +35,6 @@ from the board selected in the side menu. Test Send then used the workspace
 ## Consequences
 
 - `POST /api/send/test` accepts `boardId` / `profileId` and refuses a mismatch.
-- Settings header is read-only: `Settings for [Board Name]`.
+- Settings follows the sidebar board. The sticky “Settings for [Board Name]”
+  bar was removed; the sidebar already shows the active board.
 - Unit tests: `scripts/tests/settings-test-send.test.ts`.

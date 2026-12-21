@@ -2812,8 +2812,8 @@ export function Studio() {
           {running && <SearchProgress running={running} />}
           {!canSearchLive && !running && (
             <p className="mt-3 text-xs text-mist-500">
-              No Firecrawl key — live search is unavailable. Add a key in Settings, or
-              import leads below.
+              Live search is unavailable right now. Import leads below, or add a
+              search connection in Settings.
             </p>
           )}
           {!running && (

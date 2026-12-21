@@ -119,13 +119,12 @@ token becomes the page color in light mode).
   and includes Import beside Add lead.
 - **Kanban / multi-column queues** (Pipeline, Tasks): keep columns at `lg+`.
   Below `lg`, use stage/bucket **tabs** + a single list. Outreach lists
-  uncontacted ready leads in a `17.5rem` rail from `lg`. Delete leads from
+  uncontacted ready leads in a `20.125rem` rail from `lg`. Delete leads from
   the Leads page. The composer keeps
-  the remaining width, with a context strip (board, From, company, fit)
-  and a Lead history drawer. Previous / next sit centered in the top bar
-  at `lg+`. Below `lg` a sticky pager and Queue sheet replace the rail so
-  the composer stays full height. **Next** and **Send and next** sit
-  under the draft.
+  the remaining width. From identity and Lead history sit above the draft.
+  **All / Email / Phone** sit centered in the top bar at `lg+`. Below `lg` a
+  sticky pager and Queue sheet replace the rail so the composer stays full
+  height. **Next**, **?**, and **Send and next** sit under the draft.
   Phone Pipeline tabs stay on one row and scroll
   (`flex-nowrap overflow-x-auto`) so Closed / Not interested stay reachable.
   Do not put `@dnd-kit` `useDraggable` on cards that render outside

@@ -11,8 +11,10 @@ import { SenderProfileForm } from "@/components/studio/SenderProfileForm";
 import { ApiKeysPanel } from "@/components/studio/ApiKeysPanel";
 import { SendSetupPanel } from "@/components/studio/SendSetupPanel";
 import { DeleteAccountPanel } from "@/components/studio/DeleteAccountPanel";
-import { SettingsContextHeader } from "@/components/studio/SettingsContextHeader";
 import { SettingsBoardScope } from "@/components/studio/SettingsBoardScope";
+import { SettingsTabs } from "@/components/studio/SettingsTabs";
+import { SettingsTeamPanel } from "@/components/studio/SettingsTeamPanel";
+import { TestSendPanel } from "@/components/studio/TestSendPanel";
 import { isAdminSession } from "@/lib/admin";
 import { auth } from "@/auth";
 import Link from "next/link";
@@ -103,57 +105,62 @@ export default async function SettingsPage() {
       </div>
 
       <SettingsBoardScope>
-      <SettingsContextHeader />
-
       {adminTools}
 
-      <section className="mt-8">
-        <h2 className="kicker mb-3">
-          Pitch &amp; follow-up templates
-        </h2>
-        <SenderProfileForm />
-      </section>
-
-      <section className="mt-8" data-tour="sending-setup" id="sending-setup">
-        <SendSetupPanel
-          canSendEmail={canSendEmail}
-          canEdit={true}
-          canVerifyEmail={caps.emailVerify}
-          emailVerifyEnabled={ws?.emailVerifyEnabled !== false}
-          initial={{
-            fromName: activeSend?.fromName ?? ws?.fromName ?? null,
-            fromEmail: activeSend?.fromEmail ?? ws?.fromEmail ?? null,
-            replyTo: activeSend?.replyTo ?? ws?.replyTo ?? null,
-            physicalAddress:
-              activeSend?.physicalAddress ?? ws?.physicalAddress ?? null,
-            easyEmailProvider: easyProvider,
-            preferredSendPath: "easy",
-            hasResendKey: !!(
-              activeSend?.resendApiKey?.trim() || ws?.resendApiKey?.trim()
-            ),
-            hasMailerooKey: !!(
-              activeSend?.mailerooApiKey?.trim() || ws?.mailerooApiKey?.trim()
-            ),
-            hasSmtpPass: !!(
-              activeSend?.smtpPass?.trim() || ws?.smtpPass?.trim()
-            ),
-            smtpHost: activeSend?.smtpHost ?? ws?.smtpHost ?? null,
-            smtpPort: activeSend?.smtpPort ?? ws?.smtpPort ?? null,
-            smtpUser: activeSend?.smtpUser ?? ws?.smtpUser ?? null,
-          }}
-          defaults={{
-            fromName: env.fromName(),
-            fromEmail: env.fromEmail(),
-            replyTo: env.replyTo(),
-            physicalAddress: env.physicalAddress(),
-          }}
-        />
-      </section>
-
-      <section className="mt-8">
-        <h2 className="kicker mb-3">Agent API keys</h2>
-        <ApiKeysPanel />
-      </section>
+      <SettingsTabs
+        pitch={
+          <section id="pitch" className="space-y-6">
+            <h2 className="kicker">Pitch &amp; Test Send</h2>
+            <SenderProfileForm />
+            <TestSendPanel canEdit={true} />
+          </section>
+        }
+        sending={
+          <section data-tour="sending-setup" id="sending-setup">
+            <h2 className="kicker mb-3">Sending &amp; Mailboxes</h2>
+            <SendSetupPanel
+              canSendEmail={canSendEmail}
+              canEdit={true}
+              canVerifyEmail={caps.emailVerify}
+              emailVerifyEnabled={ws?.emailVerifyEnabled !== false}
+              initial={{
+                fromName: activeSend?.fromName ?? ws?.fromName ?? null,
+                fromEmail: activeSend?.fromEmail ?? ws?.fromEmail ?? null,
+                replyTo: activeSend?.replyTo ?? ws?.replyTo ?? null,
+                physicalAddress:
+                  activeSend?.physicalAddress ?? ws?.physicalAddress ?? null,
+                easyEmailProvider: easyProvider,
+                preferredSendPath: "easy",
+                hasResendKey: !!(
+                  activeSend?.resendApiKey?.trim() || ws?.resendApiKey?.trim()
+                ),
+                hasMailerooKey: !!(
+                  activeSend?.mailerooApiKey?.trim() || ws?.mailerooApiKey?.trim()
+                ),
+                hasSmtpPass: !!(
+                  activeSend?.smtpPass?.trim() || ws?.smtpPass?.trim()
+                ),
+                smtpHost: activeSend?.smtpHost ?? ws?.smtpHost ?? null,
+                smtpPort: activeSend?.smtpPort ?? ws?.smtpPort ?? null,
+                smtpUser: activeSend?.smtpUser ?? ws?.smtpUser ?? null,
+              }}
+              defaults={{
+                fromName: env.fromName(),
+                fromEmail: env.fromEmail(),
+                replyTo: env.replyTo(),
+                physicalAddress: env.physicalAddress(),
+              }}
+            />
+          </section>
+        }
+        team={<SettingsTeamPanel />}
+        keys={
+          <section id="agent-api-keys">
+            <h2 className="kicker mb-3">Agent API Keys</h2>
+            <ApiKeysPanel />
+          </section>
+        }
+      />
 
       <section className="mt-8">
         <h2 className="kicker mb-3">

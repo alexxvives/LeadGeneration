@@ -33,7 +33,7 @@ const STAGE_ORDER: Record<CrmStage, number> = {
 /** Approx row height (py-3 + two-line company/contact). */
 const ROW_ESTIMATE_PX = 56;
 
-type SortKey = "company" | "location" | "contact" | "status" | "companyType" | "created" | "fit";
+type SortKey = "company" | "location" | "contact" | "status" | "companyType" | "created";
 
 export function LeadTable({
   leads,
@@ -88,7 +88,7 @@ export function LeadTable({
   const showNotes = !!vis.notes;
   const canDelete = Boolean(onDeleteLead || onDeleteLeads);
   const colCount =
-    (canDelete ? 1 : 0) + 7 + (showNotes ? 1 : 0) + visibleCustom.length;
+    (canDelete ? 1 : 0) + 6 + (showNotes ? 1 : 0) + visibleCustom.length;
 
   const sortedLeads = useMemo(() => {
     const dir = sort.dir === "asc" ? 1 : -1;
@@ -110,9 +110,6 @@ export function LeadTable({
           break;
         case "created":
           cmp = a.createdAt.localeCompare(b.createdAt);
-          break;
-        case "fit":
-          cmp = (a.fitScore ?? 0) - (b.fitScore ?? 0);
           break;
         case "companyType":
           cmp = (a.companyType ?? "").localeCompare(b.companyType ?? "", undefined, {
@@ -332,7 +329,7 @@ export function LeadTable({
                     />
                 </th>
               ) : null}
-              <th className="px-5 py-3 font-medium">
+              <th className="w-[28%] px-5 py-3 font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort("company")}
@@ -359,7 +356,7 @@ export function LeadTable({
                   Location{sortMark("location")}
                 </button>
               </th>
-              <th className="hidden w-[18%] px-5 py-3 font-medium lg:table-cell">
+              <th className="hidden w-[28%] px-5 py-3 font-medium lg:table-cell">
                 <button
                   type="button"
                   onClick={() => toggleSort("contact")}
@@ -455,15 +452,6 @@ export function LeadTable({
               <th className="px-5 py-3 font-medium">
                 Status
               </th>
-              <th className="w-[4.5rem] px-3 py-3 text-right font-medium">
-                <button
-                  type="button"
-                  onClick={() => toggleSort("fit")}
-                  className="inline-flex w-full items-center justify-end gap-0.5  text-mist-500 hover:text-mist-200"
-                >
-                  Fit{sortMark("fit")}
-                </button>
-              </th>
               {showNotes ? (
                 <th className="px-5 py-3 font-medium">Notes</th>
               ) : null}
@@ -515,7 +503,7 @@ export function LeadTable({
                         />
                     </td>
                   ) : null}
-                  <td className="w-[22%] max-w-none px-5 py-3">
+                  <td className="w-[28%] max-w-none px-5 py-3">
                     <p className="truncate font-medium text-mist-100" title={l.company}>
                       {l.company}
                     </p>
@@ -538,7 +526,7 @@ export function LeadTable({
                       {loc}
                     </span>
                   </td>
-                  <td className="hidden w-[18%] overflow-hidden px-3 py-3 sm:px-5 lg:table-cell">
+                  <td className="hidden w-[28%] overflow-hidden px-3 py-3 sm:px-5 lg:table-cell">
                     {/* Tablet: icon + counts. Laptop+: primary email / phone. */}
                     <div className="flex items-center gap-2.5 text-xs lg:hidden">
                       <span
@@ -644,9 +632,6 @@ export function LeadTable({
                     <StatusPill
                       status={l.outreach?.status ?? l.status}
                     />
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums text-mist-200">
-                    {l.fitScore}
                   </td>
                   {showNotes ? (
                     <td
