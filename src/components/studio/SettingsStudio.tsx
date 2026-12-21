@@ -39,7 +39,7 @@ export function SettingsStudio({
       <div
         role="tablist"
         aria-label="Settings sections"
-        className="mb-5 flex flex-nowrap gap-1 overflow-x-auto rounded-lg border border-stroke bg-ink-900 p-1"
+        className="mb-5 flex flex-wrap gap-1 rounded-lg border border-stroke bg-ink-900 p-1"
       >
         {TABS.map((item) => (
           <button

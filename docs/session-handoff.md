@@ -25,6 +25,7 @@ reviewed. Verify: `tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`,
 - Outreach: no absolute `?`; 320px queue; hairline From/To/Subject; Skip + `?`
   in the composer footer.
 - Settings: four tabs. Segment template UI removed; stored templates remain.
+- Leads table: explicit column widths so company names and primary emails stay readable.
 - Guardrails unchanged: board-synced Dashboard/Settings, Make primary,
   Test Send `TEST`, outreach shortcuts, CSV import, Agent API keys.
 

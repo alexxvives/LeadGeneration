@@ -211,7 +211,8 @@ try {
       }, theme);
 
       for (const view of VIEWS) {
-        await page.goto(`${BASE}${view.path}`, { waitUntil: "networkidle", timeout: 45000 });
+        await page.goto(`${BASE}${view.path}`, { waitUntil: "domcontentloaded", timeout: 45000 });
+        await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => undefined);
         await page.waitForTimeout(900);
         await dismissTour(page);
         await page.evaluate((t) => {
@@ -239,13 +240,40 @@ try {
       const shotViews = ["dashboard", "search", "leads", "outreach", "settings"];
       if (vp.name === "1280x800" || vp.name === "390x844") {
         for (const view of VIEWS.filter((v) => shotViews.includes(v.name))) {
-          await page.goto(`${BASE}${view.path}`, { waitUntil: "networkidle" });
+          await page.goto(`${BASE}${view.path}`, { waitUntil: "domcontentloaded" });
+          await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => undefined);
           await page.waitForTimeout(900);
           await dismissTour(page);
           await page.evaluate((t) => {
             document.documentElement.setAttribute("data-theme", t);
           }, theme);
           if (theme === "light" || (theme === "dark" && vp.name === "1280x800" && view.name === "dashboard")) {
+            if (view.name === "search") {
+              const niche = page.getByPlaceholder("e.g. dentist clinics");
+              if (await niche.isVisible().catch(() => false)) {
+                await niche.fill("dentist clinics");
+                await page.getByRole("button", { name: "Find leads" }).waitFor({ state: "visible" });
+                await page.waitForFunction(() => {
+                  const btn = [...document.querySelectorAll("button")].find((el) =>
+                    (el.textContent || "").includes("Find leads"),
+                  );
+                  return Boolean(
+                    btn &&
+                      !btn.disabled &&
+                      getComputedStyle(btn).opacity === "1",
+                  );
+                });
+              }
+            }
+            if (view.name === "outreach") {
+              const drafted = page.getByText("Cedar Smoke-Test Roofers Collective").first();
+              if (await drafted.count()) {
+                await drafted.scrollIntoViewIfNeeded().catch(() => undefined);
+                await drafted.click({ force: true }).catch(() => undefined);
+                await page.getByText("From").first().waitFor({ timeout: 4000 }).catch(() => undefined);
+                await page.waitForTimeout(400);
+              }
+            }
             const file = `${ARTIFACTS}/${view.name}-${vp.name}-${theme}.png`;
             await page.screenshot({ path: file, fullPage: false });
             console.log(`  screenshot ${file}`);

@@ -331,7 +331,7 @@ export function LeadTable({
                     />
                 </th>
               ) : null}
-              <th className="px-5 py-2 font-medium">
+              <th className="w-[28%] px-3 py-2 font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort("company")}
@@ -340,7 +340,7 @@ export function LeadTable({
                   Company{sortMark("company")}
                 </button>
               </th>
-              <th className="hidden px-5 py-2 font-medium xl:table-cell">
+              <th className="hidden w-[10%] px-5 py-2 font-medium 2xl:table-cell">
                 <button
                   type="button"
                   onClick={() => toggleSort("companyType")}
@@ -349,7 +349,7 @@ export function LeadTable({
                   Type{sortMark("companyType")}
                 </button>
               </th>
-              <th className="px-5 py-2 font-medium">
+              <th className="hidden w-[11%] px-3 py-2 font-medium min-[1400px]:table-cell">
                 <button
                   type="button"
                   onClick={() => toggleSort("location")}
@@ -358,7 +358,7 @@ export function LeadTable({
                   Location{sortMark("location")}
                 </button>
               </th>
-              <th className="hidden w-[18%] px-5 py-2 font-medium lg:table-cell">
+              <th className="hidden w-[40%] px-3 py-2 font-medium lg:table-cell">
                 <button
                   type="button"
                   onClick={() => toggleSort("contact")}
@@ -367,7 +367,7 @@ export function LeadTable({
                   Contact{sortMark("contact")}
                 </button>
               </th>
-              <th className="relative px-5 py-2 font-medium">
+              <th className="relative w-[8%] px-3 py-2 font-medium">
                 <div ref={pipelineMenuRef} className="relative inline-block">
                   <button
                     type="button"
@@ -451,10 +451,10 @@ export function LeadTable({
                   ) : null}
                 </div>
               </th>
-              <th className="px-5 py-2 font-medium">
+              <th className="w-[7%] px-3 py-2 font-medium">
                 Status
               </th>
-              <th className="w-[4.5rem] px-3 py-2 text-right font-medium">
+              <th className="w-14 px-3 py-2 text-right font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort("fit")}
@@ -513,25 +513,25 @@ export function LeadTable({
                         />
                     </td>
                   ) : null}
-                  <td className="h-11 w-[28%] max-w-none px-5 py-2">
+                  <td className="h-11 w-[28%] max-w-none px-3 py-2">
                     <p className="truncate font-medium text-mist-100" title={l.company}>
                       {l.company}
                     </p>
                   </td>
                   <td
-                    className="hidden min-w-[5rem] max-w-[7rem] px-3 py-2 sm:px-5 xl:table-cell"
+                    className="hidden w-[10%] px-3 py-2 sm:px-5 2xl:table-cell"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <span className="truncate text-xs text-mist-300" title={l.companyType ?? undefined}>
                       {l.companyType?.trim() || "—"}
                     </span>
                   </td>
-                  <td className="min-w-[8rem] max-w-[14rem] px-3 py-2 text-mist-300 sm:px-5">
+                  <td className="hidden w-[11%] px-3 py-2 text-mist-300 min-[1400px]:table-cell">
                     <span className="line-clamp-1" title={l.location ?? undefined}>
                       {loc}
                     </span>
                   </td>
-                  <td className="hidden w-[24%] overflow-hidden px-3 py-2 sm:px-5 lg:table-cell">
+                  <td className="hidden w-[40%] overflow-hidden px-3 py-2 lg:table-cell">
                     <span
                       className={`flex min-w-0 items-center gap-1 text-xs ${
                         l.emails.length ? "font-medium text-mist-100" : "text-mist-500"
@@ -551,7 +551,7 @@ export function LeadTable({
                       ) : null}
                     </span>
                   </td>
-                  <td className="relative px-5 py-2 whitespace-nowrap">
+                  <td className="relative px-3 py-2 whitespace-nowrap">
                     {onMoveStage ? (
                         <div
                           ref={openId === l.id ? menuRef : undefined}
@@ -605,7 +605,7 @@ export function LeadTable({
                       <CrmStagePill stage={stage} />
                     )}
                   </td>
-                  <td className="px-5 py-2 whitespace-nowrap">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <StatusPill
                       status={l.outreach?.status ?? l.status}
                     />
