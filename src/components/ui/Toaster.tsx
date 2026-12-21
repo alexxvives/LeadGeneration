@@ -109,7 +109,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {host
         ? createPortal(
             <div
-              className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[2000] flex flex-col items-center gap-2 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:items-end"
+              className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[2000] flex flex-col items-stretch gap-2 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:items-end"
               role="status"
               aria-live="polite"
               aria-relevant="additions"
@@ -117,24 +117,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               {toasts.map((t) => (
                 <div
                   key={t.id}
-                  className={`animate-float-up pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl px-4 py-3 text-sm shadow-xl ring-1 sm:w-auto sm:min-w-[18rem] ${
+                  className={`pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg sm:w-auto sm:min-w-[18rem] ${
                     t.kind === "ok"
-                      ? "bg-ink-800 text-aurora-200 ring-aurora-400/25"
-                      : "bg-ink-800 text-rose-200 ring-rose-400/30"
+                      ? "border-aurora-400/25 bg-ink-900 text-mist-100"
+                      : "border-rose-400/30 bg-ink-900 text-mist-100"
                   }`}
                 >
                   {t.kind === "ok" ? (
-                    <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                    <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-aurora-300" />
                   ) : (
-                    <span className="mt-0.5 shrink-0" aria-hidden>
-                      ⚠
+                    <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-rose-400/20 text-[10px] font-semibold text-rose-300" aria-hidden>
+                      !
                     </span>
                   )}
                   <span className="min-w-0 flex-1">{t.text}</span>
                   {t.actionLabel && t.onAction ? (
                     <button
                       type="button"
-                      className="shrink-0 rounded-full bg-aurora-400/20 px-2.5 py-1 text-xs font-medium text-aurora-100 hover:bg-aurora-400/30"
+                      className="shrink-0 rounded-lg bg-aurora-400/20 px-2.5 py-1 text-xs font-medium text-aurora-300 hover:bg-aurora-400/30"
                       onClick={() => {
                         t.onAction?.();
                         dismissToast(t.id);
@@ -146,7 +146,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <button
                     type="button"
                     aria-label="Dismiss notification"
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-mist-400 hover:bg-white/10 hover:text-mist-100"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-mist-400 hover:bg-white/10 hover:text-mist-100"
                     onClick={() => dismissToast(t.id)}
                   >
                     <XIcon className="h-3.5 w-3.5" />

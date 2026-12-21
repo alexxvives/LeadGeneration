@@ -167,10 +167,10 @@ export function LeadDrawerPendingSkeleton({
 
 export function DashboardSkeleton() {
   return (
-    <div className="animate-float-up space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="glass rounded-xl2 p-5">
+          <div key={i} className="studio-surface p-4 sm:p-5">
             <Bone className="h-3 w-20" />
             <Bone className="mt-3 h-8 w-16" />
             <Bone className="mt-2 h-3 w-28" />
@@ -178,7 +178,7 @@ export function DashboardSkeleton() {
         ))}
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="glass rounded-xl2 p-6">
+        <div className="studio-surface p-4 sm:p-6">
           <Bone className="h-5 w-36" />
           <Bone className="mt-2 h-3 w-40" />
           <div className="mt-5 space-y-3">
@@ -193,7 +193,7 @@ export function DashboardSkeleton() {
             ))}
           </div>
         </div>
-        <div className="glass rounded-xl2 p-6">
+        <div className="studio-surface p-4 sm:p-6">
           <div className="flex items-center justify-between">
             <div>
               <Bone className="h-5 w-20" />

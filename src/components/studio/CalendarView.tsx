@@ -601,7 +601,7 @@ export function CalendarView({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto sm:gap-4 lg:flex-row lg:items-stretch lg:overflow-hidden">
-      <section className="glass flex w-full min-w-0 shrink-0 flex-col rounded-xl2 p-3 sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-hidden">
+      <section className="studio-surface flex w-full min-w-0 shrink-0 flex-col p-3 sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-hidden">
         <div className="mb-2 flex shrink-0 flex-col gap-2 sm:mb-3">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
             <span />
@@ -829,7 +829,7 @@ export function CalendarView({
         </ul>
       </section>
 
-      <aside className="glass flex min-h-0 w-full shrink-0 flex-col self-stretch rounded-xl2 p-3 sm:p-5 lg:w-[min(19rem,32%)] lg:min-w-[15rem] lg:max-w-sm xl:w-[min(22rem,34%)] lg:overflow-hidden">
+      <aside className="studio-surface flex min-h-0 w-full shrink-0 flex-col self-stretch p-3 sm:p-5 lg:w-[min(19rem,32%)] lg:min-w-[15rem] lg:max-w-sm xl:w-[min(22rem,34%)] lg:overflow-hidden">
         <p className="text-[11px] uppercase tracking-wider text-mist-500">
           {selected === today ? "Today" : formatNoteDate(selected)}
         </p>

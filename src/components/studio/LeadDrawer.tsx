@@ -1503,7 +1503,7 @@ export function LeadDrawer(props: DrawerProps) {
                       })
                     }
                     disabled={busy === "draft"}
-                    className="mt-4 inline-flex items-center gap-2 rounded-full bg-aurora-400 px-5 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-105 disabled:opacity-50"
+                    className="btn-primary mt-4"
                   >
                     {busy === "draft" ? <Spinner className="h-4 w-4" /> : <SparkIcon className="h-4 w-4" />}
                     Draft outreach
@@ -1704,7 +1704,7 @@ export function LeadDrawer(props: DrawerProps) {
                               ? "Add a recipient email first"
                               : undefined
                         }
-                        className="inline-flex items-center gap-1.5 rounded-full bg-aurora-400 px-5 py-2 text-sm font-medium text-on-accent transition-transform hover:scale-105 disabled:opacity-50"
+                        className="btn-primary"
                       >
                       <ArrowIcon className="h-4 w-4" />
                       {capabilities.canSendEmail ? "Send email" : "Send (simulate)"}
@@ -1802,7 +1802,7 @@ function EmailsEditor({
           {rows.map((email, i) => (
             <div
               key={i}
-              className={`flex min-w-0 items-center gap-1.5 rounded-lg border bg-ink-950/40 px-2.5 py-1.5 focus-within:border-aurora-400/50 ${
+              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border bg-ink-950/40 px-2.5 py-1.5 focus-within:border-aurora-400/50 ${
                 warning ? "border-rose-400/60" : "border-white/10"
               }`}
             >
@@ -1829,7 +1829,7 @@ function EmailsEditor({
                 className={EMAIL_ROW_INPUT}
               />
               {rows.length > 1 && i === 0 ? (
-                <span className="shrink-0 rounded-full bg-aurora-400/15 px-2 py-0.5 text-[11px] font-medium text-aurora-300">
+                <span className="shrink-0 rounded-md bg-aurora-400/15 px-2 py-0.5 text-[11px] font-medium text-aurora-300">
                   Primary
                 </span>
               ) : null}
@@ -1842,7 +1842,7 @@ function EmailsEditor({
                     commit(next);
                   }}
                   disabled={disabled}
-                  className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
+                  className="inline-flex min-h-8 shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-medium text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
                 >
                   Make primary
                 </button>
@@ -1867,7 +1867,7 @@ function EmailsEditor({
               Up to {MAX_LEAD_EMAILS} emails per lead.
             </p>
           ) : (
-            <div className="flex min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-white/10 bg-ink-950/20 px-2.5 py-1.5 focus-within:border-aurora-400/50">
+            <div className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-stroke bg-ink-950/20 px-2.5 py-1.5 focus-within:border-aurora-400/50">
               <PlusIcon className="h-3.5 w-3.5 shrink-0 text-mist-500" aria-hidden />
               <input
                 value={adding}

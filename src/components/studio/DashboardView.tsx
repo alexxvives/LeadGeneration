@@ -29,11 +29,11 @@ function BarChart({
         <div key={item.label}>
           <div className="mb-1 flex justify-between text-xs">
             <span className="text-mist-300">{item.label}</span>
-            <span className="font-display text-mist-100">{item.value}</span>
+            <span className="font-display tabular-nums text-mist-100">{item.value}</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-ink-950/60">
             <div
-              className={`h-full rounded-full ${item.color} transition-all duration-700`}
+              className={`h-full rounded-full ${item.color} transition-[width] duration-200 ease-out`}
               style={{ width: `${(item.value / max) * 100}%` }}
             />
           </div>
@@ -53,9 +53,9 @@ function StatCard({
   hint?: string;
 }) {
   return (
-    <div className="glass rounded-xl2 p-5 min-w-0">
+    <div className="studio-surface min-w-0 p-4 sm:p-5">
       <p className="kicker">{label}</p>
-      <p className="mt-2 font-display text-3xl font-semibold text-mist-100">{value}</p>
+      <p className="mt-2 font-display text-3xl font-semibold tabular-nums tracking-tight text-mist-100">{value}</p>
       {hint ? <p className="mt-1 text-xs text-mist-500">{hint}</p> : null}
     </div>
   );
@@ -162,8 +162,8 @@ function DashboardLoaded({
       : (boardOptions.find((b) => b.id === filter)?.name ?? "Board");
 
   return (
-    <div className="animate-float-up min-w-0 space-y-6">
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="min-w-0 space-y-6">
+      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard label="Total leads" value={data.totalLeads} />
         <StatCard label="Emails sent" value={data.sentCount} />
         <StatCard label="Drafts ready" value={data.draftedCount} />
@@ -178,8 +178,8 @@ function DashboardLoaded({
         />
       </div>
 
-      <div className="glass min-w-0 rounded-xl2 p-6">
-        <h2 className="font-display text-lg font-semibold text-mist-100">
+      <div className="studio-surface min-w-0 p-4 sm:p-6">
+        <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
           Conversion funnel
         </h2>
         <p className="mt-1 text-xs text-mist-500">
@@ -196,9 +196,9 @@ function DashboardLoaded({
               ["Closed", data.funnel?.closed ?? data.byCrmStage.closed ?? 0],
             ] as const
           ).map(([label, value]) => (
-            <li key={label} className="min-w-0 rounded-xl border border-white/10 px-3 py-3">
+            <li key={label} className="min-w-0 rounded-lg border border-stroke bg-ink-950/40 px-3 py-3">
               <p className="kicker truncate">{label}</p>
-              <p className="mt-1 font-display text-2xl font-semibold text-mist-100">
+              <p className="mt-1 font-display text-2xl font-semibold tabular-nums tracking-tight text-mist-100">
                 {value}
               </p>
             </li>
@@ -207,8 +207,8 @@ function DashboardLoaded({
       </div>
 
       {(data.mailboxHealth?.length ?? 0) > 0 ? (
-        <div className="glass min-w-0 overflow-x-auto rounded-xl2 p-6">
-          <h2 className="font-display text-lg font-semibold text-mist-100">
+        <div className="studio-surface min-w-0 overflow-x-auto p-4 sm:p-6">
+          <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
             Mailbox health
           </h2>
           <p className="mt-1 text-xs text-mist-500">
@@ -218,9 +218,9 @@ function DashboardLoaded({
             <thead className="text-xs text-mist-500">
               <tr>
                 <th className="pb-2 pr-3 font-medium">Mailbox</th>
-                <th className="pb-2 pr-3 font-medium">Today</th>
-                <th className="pb-2 pr-3 font-medium">Errors</th>
-                <th className="pb-2 font-medium">Last send</th>
+                <th className="pb-2 pr-3 text-right font-medium">Today</th>
+                <th className="pb-2 pr-3 text-right font-medium">Errors</th>
+                <th className="pb-2 text-right font-medium">Last send</th>
               </tr>
             </thead>
             <tbody>
@@ -229,17 +229,17 @@ function DashboardLoaded({
                   Boolean(m.pausedUntil) &&
                   Date.parse(m.pausedUntil ?? "") > Date.now();
                 return (
-                  <tr key={m.id} className="border-t border-white/5">
+                  <tr key={m.id} className="border-t border-stroke">
                     <td className="max-w-[12rem] truncate py-2 pr-3 text-mist-100">
                       {m.fromEmail}
                       {paused ? (
                         <span className="ml-2 text-[11px] text-amber-300">Paused</span>
                       ) : null}
                     </td>
-                    <td className="py-2 pr-3 text-mist-300">
+                    <td className="py-2 pr-3 text-right tabular-nums text-mist-300">
                       {m.sentToday}/{m.effectiveCap}
                     </td>
-                    <td className="py-2 pr-3 text-mist-300">
+                    <td className="py-2 pr-3 text-right tabular-nums text-mist-300">
                       {m.consecutiveErrors}
                       {m.lastError ? (
                         <span className="ml-1 text-[11px] text-rose-300" title={m.lastError}>
@@ -247,7 +247,7 @@ function DashboardLoaded({
                         </span>
                       ) : null}
                     </td>
-                    <td className="py-2 text-mist-400">
+                    <td className="py-2 text-right tabular-nums text-mist-400">
                       {m.lastSentAt
                         ? new Date(m.lastSentAt).toLocaleString()
                         : "—"}
@@ -261,8 +261,8 @@ function DashboardLoaded({
       ) : null}
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-2">
-        <div className="glass rounded-xl2 p-6">
-          <h2 className="font-display text-lg font-semibold text-mist-100">
+        <div className="studio-surface p-4 sm:p-6">
+          <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
             Pipeline stages
           </h2>
           <p className="mt-1 text-xs text-mist-500">
@@ -273,10 +273,10 @@ function DashboardLoaded({
           </div>
         </div>
 
-        <div className="glass rounded-xl2 p-6">
+        <div className="studio-surface p-4 sm:p-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-display text-lg font-semibold text-mist-100">Boards</h2>
+              <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">Boards</h2>
               <p className="mt-1 text-xs text-mist-500">Leads and closes per board</p>
             </div>
             <Link
@@ -296,7 +296,7 @@ function DashboardLoaded({
                     <span className="min-w-0 truncate font-medium text-mist-100">
                       {b.name}
                     </span>
-                    <span className="shrink-0 text-mist-400">
+                    <span className="shrink-0 tabular-nums text-mist-400">
                       {b.leadCount} · {b.sentCount} sent
                     </span>
                   </div>

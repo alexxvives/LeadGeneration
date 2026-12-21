@@ -433,7 +433,7 @@ function TaskEditSheet({
             <button
               type="submit"
               disabled={busy || !title.trim()}
-              className="ml-auto rounded-full bg-aurora-400 px-6 py-2 text-sm font-medium text-on-accent disabled:opacity-50"
+              className="btn-primary ml-auto"
             >
               Save
             </button>

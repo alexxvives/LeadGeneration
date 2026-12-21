@@ -517,7 +517,7 @@ export function MailboxPoolPanel({
               type="button"
               disabled={!canEdit || saving}
               onClick={() => void addResend()}
-              className="inline-flex min-h-9 items-center rounded-full border border-stroke px-4 py-2 text-sm font-medium text-mist-200 hover:border-aurora-400/40 hover:text-mist-100 disabled:opacity-50"
+              className="btn-secondary"
             >
               Add Resend to pool
             </button>
@@ -526,7 +526,7 @@ export function MailboxPoolPanel({
             type="button"
             disabled={!canEdit}
             onClick={openNew}
-            className="inline-flex min-h-9 items-center rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100"
+            className="btn-primary"
           >
             Add SMTP mailbox
           </button>
@@ -717,7 +717,7 @@ function MailboxForm({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-full px-3 py-1.5 text-sm text-mist-400 hover:text-mist-100"
+          className="btn-ghost"
         >
           Cancel
         </button>
@@ -725,7 +725,7 @@ function MailboxForm({
           type="button"
           disabled={!canEdit || saving}
           onClick={onSave}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent disabled:opacity-50"
+          className="btn-primary"
         >
           {saving ? <Spinner className="h-3.5 w-3.5" /> : null}
           {isNew ? "Add mailbox" : "Save changes"}

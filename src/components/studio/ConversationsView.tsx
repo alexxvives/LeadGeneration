@@ -114,7 +114,7 @@ export function ConversationsView({
         return (
           <article
             key={lead.id}
-            className="glass card-hover flex min-w-0 max-w-full flex-col overflow-hidden rounded-xl2 p-4 sm:p-5"
+            className="studio-surface card-hover flex min-w-0 max-w-full flex-col overflow-hidden p-4 sm:p-5"
           >
             <button
               type="button"
@@ -146,7 +146,7 @@ export function ConversationsView({
                 <span className="inline-flex shrink-0 items-center gap-1.5">
                   {waitingOnUs ? (
                     <span
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-400/20 text-amber-300 shadow-[0_0_12px_rgba(247,185,85,0.35)] ring-1 ring-amber-400/45"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/45"
                       title="Waiting on us"
                       aria-label="Waiting on us"
                     >

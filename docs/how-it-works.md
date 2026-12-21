@@ -65,6 +65,8 @@ Search  →  Enrich  →  Draft  →  Send
   selected in the sidebar (pitch, From/keys, mailbox pool, Test Send).
   **Platform admins** get a slim
   ops nav (**Dashboard · Users**) plus an Admin tools card on Settings.
+  Studio chrome uses 8px controls and 12px cards. Each view keeps one
+  primary action (`btn-primary`); secondary actions stay outline or ghost.
   Views use `?view=`:
 
   - **Dashboard** (`?view=dashboard`) — conversion funnel (Imported → With

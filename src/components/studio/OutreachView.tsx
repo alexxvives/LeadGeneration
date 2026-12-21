@@ -540,7 +540,7 @@ export function OutreachView({
             </div>
           ) : null}
           <div
-            className="inline-flex shrink-0 rounded-full border border-white/10 bg-ink-900/60 p-1"
+            className="inline-flex shrink-0 rounded-lg border border-stroke bg-ink-900/60 p-1"
             role="group"
             aria-label="Filter by contact channel"
           >
@@ -558,7 +558,7 @@ export function OutreachView({
                   type="button"
                   onClick={() => setReadyChannel(id)}
                   aria-pressed={active}
-                  className={`min-h-8 rounded-full px-2.5 py-1 text-sm font-medium transition-colors sm:px-3 ${
+                  className={`min-h-8 rounded-md px-2.5 py-1 text-sm font-medium transition-colors sm:px-3 ${
                     active
                       ? "bg-aurora-400 text-on-accent"
                       : "text-mist-300 hover:text-mist-100"
@@ -592,7 +592,7 @@ export function OutreachView({
                     ? lockHint
                     : "Rewrite queued drafts and draft anything still remaining"
                 }
-                className="glass inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-mist-100 disabled:opacity-50"
+                className="btn-secondary min-h-9"
               >
                 {drafting === "redraft" ? (
                   <Spinner className="h-3.5 w-3.5" />
@@ -614,7 +614,7 @@ export function OutreachView({
                     ? lockHint
                     : "Write a draft for every email that does not have one yet. Nothing sends until you click Send."
                 }
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-amber-400 px-3.5 text-sm font-medium text-on-accent disabled:opacity-50"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 text-sm font-medium text-on-accent disabled:opacity-50"
               >
                 {drafting === "remaining" ? (
                   <Spinner className="h-3.5 w-3.5" />
@@ -667,7 +667,7 @@ export function OutreachView({
         className="flex min-h-0 flex-1 flex-col"
       >
         {rows.length === 0 || !lead ? (
-          <div className="m-0 flex flex-1 items-center justify-center rounded-xl2 border border-dashed border-white/10 px-6 py-10 text-center">
+          <div className="m-0 flex flex-1 items-center justify-center rounded-xl border border-dashed border-stroke px-6 py-10 text-center">
             {draftRemainingCount > 0 && readyChannel !== "phone" && !backfilling ? (
               <DraftAllPrompt
                 count={draftRemainingCount}
@@ -731,7 +731,7 @@ export function OutreachView({
                   </BulkLockable>
                 ) : null}
               </div>
-              <div className="hidden shrink-0 flex-nowrap items-center gap-2 overflow-x-auto rounded-xl2 border border-stroke bg-ink-950/40 px-3 py-2 [scrollbar-width:none] lg:flex">
+              <div className="hidden shrink-0 flex-nowrap items-center gap-2 overflow-x-auto rounded-xl border border-stroke bg-ink-900/50 px-3 py-2 [scrollbar-width:none] lg:flex">
                 {boardName ? (
                   <span className="hidden max-w-[9rem] truncate text-xs font-medium text-mist-200 xl:inline">
                     {boardName}
@@ -914,7 +914,7 @@ function LeadQueue({
   return (
     <aside
       aria-label="Leads to contact"
-      className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-xl2 border border-stroke bg-ink-950/40 lg:w-[17.5rem]"
+      className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-900/40 lg:w-[17.5rem]"
     >
       <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-white/5 px-3 py-2.5">
         <span className="h-2 w-2 shrink-0 rounded-full bg-aurora-400" aria-hidden />
@@ -1008,7 +1008,7 @@ function LeadFacts({
   const phone = leadPhone(lead);
   const about = lead.aboutBlurb?.trim();
   return (
-    <aside className="flex min-h-0 shrink-0 flex-col overflow-hidden rounded-xl2 border border-stroke bg-ink-950/40">
+    <aside className="flex min-h-0 shrink-0 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-950/40">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <p className="kicker">Lead</p>
         <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-mist-100">
@@ -1176,7 +1176,7 @@ function ReviewAction({
   const phoneOnly = !email && Boolean(phone);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl2 border border-stroke bg-ink-950/40 lg:h-full">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-900/40 lg:h-full">
       {email && lead.outreach ? (
         lead.detailLoaded === true ? (
           <EmailComposer
@@ -1222,7 +1222,7 @@ function ReviewAction({
               <button
                 type="button"
                 onClick={onSkip}
-                className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-mist-300 hover:bg-white/5"
+                className="btn-ghost"
               >
                 Next
               </button>
@@ -1237,7 +1237,7 @@ function ReviewAction({
                 title={
                   "Log the call. Missed stays here; connected leaves."
                 }
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-aurora-400 px-5 text-sm font-medium text-on-accent disabled:opacity-50"
+                className="btn-primary"
               >
                 {busy ? <Spinner className="h-3.5 w-3.5" /> : <PhoneIcon className="h-3.5 w-3.5" />}
                 Call
@@ -1347,11 +1347,13 @@ function EmailComposer({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-3 p-4 pb-2">
+      <div className="shrink-0 space-y-3 p-4 pb-3 sm:p-5 sm:pb-3">
         <p className="kicker hidden sm:block">Draft</p>
-        <FromSenderPill profileId={profileId} pool={pool} />
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-medium text-mist-100">To</span>
+        <div className="lg:hidden">
+          <FromSenderPill profileId={profileId} pool={pool} />
+        </div>
+        <label className="flex min-w-0 items-center gap-2 rounded-lg border border-stroke bg-ink-900/60 px-3 py-1.5 focus-within:border-aurora-400/60 focus-within:ring-2 focus-within:ring-aurora-400/70">
+          <span className="shrink-0 text-xs font-medium text-mist-500">To</span>
           <input
             value={toEmail}
             onChange={(e) => {
@@ -1363,14 +1365,14 @@ function EmailComposer({
               if (next && next !== toEmail.trim()) setToEmail(next);
             }}
             placeholder="name@company.com"
-            className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60"
+            className="min-h-9 min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none placeholder:text-mist-500 disabled:opacity-60"
           />
-          {toEmail.trim() && !addressOk ? (
-            <span className="mt-1 block text-[11px] text-rose-300">
-              Needs a real address (name@example.com).
-            </span>
-          ) : null}
         </label>
+        {toEmail.trim() && !addressOk ? (
+          <span className="block text-[11px] text-rose-300">
+            Needs a real address (name@example.com).
+          </span>
+        ) : null}
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-mist-100">Subject</span>
           <input
@@ -1388,7 +1390,7 @@ function EmailComposer({
           ) : null}
         </label>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col px-4 pb-2" data-outreach-editor>
+      <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-5" data-outreach-editor>
         <span className="mb-1.5 block shrink-0 text-sm font-medium text-mist-100">Body</span>
         <PitchEditor
           value={body}
@@ -1405,13 +1407,14 @@ function EmailComposer({
           <p className="mt-2 shrink-0 text-xs text-rose-300/90" role="alert">{outreach.error}</p>
         ) : null}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-t border-white/10 px-4 py-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stroke px-4 py-3 sm:px-5">
+        <div className="flex items-center gap-2">
         {dirty ? (
           <button
             type="button"
             onClick={() => void persist().catch(() => undefined)}
             disabled={saving}
-            className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-mist-300 hover:bg-white/5 disabled:opacity-50"
+            className="btn-ghost"
           >
             {saving ? "Saving…" : "Save"}
           </button>
@@ -1420,11 +1423,12 @@ function EmailComposer({
           <button
             type="button"
             onClick={onSkip}
-            className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-mist-300 hover:bg-white/5"
+            className="btn-ghost"
           >
             Next
           </button>
         ) : null}
+        </div>
           <button
             type="button"
             data-outreach-send
@@ -1437,7 +1441,7 @@ function EmailComposer({
                     : "Send"
                   : "Send (simulate)"
             }
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-aurora-400 px-5 text-sm font-medium text-on-accent disabled:opacity-50"
+            className="btn-primary"
           >
             {busy ? <Spinner className="h-3.5 w-3.5" /> : <SendIcon className="h-3.5 w-3.5" />}
             {hasNext ? "Send and next" : "Send"}

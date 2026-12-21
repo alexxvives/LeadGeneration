@@ -474,7 +474,7 @@ export function ImportLeadsPanel({
             disabled={busy || editLocked}
             onClick={() => inputRef.current?.click()}
             title={editLocked ? lockHint : undefined}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-aurora-400 px-5 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
+            className="btn-secondary min-h-11 shrink-0"
           >
             {busy ? <Spinner className="h-4 w-4" /> : null}
             {busy ? "Reading…" : "Import CSV / Excel"}
@@ -526,7 +526,7 @@ export function ImportLeadsPanel({
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="rounded-full px-3 py-1.5 text-sm text-mist-400 hover:text-mist-100"
+              className="btn-ghost"
             >
               Cancel
             </button>
@@ -534,7 +534,7 @@ export function ImportLeadsPanel({
               type="button"
               disabled={busy}
               onClick={() => void confirmImport()}
-              className="rounded-full bg-aurora-400 px-4 py-1.5 text-sm font-medium text-on-accent disabled:opacity-50"
+              className="btn-primary"
             >
               Confirm import
             </button>

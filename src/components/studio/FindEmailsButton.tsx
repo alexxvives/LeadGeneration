@@ -121,8 +121,8 @@ export function FindEmailsButton({
         title={title}
         className={
           compact
-            ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stroke text-mist-300 transition-colors hover:border-stroke-strong hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-50 sm:h-8 sm:w-8"
-            : "inline-flex items-center gap-2 rounded-full border border-stroke px-4 py-2 text-sm text-mist-300 transition-colors hover:border-stroke-strong hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-50"
+            ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-stroke text-mist-300 transition-colors hover:border-stroke-strong hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-50"
+            : "btn-secondary"
         }
       >
         {running ? <Spinner className="h-4 w-4" /> : <MailIcon className="h-4 w-4" />}
@@ -204,7 +204,7 @@ export function FindEmailsButton({
               type="button"
               onClick={() => void start()}
               disabled={disabled}
-              className="inline-flex min-h-11 items-center rounded-full bg-aurora-400 px-5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
+              className="btn-primary"
             >
               {done ? "Search again" : "Start"}
             </button>

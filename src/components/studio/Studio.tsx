@@ -2559,7 +2559,7 @@ export function Studio() {
       >
         <div className="hidden min-w-0 flex-1 lg:block">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-3xl font-semibold tracking-tight lg:text-4xl">
+            <h1 className="font-display text-[1.75rem] font-semibold tracking-tight lg:text-[2rem]">
               {view === "dashboard"
                 ? "Dashboard"
                 : view === "boards"
@@ -2596,7 +2596,7 @@ export function Studio() {
               <button
                 type="button"
                 onClick={() => setBoardCreateReq((n) => n + 1)}
-                className="rounded-full bg-aurora-400 px-4 py-1.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02]"
+                className="btn-primary"
               >
                 Create board
               </button>
@@ -2614,19 +2614,10 @@ export function Studio() {
                     setSelectedContactId(null);
                     setCreatingContact(true);
                   }}
-                  className="rounded-full bg-aurora-400 px-4 py-1.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
+                  className="btn-primary disabled:opacity-50"
                 >
                   Add collaborator
                 </button>
-            ) : null}
-            {view === "leads" && hasLeads ? (
-              <span className="inline-flex items-center gap-2">
-                <FindEmailsButton
-                  boardId={filterBoardId}
-                  onFinished={() => void refresh()}
-                />
-                <ExportButton boardId={filterBoardId} />
-              </span>
             ) : null}
             {editLocked ? <BulkActivityChip holder={lockHolder} kind={lockKind} /> : null}
           </div>
@@ -2680,7 +2671,7 @@ export function Studio() {
               <button
                 type="button"
                 onClick={() => setBoardCreateReq((n) => n + 1)}
-                className="self-start rounded-full bg-aurora-400 px-4 py-1.5 text-sm font-medium text-on-accent"
+                className="btn-primary self-start"
               >
                 Create board
               </button>
@@ -2698,7 +2689,7 @@ export function Studio() {
                     setSelectedContactId(null);
                     setCreatingContact(true);
                   }}
-                  className="rounded-full bg-aurora-400 px-4 py-1.5 text-sm font-medium text-on-accent disabled:opacity-50"
+                  className="btn-primary disabled:opacity-50"
                 >
                   Add collaborator
                 </button>
@@ -2748,7 +2739,7 @@ export function Studio() {
                       : "Add task"
                 }
                 onClick={() => setTasksAddOpen(true)}
-                className="rounded-full bg-aurora-400 px-4 py-1.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-50"
+                className="btn-primary"
               >
                 Add task
               </button>
@@ -2901,8 +2892,8 @@ export function Studio() {
           aria-hidden={view !== "leads"}
         >
           <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
-            <p className="min-w-0 flex-1 truncate text-xs uppercase tracking-widest text-mist-500">
-              <span className="font-semibold text-mist-200">
+            <p className="min-w-0 flex-1 truncate text-xs text-mist-500">
+              <span className="font-semibold tabular-nums text-mist-200">
                 {loading ||
                 leadsHydrating ||
                 !board ||
@@ -2917,7 +2908,7 @@ export function Studio() {
                 <>
                   {" "}
                   of{" "}
-                  <span className="font-semibold text-mist-200">
+                  <span className="font-semibold tabular-nums text-mist-200">
                     {board.leadsTotal ?? board.leads.length}
                   </span>
                 </>
@@ -2998,7 +2989,7 @@ export function Studio() {
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="inline-flex h-11 items-center rounded-xl border border-stroke px-3 text-sm text-mist-200"
+              className="inline-flex h-11 items-center rounded-lg border border-stroke px-3 text-sm text-mist-200"
             >
               Import
             </button>
@@ -3012,7 +3003,7 @@ export function Studio() {
                     addingLead || loading || leadsHydrating
                   }
                   aria-label="Add lead"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stroke text-aurora-300 transition-colors hover:border-stroke-strong disabled:opacity-50"
+                  className="btn-primary h-11 w-11 shrink-0 px-0"
                 >
                   {addingLead ? (
                     <Spinner className="h-4 w-4" />
@@ -3025,8 +3016,8 @@ export function Studio() {
           </div>
           <div className="hidden shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 lg:grid">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs uppercase tracking-widest text-mist-500">
-                <span className="font-semibold text-mist-200">
+              <p className="text-sm text-mist-500">
+                <span className="font-semibold tabular-nums text-mist-200">
                   {loading ||
                   leadsHydrating ||
                   !board ||
@@ -3041,7 +3032,7 @@ export function Studio() {
                   <>
                     {" "}
                     of{" "}
-                    <span className="font-semibold text-mist-200">
+                    <span className="font-semibold tabular-nums text-mist-200">
                       {board.leadsTotal ?? board.leads.length}
                     </span>
                   </>
@@ -3056,28 +3047,32 @@ export function Studio() {
                     disabled={
                       addingLead || loading || leadsHydrating
                     }
-                    className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-mist-100 transition-transform hover:scale-[1.02] disabled:opacity-50"
+                    className="btn-primary"
                   >
                     {addingLead ? (
-                      <Spinner className="h-3 w-3 text-aurora-300" />
+                      <Spinner className="h-3.5 w-3.5" />
                     ) : (
-                      <span className="text-aurora-300" aria-hidden>
-                        +
-                      </span>
+                      <span aria-hidden>+</span>
                     )}
                     Add lead
                   </button>
                   <button
                     type="button"
                     onClick={() => setImportOpen(true)}
-                    className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-mist-100"
+                    className="btn-secondary"
                   >
                     Import
                   </button>
+                  {hasLeads ? (
+                    <FindEmailsButton
+                      boardId={filterBoardId}
+                      onFinished={() => void refresh()}
+                    />
+                  ) : null}
                 </>
               ) : null}
             </div>
-            <div className="glass inline-flex items-center justify-self-start rounded-full p-1 text-sm sm:justify-self-center">
+            <div className="inline-flex items-center justify-self-start rounded-lg border border-stroke bg-ink-900/60 p-1 text-sm sm:justify-self-center">
               <LayoutToggle active={shownLayoutTab === "table"} onClick={() => selectLayout("table")}>
                 Table
               </LayoutToggle>
@@ -3086,6 +3081,7 @@ export function Studio() {
               </LayoutToggle>
             </div>
             <div className="flex items-center justify-start gap-2 sm:justify-end">
+              {hasLeads ? <ExportButton boardId={filterBoardId} /> : null}
               <Select
                 value={pipelineFilter}
                 onChange={(e) =>
@@ -3622,7 +3618,7 @@ export function Studio() {
               <button
                 type="button"
                 onClick={cancelDraftAll}
-                className="rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-mist-100 transition-colors hover:bg-white/5"
+                className="btn-secondary"
               >
                 Cancel
               </button>
@@ -3669,7 +3665,7 @@ export function Studio() {
               <button
                 type="button"
                 onClick={cancelImport}
-                className="rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-mist-100 transition-colors hover:bg-white/5"
+                className="btn-secondary"
               >
                 Cancel
               </button>
@@ -3691,21 +3687,21 @@ export function Studio() {
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <a
             href="/app/settings"
-            className="rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-mist-100 transition-colors hover:bg-white/5"
+            className="btn-secondary"
           >
             Open Settings
           </a>
           <button
             type="button"
             onClick={() => setPendingSendId(null)}
-            className="rounded-full px-4 py-2 text-sm font-medium text-mist-400 hover:text-mist-100"
+            className="btn-ghost"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => void confirmSimulateSend()}
-            className="rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent transition-transform hover:scale-[1.03]"
+            className="btn-primary"
           >
             Simulate send
           </button>
@@ -3739,14 +3735,14 @@ export function Studio() {
               <button
                 type="button"
                 onClick={() => setVerifyWarn(null)}
-                className="rounded-full px-4 py-2 text-sm font-medium text-mist-400 hover:text-mist-100"
+                className="btn-ghost"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void confirmVerifyForceSend()}
-                className="rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent transition-transform hover:scale-[1.03]"
+                className="btn-primary"
               >
                 Send anyway
               </button>

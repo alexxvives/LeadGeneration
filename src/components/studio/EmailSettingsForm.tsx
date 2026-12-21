@@ -333,7 +333,7 @@ export function EmailSettingsForm({
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] lg:items-start">
+      <div className="grid gap-4 min-[520px]:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] lg:items-start">
         <Field
           label="Your name"
           hint="Shown as the inbox From name"
@@ -406,7 +406,7 @@ export function EmailSettingsForm({
                     blocked from Workers — use a host that accepts connections from
                     Cloudflare egress.
                   </p>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-4 min-[520px]:grid-cols-2">
                     <Field
                       label="SMTP host"
                     >

@@ -4,6 +4,16 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-20 — Studio polish uses shared control tokens
+- Pill CTAs with hover-scale made every view feel like a marketing page.
+  Studio actions now use `btn-primary` / `btn-secondary` / `btn-ghost`
+  (`rounded-lg`, 40px desktop / 44px phone) and cards use 12px
+  `studio-surface`. `--radius-xl2` is 0.75rem so leftover `rounded-xl2`
+  matches cards.
+- Demo addresses on `.example.com` still fail `parseRecipientEmail`. Outreach
+  Send stays disabled until the To field is a real address, so the `a`
+  shortcut cannot focus that disabled button. That hygiene is unchanged.
+
 ### 2026-12-20 — Make primary was a silent no-op
 - The studio PATCHes lead emails with a `base` snapshot. `mergeLeadPatch`
   treated `emails` as an unordered set, so reordering to put another address

@@ -19,8 +19,8 @@ export function LayoutToggle({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-full px-3 py-1 font-medium transition-colors ${
-        active ? "bg-white/10 text-mist-100" : "text-mist-500 hover:text-mist-300"
+      className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+        active ? "bg-ink-800 text-mist-100" : "text-mist-500 hover:text-mist-300"
       }`}
     >
       {children}
@@ -43,16 +43,16 @@ export function EmptyState({
   showAction?: boolean;
 }) {
   return (
-    <div className="rounded-xl2 border border-dashed border-white/10 px-6 py-10 text-center sm:px-8">
+    <div className="rounded-xl border border-dashed border-stroke px-6 py-10 text-center sm:px-8">
       <SparkIcon className="mx-auto h-7 w-7 text-aurora-300" />
-      <h2 className="mt-3 font-display text-xl font-semibold text-mist-100">{title}</h2>
+      <h2 className="mt-3 font-display text-xl font-semibold tracking-tight text-mist-100">{title}</h2>
       {body ? (
         <p className="mx-auto mt-2 max-w-md text-sm text-mist-300">{body}</p>
       ) : null}
       {showAction ? (
         <Link
           href={actionHref}
-          className="mt-5 inline-flex items-center justify-center rounded-full bg-aurora-400 px-5 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+          className="btn-primary mt-5"
         >
           {actionLabel}
         </Link>
@@ -176,7 +176,7 @@ export function LoadError({
       <button
         type="button"
         onClick={onRetry}
-        className="mt-5 inline-flex items-center justify-center rounded-full bg-aurora-400 px-5 py-2.5 text-sm font-medium text-on-accent transition-transform hover:scale-[1.02] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+        className="btn-primary mt-5"
       >
         Retry
       </button>

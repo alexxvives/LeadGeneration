@@ -85,7 +85,7 @@ export function ApiKeysPanel() {
           type="button"
           disabled={busy || scopes.length === 0}
           onClick={() => void create()}
-          className="rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent disabled:opacity-50"
+          className="btn-primary"
         >
           Create key
         </button>

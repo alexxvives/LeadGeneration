@@ -30,7 +30,7 @@ const STAGE_ORDER: Record<CrmStage, number> = {
   not_interested: 4,
 };
 
-/** Approx row height (py-3.5 + two-line company/contact). */
+/** Approx row height (py-3 + two-line company/contact). */
 const ROW_ESTIMATE_PX = 56;
 
 type SortKey = "company" | "location" | "contact" | "status" | "companyType" | "created" | "fit";
@@ -233,7 +233,7 @@ export function LeadTable({
   };
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl2 border border-stroke">
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-900/40">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:hidden">
         <ul className="divide-y divide-[color:var(--row-divider)]">
           {sortedLeads.map((l) => {
@@ -312,8 +312,8 @@ export function LeadTable({
       </div>
       <div ref={scrollRef} className="hidden min-h-0 flex-1 overflow-auto overscroll-contain md:block">
         <table className="w-full table-fixed text-sm md:min-w-0">
-          <thead className="sticky top-0 z-10 bg-ink-950/95 backdrop-blur-sm">
-            <tr className="border-b border-white/10 text-left text-xs uppercase tracking-widest text-mist-500">
+          <thead className="sticky top-0 z-10 bg-ink-900/95 backdrop-blur-sm">
+            <tr className="border-b border-stroke text-left text-xs text-mist-500">
               {canDelete ? (
                 <th className="w-10 px-3 py-3">
                     <input
@@ -336,7 +336,7 @@ export function LeadTable({
                 <button
                   type="button"
                   onClick={() => toggleSort("company")}
-                  className="inline-flex items-center gap-0.5 uppercase tracking-widest text-mist-500 hover:text-mist-200"
+                  className="inline-flex items-center gap-0.5 text-mist-500 hover:text-mist-200"
                 >
                   Company{sortMark("company")}
                 </button>
@@ -345,7 +345,7 @@ export function LeadTable({
                 <button
                   type="button"
                   onClick={() => toggleSort("companyType")}
-                  className="inline-flex items-center gap-0.5 uppercase tracking-widest text-mist-500 hover:text-mist-200"
+                  className="inline-flex items-center gap-0.5 text-mist-500 hover:text-mist-200"
                 >
                   Type{sortMark("companyType")}
                 </button>
@@ -354,7 +354,7 @@ export function LeadTable({
                 <button
                   type="button"
                   onClick={() => toggleSort("location")}
-                  className="inline-flex items-center gap-0.5 uppercase tracking-widest text-mist-500 hover:text-mist-200"
+                  className="inline-flex items-center gap-0.5 text-mist-500 hover:text-mist-200"
                 >
                   Location{sortMark("location")}
                 </button>
@@ -363,7 +363,7 @@ export function LeadTable({
                 <button
                   type="button"
                   onClick={() => toggleSort("contact")}
-                  className="inline-flex items-center gap-0.5 uppercase tracking-widest text-mist-500 hover:text-mist-200"
+                  className="inline-flex items-center gap-0.5 text-mist-500 hover:text-mist-200"
                 >
                   Contact{sortMark("contact")}
                 </button>
@@ -373,7 +373,7 @@ export function LeadTable({
                   <button
                     type="button"
                     onClick={() => setPipelineMenuOpen((o) => !o)}
-                    className="inline-flex items-center gap-0.5 uppercase tracking-widest text-mist-500 hover:text-mist-200"
+                    className="inline-flex items-center gap-0.5 text-mist-500 hover:text-mist-200"
                     aria-haspopup="menu"
                     aria-expanded={pipelineMenuOpen}
                     title="Sort or filter by pipeline"
@@ -452,14 +452,14 @@ export function LeadTable({
                   ) : null}
                 </div>
               </th>
-              <th className="px-5 py-3 font-medium uppercase tracking-widest">
+              <th className="px-5 py-3 font-medium">
                 Status
               </th>
-              <th className="w-[4.5rem] px-3 py-3 text-right font-medium uppercase tracking-widest">
+              <th className="w-[4.5rem] px-3 py-3 text-right font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort("fit")}
-                  className="inline-flex w-full items-center justify-end gap-0.5 uppercase tracking-widest text-mist-500 hover:text-mist-200"
+                  className="inline-flex w-full items-center justify-end gap-0.5  text-mist-500 hover:text-mist-200"
                 >
                   Fit{sortMark("fit")}
                 </button>
@@ -495,13 +495,13 @@ export function LeadTable({
                   key={l.id}
                   data-index={virtualRow.index}
                   onClick={() => onOpen(l.id)}
-                  className={`group cursor-pointer border-b border-white/10 transition-colors last:border-0 hover:bg-white/5 ${
+                  className={`group cursor-pointer border-b border-stroke transition-colors last:border-0 hover:bg-white/5 ${
                     isChecked ? "bg-aurora-400/[0.04]" : ""
                   }`}
                 >
                   {canDelete ? (
                     <td
-                      className="px-3 py-3.5"
+                      className="px-3 py-3"
                       onClick={(e) => e.stopPropagation()}
                     >
                         <input
@@ -515,7 +515,7 @@ export function LeadTable({
                         />
                     </td>
                   ) : null}
-                  <td className="w-[22%] max-w-none px-5 py-3.5">
+                  <td className="w-[22%] max-w-none px-5 py-3">
                     <p className="truncate font-medium text-mist-100" title={l.company}>
                       {l.company}
                     </p>
@@ -526,19 +526,19 @@ export function LeadTable({
                     )}
                   </td>
                   <td
-                    className="hidden min-w-[7rem] max-w-[11rem] px-3 py-3.5 sm:px-5 xl:table-cell"
+                    className="hidden min-w-[7rem] max-w-[11rem] px-3 py-3 sm:px-5 xl:table-cell"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <span className="truncate text-xs text-mist-300" title={l.companyType ?? undefined}>
                       {l.companyType?.trim() || "—"}
                     </span>
                   </td>
-                  <td className="min-w-[8rem] max-w-[14rem] px-3 py-3.5 text-mist-300 sm:px-5">
+                  <td className="min-w-[8rem] max-w-[14rem] px-3 py-3 text-mist-300 sm:px-5">
                     <span className="line-clamp-1" title={l.location ?? undefined}>
                       {loc}
                     </span>
                   </td>
-                  <td className="hidden w-[18%] overflow-hidden px-3 py-3.5 sm:px-5 lg:table-cell">
+                  <td className="hidden w-[18%] overflow-hidden px-3 py-3 sm:px-5 lg:table-cell">
                     {/* Tablet: icon + counts. Laptop+: primary email / phone. */}
                     <div className="flex items-center gap-2.5 text-xs lg:hidden">
                       <span
@@ -586,7 +586,7 @@ export function LeadTable({
                       </span>
                     </div>
                   </td>
-                  <td className="relative px-5 py-3.5 whitespace-nowrap">
+                  <td className="relative px-5 py-3 whitespace-nowrap">
                     {onMoveStage ? (
                         <div
                           ref={openId === l.id ? menuRef : undefined}
@@ -598,7 +598,7 @@ export function LeadTable({
                             onClick={() =>
                               setOpenId((id) => (id === l.id ? null : l.id))
                             }
-                            className="rounded-full transition-transform hover:scale-[1.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/50 disabled:opacity-60"
+                            className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/50 disabled:opacity-60"
                             aria-haspopup="listbox"
                             aria-expanded={openId === l.id}
                             aria-label={
@@ -640,17 +640,17 @@ export function LeadTable({
                       <CrmStagePill stage={stage} />
                     )}
                   </td>
-                  <td className="px-5 py-3.5 whitespace-nowrap">
+                  <td className="px-5 py-3 whitespace-nowrap">
                     <StatusPill
                       status={l.outreach?.status ?? l.status}
                     />
                   </td>
-                  <td className="px-3 py-3.5 text-right tabular-nums text-mist-200">
+                  <td className="px-3 py-3 text-right tabular-nums text-mist-200">
                     {l.fitScore}
                   </td>
                   {showNotes ? (
                     <td
-                      className="max-w-[12rem] px-5 py-3.5"
+                      className="max-w-[12rem] px-5 py-3"
                       onClick={(e) => e.stopPropagation()}
                     >
                         <DraftCellInput
@@ -667,7 +667,7 @@ export function LeadTable({
                   {visibleCustom.map((c) => (
                     <td
                       key={c.id}
-                      className="px-5 py-3.5"
+                      className="px-5 py-3"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {c.type === "select" ? (
@@ -719,7 +719,7 @@ export function LeadTable({
       </div>
 
       {selected.size > 0 ? (
-        <div className="absolute bottom-4 left-1/2 z-20 flex w-[min(100%-1.5rem,42rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-ink-900/95 px-3 py-2 shadow-2xl backdrop-blur-xl animate-float-up">
+        <div className="absolute bottom-4 left-1/2 z-20 flex w-[min(100%-1.5rem,42rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-stroke bg-ink-900/95 px-3 py-2 shadow-lg backdrop-blur-xl">
           {confirmBulk ? (
             <>
               <p className="min-w-0 flex-1 truncate px-1 text-xs text-mist-200">
@@ -731,7 +731,7 @@ export function LeadTable({
                 type="button"
                 disabled={deleting || bulkLocked}
                 onClick={() => void runBulkDelete()}
-                className="inline-flex items-center gap-1 rounded-full bg-rose-400 px-3 py-1.5 text-xs font-medium text-on-accent disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-rose-400 px-3 py-1.5 text-xs font-medium text-on-accent disabled:opacity-50"
               >
                 <CheckIcon className="h-3 w-3" />
                 {deleting ? "Deleting…" : "Confirm"}
@@ -740,7 +740,7 @@ export function LeadTable({
                 type="button"
                 disabled={deleting}
                 onClick={() => setConfirmBulk(false)}
-                className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-mist-300 hover:bg-white/5"
+                className="inline-flex min-h-10 items-center rounded-lg border border-stroke px-3 py-1.5 text-xs text-mist-300 hover:bg-white/5"
               >
                 Back
               </button>
@@ -748,7 +748,7 @@ export function LeadTable({
           ) : (
             <>
               <p className="shrink-0 px-1 text-xs text-mist-200">
-                <span className="font-semibold text-aurora-300">{selected.size}</span>{" "}
+                <span className="font-semibold tabular-nums text-aurora-300">{selected.size}</span>{" "}
                 selected
               </p>
               <BulkLockable>
@@ -769,7 +769,7 @@ export function LeadTable({
                         | "not_interested",
                     });
                   }}
-                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-stroke px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
                 >
                   Stage
                 </button>
@@ -783,7 +783,7 @@ export function LeadTable({
                     if (!tag?.trim()) return;
                     void runBulk({ addTags: [tag.trim()] });
                   }}
-                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-stroke px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
                 >
                   Tag
                 </button>
@@ -797,7 +797,7 @@ export function LeadTable({
                     if (seg == null) return;
                     void runBulk({ companyType: seg.trim() || null });
                   }}
-                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-stroke px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
                 >
                   Segment
                 </button>
@@ -809,7 +809,7 @@ export function LeadTable({
                   onClick={() =>
                     void runBulk({ redraft: true })
                   }
-                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-stroke px-3 py-1.5 text-xs text-mist-200 hover:bg-white/5"
                 >
                   Re-draft
                 </button>
@@ -820,7 +820,7 @@ export function LeadTable({
                   disabled={deleting || bulkLocked}
                   onClick={() => setConfirmBulk(true)}
                   aria-label={bulkLocked ? lockHint : "Delete selected leads"}
-                  className="inline-flex items-center gap-1 rounded-full bg-rose-400/90 px-3 py-1.5 text-xs font-medium text-on-accent hover:bg-rose-400 disabled:opacity-50"
+                  className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-rose-400/90 px-3 py-1.5 text-xs font-medium text-on-accent hover:bg-rose-400 disabled:opacity-50"
                 >
                   <TrashIcon className="h-3 w-3" />
                   Delete
@@ -833,7 +833,7 @@ export function LeadTable({
                   setConfirmBulk(false);
                 }}
                 aria-label="Clear selection"
-                className="rounded-full p-1.5 text-mist-500 hover:bg-white/5 hover:text-mist-200"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg p-1.5 text-mist-500 hover:bg-white/5 hover:text-mist-200"
               >
                 <XIcon className="h-3.5 w-3.5" />
               </button>

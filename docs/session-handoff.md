@@ -11,20 +11,23 @@ first, and update the top block at the end of any session that changes state.**
 
 ## ⏱️ Status — updated 2026-12-20 (Europe/Madrid)
 
-**Feature:** Dashboard follows the sidebar board; Make primary persists;
-Outreach chrome cleanup. Branch `cursor/dashboard-email-outreach-cleanup-b6b8`.
+**Feature:** Studio UI/UX polish. Branch `cursor/studio-ui-polish-21f8`.
 **Do not deploy** until the PR is reviewed. Verify: `tsc --noEmit`,
 `npm run lint`, `npm test`, `npm run build`.
 
-- Dashboard has no board dropdown. Stats follow the sidebar board 1:1.
-- Make primary failed because `mergeLeadPatch` treated `emails` as an
-  unordered set. Primary is `emails[0]`; merge now keeps patch order.
-- Outreach: language filters, `X of Y` counter, and queue trash removed.
-  `x` still skips. Delete leads from Leads.
-- Leads view: inspected; no extra tag/search block beyond the table toolbar.
+- Shared studio tokens: 8px controls, 12px cards, `btn-primary` /
+  `btn-secondary` / `btn-ghost`, `studio-surface`, tabular nums.
+- One primary CTA per view. Leads: Add lead is primary; Import / Find emails /
+  Export stay secondary. Search: Find leads is primary; Import is secondary.
+- Dashboard KPIs are 2-col on phone. Settings title matches studio headers and
+  hides the duplicate phone heading. Outreach composer uses a To pill and a
+  quieter Send footer.
+- Guardrails unchanged: board-synced Dashboard/Settings, Make primary,
+  Test Send `TEST`, outreach shortcuts, demo `.example.com` hygiene.
 
-**Previously shipped:** Settings follows the sidebar board (PR #4). Wave 3
-product, Wave 2 chrome, Wave 1 security.
+**Previously shipped:** Dashboard follows the sidebar board; Make primary
+persists; Settings follows the sidebar board (PR #4 / #5). Wave 3 product,
+Wave 2 chrome, Wave 1 security.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.
