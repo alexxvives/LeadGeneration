@@ -1,18 +1,13 @@
 import { formatDateTimeEu } from "@/lib/date-format";
 import { env, getCapabilities, authRequired } from "@/lib/config";
 import { HelpIcon, SparkIcon } from "@/components/icons";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { getCtx, getWorkspaceSummary } from "@/lib/request-context";
 import { getPlan, isPaidPlan } from "@/lib/plans";
 import type { Workspace } from "@/lib/types";
 import { UsageBar } from "@/components/studio/UpgradeModal";
 import { BillingActions } from "@/components/studio/BillingActions";
-import { SenderProfileForm } from "@/components/studio/SenderProfileForm";
-import { ApiKeysPanel } from "@/components/studio/ApiKeysPanel";
-import { SendSetupPanel } from "@/components/studio/SendSetupPanel";
 import { DeleteAccountPanel } from "@/components/studio/DeleteAccountPanel";
-import { SettingsContextHeader } from "@/components/studio/SettingsContextHeader";
-import { SettingsBoardScope } from "@/components/studio/SettingsBoardScope";
+import { SettingsStudio } from "@/components/studio/SettingsStudio";
 import { isAdminSession } from "@/lib/admin";
 import { auth } from "@/auth";
 import Link from "next/link";
@@ -89,38 +84,19 @@ export default async function SettingsPage() {
   ) : null;
 
   return (
-    <main className="studio-root relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-8">
-      <div className="flex min-w-0 items-start justify-between gap-3">
+    <main className="studio-root relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-0 sm:px-5">
+      <div className="studio-header hidden lg:flex">
         <div className="min-w-0">
-          <h1 className="hidden font-display text-[1.75rem] font-semibold tracking-tight lg:block lg:text-[2rem]">Settings</h1>
-          <p className="mt-0.5 hidden text-sm text-mist-500 lg:block">
-            Sending setup and workspace preferences for the selected board.
-          </p>
-        </div>
-        <div className="shrink-0">
-          <ThemeToggle />
+          <h1 className="text-lg font-semibold tracking-tight text-mist-100">Settings</h1>
         </div>
       </div>
 
-      <SettingsBoardScope>
-      <SettingsContextHeader />
-
-      {adminTools}
-
-      <section className="mt-8">
-        <h2 className="kicker mb-3">
-          Pitch &amp; follow-up templates
-        </h2>
-        <SenderProfileForm />
-      </section>
-
-      <section className="mt-8" data-tour="sending-setup" id="sending-setup">
-        <SendSetupPanel
-          canSendEmail={canSendEmail}
-          canEdit={true}
-          canVerifyEmail={caps.emailVerify}
-          emailVerifyEnabled={ws?.emailVerifyEnabled !== false}
-          initial={{
+      <SettingsStudio
+        send={{
+          canSendEmail,
+          canVerifyEmail: caps.emailVerify,
+          emailVerifyEnabled: ws?.emailVerifyEnabled !== false,
+          initial: {
             fromName: activeSend?.fromName ?? ws?.fromName ?? null,
             fromEmail: activeSend?.fromEmail ?? ws?.fromEmail ?? null,
             replyTo: activeSend?.replyTo ?? ws?.replyTo ?? null,
@@ -140,21 +116,17 @@ export default async function SettingsPage() {
             smtpHost: activeSend?.smtpHost ?? ws?.smtpHost ?? null,
             smtpPort: activeSend?.smtpPort ?? ws?.smtpPort ?? null,
             smtpUser: activeSend?.smtpUser ?? ws?.smtpUser ?? null,
-          }}
-          defaults={{
+          },
+          defaults: {
             fromName: env.fromName(),
             fromEmail: env.fromEmail(),
             replyTo: env.replyTo(),
             physicalAddress: env.physicalAddress(),
-          }}
-        />
-      </section>
-
-      <section className="mt-8">
-        <h2 className="kicker mb-3">Agent API keys</h2>
-        <ApiKeysPanel />
-      </section>
-
+          },
+        }}
+        extras={
+          <>
+      {adminTools}
       <section className="mt-8">
         <h2 className="kicker mb-3">
           Plan &amp; usage
@@ -162,7 +134,7 @@ export default async function SettingsPage() {
         <div className="rounded-xl border border-stroke p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="font-display text-xl font-semibold">{plan.name} plan</p>
+              <p className="text-xl font-semibold">{plan.name} plan</p>
               <p className="text-sm text-mist-500">
                 {usage.planId === "insider"
                   ? "Shared lead pool powers live search for all Insiders. Sends are unlimited (your own mailbox)."
@@ -275,7 +247,9 @@ export default async function SettingsPage() {
         </h2>
         <DeleteAccountPanel email={userEmail} liveApp={authRequired()} />
       </section>
-      </SettingsBoardScope>
+          </>
+        }
+      />
     </main>
   );
 }

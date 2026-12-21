@@ -226,7 +226,7 @@ function GlassMenu({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex max-w-full items-center gap-1 rounded-lg px-2 py-1 font-display text-base font-semibold text-mist-100 transition-colors hover:bg-white/5 sm:text-xl"
+        className="inline-flex min-h-10 max-w-full items-center gap-1 rounded-lg px-2 py-1 font-display text-base font-semibold text-mist-100 transition-colors hover:bg-white/5 sm:text-xl"
       >
         <span className="truncate">{label}</span>
         <ChevronDownIcon
@@ -632,17 +632,17 @@ export function CalendarView({
               <button
                 type="button"
                 onClick={goToday}
-                className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-stroke px-3 py-1.5 text-xs font-medium text-mist-300 transition-colors hover:border-aurora-400/40 hover:text-mist-100 sm:min-h-8"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-stroke px-3 py-1.5 text-xs font-medium text-mist-300 transition-colors hover:border-aurora-400/40 hover:text-mist-100 sm:min-h-8"
               >
                 Today
               </button>
             </div>
           </div>
-          <div className="inline-flex self-center rounded-full border border-stroke p-0.5 sm:hidden">
+          <div className="inline-flex self-center rounded-lg border border-stroke p-0.5 sm:hidden">
             <button
               type="button"
               onClick={() => setCalView("agenda")}
-              className={`min-h-11 rounded-full px-4 text-xs font-medium ${
+              className={`min-h-11 rounded-lg px-4 text-xs font-medium ${
                 calView === "agenda" ? "bg-aurora-400 text-on-accent" : "text-mist-300"
               }`}
             >
@@ -651,7 +651,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={() => setCalView("month")}
-              className={`min-h-11 rounded-full px-4 text-xs font-medium ${
+              className={`min-h-11 rounded-lg px-4 text-xs font-medium ${
                 calView === "month" ? "bg-aurora-400 text-on-accent" : "text-mist-300"
               }`}
             >
@@ -1036,7 +1036,7 @@ function DayGroup({
               <button
                 type="button"
                 onClick={() => onOpenEvent(ev)}
-                className="min-w-0 flex-1 text-left"
+                className="min-h-10 min-w-0 flex-1 text-left"
               >
                 <p className="flex min-w-0 items-baseline gap-1.5">
                   <span

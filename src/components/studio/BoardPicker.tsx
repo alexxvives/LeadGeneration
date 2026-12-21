@@ -6,6 +6,7 @@ import { BoardsIcon, ChevronDownIcon } from "@/components/icons";
 import { readMigratedKey } from "@/lib/browser-storage";
 import { loadOutreachProfiles } from "@/lib/sender-profile";
 import { Modal } from "@/components/ui/Modal";
+import { boardDotColor } from "@/lib/board-color";
 
 const STORAGE_KEY = "hermes_active_board";
 const STORAGE_LEGACY = ["leadify_active_board", "lodestar_active_board"];
@@ -69,17 +70,21 @@ export function BoardPicker({
 
   return (
     <div ref={wrapRef} className="relative mb-1">
-      <p className="mb-1 px-1 text-xs uppercase tracking-wider text-mist-500">
+      <p className="mb-1 px-1 text-[11px] font-medium uppercase tracking-[0.08em] text-mist-500">
         Board
       </p>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 rounded-lg border border-stroke bg-white/[0.03] px-2.5 py-1.5 text-left transition-colors hover:border-stroke-strong hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+        className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-stroke bg-ink-900 px-2.5 py-1.5 text-left transition-colors hover:border-stroke-strong hover:bg-ink-850 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
         aria-expanded={open}
         aria-haspopup="listbox"
       >
-        <BoardsIcon className="h-4 w-4 shrink-0 text-aurora-300" />
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-full"
+          style={{ backgroundColor: active ? boardDotColor(active.id, active.name) : "var(--mist-500)" }}
+          aria-hidden
+        />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-mist-100">
           {label}
         </span>
@@ -93,7 +98,7 @@ export function BoardPicker({
       {open && (
         <ul
           role="listbox"
-          className="absolute bottom-full left-0 right-0 z-40 mb-1 max-h-64 overflow-y-auto rounded-xl border border-stroke bg-ink-900 py-1 shadow-xl"
+          className="absolute left-0 right-0 z-40 mt-1 max-h-64 overflow-y-auto rounded-xl border border-stroke bg-ink-900 py-1 shadow-xl"
         >
           {boards.length === 0 ? (
             <li className="px-3 py-2 text-sm text-mist-500">No boards yet</li>
@@ -112,7 +117,13 @@ export function BoardPicker({
                     setOpen(false);
                   }}
                 >
-                  <span className="min-w-0 truncate">
+                  <span className="flex min-w-0 items-center gap-2 truncate">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: boardDotColor(b.id, b.name) }}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 truncate">
                     {b.name}
                     {b.shared ? (
                       <span className="ml-1.5 text-xs text-amber-400">Shared</span>
@@ -122,6 +133,7 @@ export function BoardPicker({
                         · {profileName(b.outreachProfileId)}
                       </span>
                     ) : null}
+                    </span>
                   </span>
                   <span className="shrink-0 text-xs text-mist-500">{b.leadCount}</span>
                 </button>
@@ -166,12 +178,18 @@ export function MobileBoardButton({
         aria-label={active ? `Board: ${active.name}` : "Select board"}
         title={active?.name ?? "Select board"}
       >
-        <BoardsIcon className="h-5 w-5 shrink-0" />
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-full"
+          style={{ backgroundColor: active ? boardDotColor(active.id, active.name) : "var(--mist-500)" }}
+          aria-hidden
+        />
         {variant === "bar" ? (
           <span className="min-w-0 truncate text-sm font-medium text-mist-100">
             {active?.name ?? "Board"}
           </span>
-        ) : null}
+        ) : (
+          <BoardsIcon className="sr-only" />
+        )}
       </button>
       <Modal
         open={open}
@@ -198,7 +216,14 @@ export function MobileBoardButton({
                     setOpen(false);
                   }}
                 >
-                  <span className="min-w-0 truncate">{b.name}</span>
+                  <span className="flex min-w-0 items-center gap-2 truncate">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: boardDotColor(b.id, b.name) }}
+                      aria-hidden
+                    />
+                    {b.name}
+                  </span>
                   <span className="shrink-0 text-xs text-mist-500">{b.leadCount}</span>
                 </button>
               </li>

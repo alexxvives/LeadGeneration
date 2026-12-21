@@ -370,6 +370,7 @@ export interface ConversionFunnel {
   drafted: number;
   sent: number;
   replied: number;
+  bounced: number;
   closed: number;
 }
 

@@ -39,28 +39,6 @@ export interface SearchValues {
   maxLeads: number;
 }
 
-const STRATEGIES: {
-  id: SearchStrategy;
-  label: string;
-  summary: string;
-  detail: string;
-}[] = [
-  {
-    id: "standard",
-    label: "Standard",
-    summary: "Up to N companies — email optional.",
-    detail:
-      "Scrapes the landing header/footer first; only if no email, tries /contacto then /contact. Keeps phone, address, and category even without email. Stops at N leads.",
-  },
-  {
-    id: "complete",
-    label: "Complete",
-    summary: "Keep going until N leads have an email.",
-    detail:
-      "Same scrape path. Companies without email are still kept, but the run continues until N emails are found — so you may get more than N leads total.",
-  },
-];
-
 // ─── Location autocomplete combobox ──────────────────────────────────────────
 
 function LocationCombobox({
@@ -256,6 +234,7 @@ export function SearchPanel({
   leadsRemaining = null,
   findLeadsEnabled = true,
   onProfileChange,
+  seed = null,
 }: {
   onSearch: (v: SearchValues) => void;
   running: boolean;
@@ -268,6 +247,7 @@ export function SearchPanel({
   findLeadsEnabled?: boolean;
   /** Fired when the Search profile picker changes the active profile. */
   onProfileChange?: () => void;
+  seed?: { niche: string; location: string; key: number } | null;
 }) {
   const { bulkLocked: editLocked, hint: lockHint } = useBoardLockUi();
   const [niche, setNiche] = useState("");
@@ -282,6 +262,13 @@ export function SearchPanel({
   const [icps, setIcps] = useState<SavedIcp[]>([]);
   const [saveName, setSaveName] = useState("");
   const [showSave, setShowSave] = useState(false);
+
+  useEffect(() => {
+    if (!seed) return;
+    setNiche(seed.niche);
+    setLocation(seed.location);
+    setLocationConfirmed(true);
+  }, [seed]);
 
   // Per-run size may be any preset that fits under the plan monthly cap and
   // remaining credits (no Free-only lock at 10).
@@ -360,8 +347,6 @@ export function SearchPanel({
     });
   };
 
-  const active = STRATEGIES.find((s) => s.id === searchStrategy) ?? STRATEGIES[0]!;
-
   const applyIcp = (icp: SavedIcp) => {
     setNiche(icp.niche);
     setLocation(icp.location);
@@ -414,7 +399,7 @@ export function SearchPanel({
             className="w-full rounded-lg border border-stroke bg-ink-900/60 px-4 py-3 text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60"
           />
         </Field>
-        <Field label="Location" hint="Optional">
+        <Field label="City or region" hint="Optional">
           <LocationCombobox
             value={location}
             confirmed={locationConfirmed}
@@ -451,7 +436,7 @@ export function SearchPanel({
               <button
                 type="button"
                 onClick={handleSaveIcp}
-                className="rounded-full bg-aurora-400 px-3 py-1.5 text-xs font-medium text-on-accent"
+                className="btn-secondary min-h-8 px-3 py-1.5 text-xs"
               >
                 Save
               </button>
@@ -459,7 +444,7 @@ export function SearchPanel({
           ) : null}
           <ul className="mt-2 flex flex-wrap gap-2">
             {icps.map((icp) => (
-              <li key={icp.id} className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-ink-900/50 pl-3 pr-1 py-1 text-xs">
+              <li key={icp.id} className="inline-flex items-center gap-1 rounded-lg border border-stroke bg-ink-900 pl-3 pr-1 py-1 text-xs">
                 <button
                   type="button"
                   onClick={() => applyIcp(icp)}
@@ -493,7 +478,7 @@ export function SearchPanel({
               <button
                 type="button"
                 onClick={handleSaveIcp}
-                className="rounded-full bg-aurora-400 px-3 py-1.5 text-xs font-medium text-on-accent"
+                className="btn-secondary min-h-8 px-3 py-1.5 text-xs"
               >
                 Save
               </button>
@@ -517,97 +502,87 @@ export function SearchPanel({
         </div>
       ) : null}
 
-      <div className="mt-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="radiogroup"
-            aria-label="Search mode"
-            className="inline-flex rounded-lg border border-stroke bg-ink-900/60 p-1"
-          >
-            {STRATEGIES.map((s) => {
-              const isActive = s.id === searchStrategy;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isActive}
-                  title={s.summary}
-                  onClick={() => setSearchStrategy(s.id)}
-                  className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-aurora-400 text-on-accent"
+      <div className="mt-4 flex flex-col gap-4">
+        <div
+          role="radiogroup"
+          aria-label="Number of leads to find"
+          className="inline-flex w-fit flex-wrap gap-1 rounded-lg border border-stroke bg-ink-950 p-1"
+        >
+          {LEAD_COUNT_OPTIONS.map((n) => {
+            const overPlan = n > planCap;
+            const overCredits =
+              planId !== "insider" &&
+              leadsRemaining != null &&
+              n > leadsRemaining;
+            const disabled = !findLeadsEnabled || overPlan || overCredits;
+            const isActive = maxLeads === n;
+            return (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                disabled={disabled}
+                title={
+                  overPlan
+                    ? `Your plan includes ${planMonthlyCap} leads / month — upgrade for larger batches`
+                    : overCredits
+                      ? `Only ${leadsRemaining} lead credit${leadsRemaining === 1 ? "" : "s"} left this month`
+                      : `Find ${n} leads`
+                }
+                onClick={() => !disabled && setMaxLeads(n)}
+                className={`min-h-10 rounded-lg px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
+                  isActive
+                    ? "bg-aurora-400 text-on-accent"
+                    : disabled
+                      ? "cursor-not-allowed text-mist-600 opacity-50"
                       : "text-mist-300 hover:text-mist-100"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              );
-            })}
-          </div>
-          <div
-            role="radiogroup"
-            aria-label="Number of leads to find"
-            className="inline-flex flex-wrap gap-1 rounded-lg border border-stroke bg-ink-900/60 p-1"
+                }`}
+              >
+                {n}
+                {overPlan ? (
+                  <span className="ml-1 text-[10px] opacity-70">↑</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-stroke px-3 py-2">
+          <span className="text-sm text-mist-100">
+            {searchStrategy === "complete"
+              ? "Require email"
+              : "Include leads without email"}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={searchStrategy === "complete"}
+            onClick={() =>
+              setSearchStrategy((s) => (s === "complete" ? "standard" : "complete"))
+            }
+            className={`relative h-10 w-12 shrink-0 rounded-lg transition-colors ${
+              searchStrategy === "complete" ? "bg-aurora-400" : "bg-ink-700"
+            }`}
           >
-            {LEAD_COUNT_OPTIONS.map((n) => {
-              const overPlan = n > planCap;
-              // Metered plans: lock sizes above remaining monthly credits.
-              // Insider: credits ≠ leads 1:1 — never lock batch sizes here.
-              const overCredits =
-                planId !== "insider" &&
-                leadsRemaining != null &&
-                n > leadsRemaining;
-              const disabled = !findLeadsEnabled || overPlan || overCredits;
-              const isActive = maxLeads === n;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={isActive}
-                  disabled={disabled}
-                  title={
-                    overPlan
-                      ? `Your plan includes ${planMonthlyCap} leads / month — upgrade for larger batches`
-                      : overCredits
-                        ? `Only ${leadsRemaining} lead credit${leadsRemaining === 1 ? "" : "s"} left this month`
-                        : `Find ${n} leads`
-                  }
-                  onClick={() => !disabled && setMaxLeads(n)}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
-                    isActive
-                      ? "bg-aurora-400 text-on-accent"
-                      : disabled
-                        ? "cursor-not-allowed text-mist-600 opacity-50"
-                        : "text-mist-300 hover:text-mist-100"
-                  }`}
-                >
-                  {n}
-                  {overPlan ? (
-                    <span className="ml-1 text-[10px] opacity-70">↑</span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="mt-3 rounded-xl border border-white/10 bg-ink-950/40 px-4 py-3">
-          <p className="text-sm font-medium text-mist-100">{active.summary}</p>
-          <p className="mt-1.5 text-xs leading-relaxed text-mist-400">{active.detail}</p>
-        </div>
+            <span
+              className={`absolute top-1 h-8 w-8 rounded-md bg-white transition-transform ${
+                searchStrategy === "complete" ? "left-3" : "left-1"
+              }`}
+            />
+          </button>
+        </label>
       </div>
-      <div className="mt-5 flex items-center justify-center gap-4">
+      <div className="mt-5">
         <BulkLockable>
           <button
             type="submit"
             disabled={!canSubmit}
             title={editLocked ? lockHint : undefined}
-            className="btn-primary min-w-[9rem] px-8 disabled:cursor-not-allowed"
+            className="btn-primary w-full disabled:cursor-not-allowed"
           >
           {running ? (
             <>
-              <Spinner className="mr-2 h-4 w-4" /> Charting…
+              <Spinner className="mr-2 h-4 w-4" /> Finding leads…
             </>
           ) : (
             "Find leads"

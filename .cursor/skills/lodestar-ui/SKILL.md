@@ -10,14 +10,15 @@ description: >-
 # HERMES mail UI — Design System Reference
 
 ## Brand story
-Near-black ink base + logo cyan/teal primary (aurora tokens) + warm amber
-secondary. No purple-on-white. No cream/terracotta. Motion is intentional and
-minimal (2–3 cues max per screen).
+Option A (ADR 0046): warm-neutral canvas, deep indigo primary actions, Inter
+in the studio. Semantic emerald / amber / rose are status badges and dots
+only. Motion is intentional and minimal (2–3 cues max per screen).
 
 ## Fonts
-- **Display / headings**: `font-display` → Fraunces (variable serif)
-- **UI / body**: default sans → Space Grotesk
-- Use `font-display` on `h1`/`h2` (landing) and key numbers/labels in the app.
+- **Studio (`/app/*`)**: Inter (`--font-inter`), fallback `system-ui, sans-serif`
+- **Marketing `/`**: Fraunces display + Space Grotesk UI may stay
+- Studio headings: weight 600, tracking `-0.015em` to `-0.02em`
+- KPIs, counts, dates, table numbers: `tabular-nums`
 
 ## Color tokens (Tailwind classes)
 
@@ -28,15 +29,14 @@ page top-right only) + `data-theme` on `<html>`. Light is the studio default
 
 | Role | Class | Dark |
 |------|-------|----------------|
-| Page background | `bg-ink-950` | `#050505` |
-| Card/surface bg | `bg-ink-900` → `bg-ink-800` | `#0a0e14` → `#141c28` |
-| Stroke / border | `border-stroke` / `border-stroke-strong` (`--border-subtle` / `--border-strong`) | |
-| **Primary accent** | `text-aurora-300` / `bg-aurora-400` | teal |
-| **On accent buttons** | `text-on-accent` | near-black (both themes) |
-| **Secondary accent** | `text-amber-300` / `bg-amber-400` | amber |
-| Body text | `text-mist-100` | `#eaf1fb` |
-| Muted text | `text-mist-300` | `#b6c4dc` |
-| Placeholder / hint | `text-mist-500` | `#7f92b3` |
+| Page background | `bg-ink-950` | `#0B0C0E` (light `#FAF9F7`) |
+| Card/surface bg | `bg-ink-900` | `#14161B` (light `#FFFFFF`) |
+| Stroke / border | `border-stroke` | `#262932` (light `#E7E5E4`) |
+| **Primary accent** | `bg-aurora-400` | `#6366F1` (light `#4F46E5`) |
+| **On accent buttons** | `text-on-accent` | `#FFFFFF` |
+| Body text | `text-mist-100` | `#F5F5F4` (light `#111315`) |
+| Secondary text | `text-mist-300` | `#A1A1AA` (light `#57534E`) |
+| Muted / hint | `text-mist-500` | `#71717A` (light `#78716C`) |
 
 Use `text-on-accent` on solid aurora/amber buttons — not `text-ink-950` (that
 token becomes the page color in light mode).
@@ -176,7 +176,8 @@ tiny icon in a list.
 - New pages follow App Router conventions: `src/app/<route>/page.tsx`.
 
 ## What NOT to do
-- No purple, cream, or terracotta — they clash with the brand.
+- Primary buttons are indigo with white labels. Never use mint/teal for CTAs.
+- Do not mix `rounded-full` pill buttons with `rounded-lg` buttons in the same toolbar.
 - No inline `style={}` for colors — use the token classes.
 - No magic numbers for spacing/radius — use Tailwind scale + `rounded-xl2`.
 - No `any` TypeScript without a comment explaining why.

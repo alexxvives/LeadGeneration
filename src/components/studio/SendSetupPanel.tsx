@@ -62,6 +62,7 @@ export function SendSetupPanel({
   canSendEmail: _canSendEmail,
   canVerifyEmail = false,
   emailVerifyEnabled = true,
+  pane = "all",
 }: {
   initial: EmailSettingsValues;
   defaults: EmailSettingsDefaults;
@@ -70,6 +71,7 @@ export function SendSetupPanel({
   /** Server has MYEMAILVERIFIER_API_KEY. */
   canVerifyEmail?: boolean;
   emailVerifyEnabled?: boolean;
+  pane?: "all" | "sending" | "test";
 }) {
   void _canSendEmail;
   const { ready, boardId, boardName, profileId: boundProfileId } =
@@ -214,6 +216,8 @@ export function SendSetupPanel({
 
   return (
     <div className="space-y-6">
+      {pane !== "test" ? (
+      <>
       <div>
         <h2 className="kicker mb-2">
           How do you want to send?
@@ -270,7 +274,10 @@ export function SendSetupPanel({
       </div>
 
       <MailboxPoolPanel profileId={profileId} canEdit={canEdit} />
+      </>
+      ) : null}
 
+      {pane !== "sending" ? (
       <div className="rounded-xl border border-stroke p-5">
         <h3 className="text-sm font-semibold text-mist-100">Send a test email</h3>
         <p className="mt-1 text-xs text-mist-500">
@@ -306,6 +313,7 @@ export function SendSetupPanel({
           </button>
         </div>
       </div>
+      ) : null}
     </div>
   );
 }

@@ -35,10 +35,7 @@ export async function POST(req: Request) {
       queue: parsed.data.queue === true,
     });
     if (!result.ok) {
-      const conflict =
-        result.error?.includes("already") ||
-        result.error?.includes("in progress") ||
-        result.error?.includes("not ready");
+      const conflict = /already|in progress|not ready/i.test(result.error ?? "");
       const status = result.forbidden
         ? 403
         : result.rateLimited

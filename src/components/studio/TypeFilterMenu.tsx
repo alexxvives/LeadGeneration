@@ -188,7 +188,7 @@ export function TypeFilterMenu({
         aria-expanded={open}
         aria-controls={listId}
         aria-label="Filter outreach by lead type"
-        className="inline-flex h-9 min-w-[9.75rem] items-center justify-between gap-2 rounded-xl border border-white/10 bg-ink-900/60 py-0 pl-3 pr-2.5 text-sm text-mist-100 outline-none transition-colors hover:border-white/20 focus-visible:border-aurora-400/50"
+        className="inline-flex h-10 min-w-[9.75rem] items-center justify-between gap-2 rounded-lg border border-stroke bg-ink-900 py-0 pl-3 pr-2.5 text-sm text-mist-100 outline-none transition-colors hover:border-stroke-strong focus-visible:border-aurora-400/50"
       >
         <span className="truncate">{label}</span>
         <ChevronDownIcon

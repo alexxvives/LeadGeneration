@@ -51,6 +51,7 @@ import { Bone, LeadDrawerPendingSkeleton } from "@/components/studio/skeletons";
 import { LeadDocuments } from "@/components/studio/LeadDocuments";
 import { useDraftField } from "@/components/studio/use-draft-field";
 import { JournalEntries } from "@/components/studio/JournalEntries";
+import { useToast } from "@/components/ui/Toaster";
 import { MAX_LEAD_EMAILS, parseRecipientEmail, sanitizeEmailList } from "@/lib/email/address";
 import { outreachSubjectIssue } from "@/lib/outreach/subject-guard";
 import {
@@ -256,8 +257,17 @@ export function LeadDrawer(props: DrawerProps) {
     lead.contactMethods ?? [],
   );
   const [followUps, setFollowUps] = useState<FollowUp[]>(lead.followUps ?? []);
+  const visibleFollowUps = followUps.filter((f) => {
+    const kind = resolveFollowUpKind(f);
+    if (drawerTab === "notes") return kind === "note";
+    if (drawerTab === "activity") return kind !== "note";
+    return true;
+  });
   const [showAddNote, setShowAddNote] = useState(Boolean(promptNote));
-  const [mobileTab, setMobileTab] = useState<"details" | "notes">("details");
+  const [drawerTab, setDrawerTab] = useState<"details" | "activity" | "notes">(
+    "details",
+  );
+  const { toast } = useToast();
   const [composerKind, setComposerKind] = useState<
     "note" | "follow_up" | "task"
   >("note");
@@ -812,7 +822,7 @@ export function LeadDrawer(props: DrawerProps) {
 
   return (
     // Above Leaflet panes/controls (marker ~600, control ~1000).
-    <div className="fixed inset-0 z-[1100] flex items-stretch justify-center p-0 md:items-center md:p-4 lg:p-6">
+    <div className="fixed inset-0 z-[1100] flex items-stretch justify-end p-0">
       <div
         className="absolute inset-0 bg-ink-950/70 backdrop-blur-sm"
         onClick={requestClose}
@@ -824,10 +834,8 @@ export function LeadDrawer(props: DrawerProps) {
         aria-modal="true"
         aria-labelledby="lead-drawer-title"
         aria-busy={lead.detailLoaded !== true}
-        className={`relative flex w-full flex-col overflow-hidden border-white/10 bg-ink-900 shadow-2xl max-md:h-dvh max-md:border-0 md:animate-float-up md:border ${
-          mode === "info"
-            ? "max-md:max-h-none md:max-h-[min(90dvh,720px)] md:max-w-[67.1rem] md:rounded-xl2"
-            : "max-md:max-h-none md:h-[min(90dvh,860px)] md:max-w-[56rem] md:rounded-xl2"
+        className={`relative flex h-dvh w-full flex-col overflow-hidden border-l border-stroke bg-ink-900 shadow-2xl ${
+          mode === "info" ? "md:max-w-[36rem]" : "md:max-w-[40rem]"
         }`}
       >
 
@@ -977,32 +985,30 @@ export function LeadDrawer(props: DrawerProps) {
         >
           {mode === "info" ? (
             <>
-          <div className="flex shrink-0 gap-1 border-b border-stroke px-3 py-2 sm:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileTab("details")}
-              className={`min-h-11 flex-1 rounded-full px-3 text-sm font-medium ${
-                mobileTab === "details"
-                  ? "bg-aurora-400 text-on-accent"
-                  : "text-mist-300"
-              }`}
-            >
-              Details
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab("notes")}
-              className={`min-h-11 flex-1 rounded-full px-3 text-sm font-medium ${
-                mobileTab === "notes"
-                  ? "bg-aurora-400 text-on-accent"
-                  : "text-mist-300"
-              }`}
-            >
-              Notes & Activity
-            </button>
+          <div className="flex shrink-0 gap-1 border-b border-stroke px-3 py-2">
+            {(
+              [
+                ["details", "Details & Emails"],
+                ["activity", "Activity"],
+                ["notes", "Notes"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setDrawerTab(id)}
+                className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-medium ${
+                  drawerTab === id
+                    ? "bg-ink-800 text-mist-100"
+                    : "text-mist-300 hover:text-mist-100"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <div className="grid min-h-0 flex-1 overflow-hidden sm:grid-cols-[minmax(0,1.25fr)_minmax(15rem,0.9fr)]">
-          <div className={`min-h-0 min-w-0 space-y-6 overflow-y-auto p-4 md:p-6 ${mobileTab === "notes" ? "hidden sm:block" : ""}`}>
+          <div className="grid min-h-0 flex-1 overflow-hidden">
+          <div className={`min-h-0 min-w-0 space-y-6 overflow-y-auto p-4 md:p-6 ${drawerTab !== "details" ? "hidden" : ""}`}>
           {/* CRM Stage picker */}
           <section className="min-w-0">
             <SectionLabel>Sales stage</SectionLabel>
@@ -1129,7 +1135,9 @@ export function LeadDrawer(props: DrawerProps) {
               emails={lead.emails}
               onSave={(next) => {
                 if (next.join("\0") !== lead.emails.join("\0")) {
+                  const primaryChanged = next[0] && next[0] !== lead.emails[0];
                   void props.onUpdateCrm(lead.id, { emails: next });
+                  if (primaryChanged) toast("ok", `Primary email set to ${next[0]}`);
                 }
               }}
             />
@@ -1187,12 +1195,14 @@ export function LeadDrawer(props: DrawerProps) {
           {/* Notes column — grows independently so the left profile stays readable */}
           <aside
             ref={notesPaneRef}
-            className={`flex min-h-0 flex-col border-t border-stroke bg-ink-950/40 sm:border-l sm:border-t-0 ${
-              mobileTab === "details" ? "hidden sm:flex" : ""
+            className={`flex min-h-0 flex-col bg-ink-950/40 ${
+              drawerTab === "details" ? "hidden" : ""
             }`}
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/5 px-4 py-3">
-              <SectionLabel className="mb-0 shrink-0">Notes</SectionLabel>
+              <SectionLabel className="mb-0 shrink-0">
+                {drawerTab === "activity" ? "Activity" : "Notes"}
+              </SectionLabel>
               <div className={noteActionRowClass}>
                   <button
                     type="button"
@@ -1405,15 +1415,15 @@ export function LeadDrawer(props: DrawerProps) {
                   </button>
                 </div>
               ) : null}
-              {followUps.length === 0 && !showAddNote ? (
+              {visibleFollowUps.length === 0 && !showAddNote ? (
                 deletedNote ? null : (
                 <p className="text-xs text-mist-600">
-                  No notes yet.
+                  {drawerTab === "activity" ? "No activity yet." : "No notes yet."}
                 </p>
                 )
               ) : (
                 <JournalEntries
-                  followUps={followUps}
+                  followUps={visibleFollowUps}
                   editingId={editingId}
                   editDate={editDate}
                   editText={editText}
@@ -1829,7 +1839,7 @@ function EmailsEditor({
                 className={EMAIL_ROW_INPUT}
               />
               {rows.length > 1 && i === 0 ? (
-                <span className="shrink-0 rounded-md bg-aurora-400/15 px-2 py-0.5 text-[11px] font-medium text-aurora-300">
+                <span className="shrink-0 rounded-lg bg-aurora-400/15 px-2 py-0.5 text-[11px] font-medium text-aurora-400">
                   Primary
                 </span>
               ) : null}
@@ -1842,7 +1852,7 @@ function EmailsEditor({
                     commit(next);
                   }}
                   disabled={disabled}
-                  className="inline-flex min-h-8 shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-medium text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
+                  className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-stroke px-2 py-0.5 text-[11px] font-medium text-mist-300 transition-colors hover:bg-ink-800 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
                 >
                   Make primary
                 </button>

@@ -1065,6 +1065,7 @@ export class JsonStore implements LeadRepository {
     drafted: number;
     sent: number;
     replied: number;
+    bounced: number;
     closed: number;
   }> {
     const leads = await this.listLeads(boardId ? { boardId } : undefined);
@@ -1079,6 +1080,7 @@ export class JsonStore implements LeadRepository {
     let drafted = 0;
     let sent = 0;
     let replied = 0;
+    let bounced = 0;
     let closed = 0;
     for (const l of leads) {
       if (l.emails.some((e) => e.trim())) withEmail++;
@@ -1094,6 +1096,7 @@ export class JsonStore implements LeadRepository {
       ) {
         replied++;
       }
+      if (rows.some((o) => o.deliveryStatus === "bounced")) bounced++;
     }
     return {
       imported: leads.length,
@@ -1101,6 +1104,7 @@ export class JsonStore implements LeadRepository {
       drafted,
       sent,
       replied,
+      bounced,
       closed,
     };
   }

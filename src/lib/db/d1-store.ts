@@ -2965,6 +2965,7 @@ export class D1Store implements LeadRepository {
     drafted: number;
     sent: number;
     replied: number;
+    bounced: number;
     closed: number;
   }> {
     const where =
@@ -2986,7 +2987,10 @@ export class D1Store implements LeadRepository {
            ) THEN 1 ELSE 0 END) AS sent,
            SUM(CASE WHEN EXISTS (
              SELECT 1 FROM outreach o WHERE o.lead_id = l.id AND o.delivery_status = 'replied'
-           ) OR l.crm_stage = 'in_conversation' THEN 1 ELSE 0 END) AS replied
+           ) OR l.crm_stage = 'in_conversation' THEN 1 ELSE 0 END) AS replied,
+           SUM(CASE WHEN EXISTS (
+             SELECT 1 FROM outreach o WHERE o.lead_id = l.id AND o.delivery_status = 'bounced'
+           ) THEN 1 ELSE 0 END) AS bounced
          FROM leads l ${where}`,
       )
       .bind(...binds)
@@ -2996,6 +3000,7 @@ export class D1Store implements LeadRepository {
         drafted: number;
         sent: number;
         replied: number;
+        bounced: number;
         closed: number;
       }>();
     return {
@@ -3004,6 +3009,7 @@ export class D1Store implements LeadRepository {
       drafted: Number(row?.drafted ?? 0),
       sent: Number(row?.sent ?? 0),
       replied: Number(row?.replied ?? 0),
+      bounced: Number(row?.bounced ?? 0),
       closed: Number(row?.closed ?? 0),
     };
   }

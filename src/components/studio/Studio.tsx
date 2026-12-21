@@ -46,6 +46,7 @@ import {
   type BulkLockKind,
 } from "./board-lock";
 import { SearchPanel, type SearchValues } from "./SearchPanel";
+import { RecentSearchesPanel } from "./RecentSearchesPanel";
 import { LeadTable } from "./LeadTable";
 import { prefetchLeadGeocodes } from "@/lib/geocode-client";
 import { UpgradeModal } from "./UpgradeModal";
@@ -106,7 +107,6 @@ import {
 import { Select } from "@/components/ui/Select";
 import { Modal } from "@/components/ui/Modal";
 import {
-  TypeFilterMenu,
   canonicalCompanyType,
   companyTypeKey,
 } from "./TypeFilterMenu";
@@ -403,6 +403,11 @@ export function Studio() {
   const [pendingSearch, setPendingSearch] = useState<SearchValues | null>(null);
   const [pendingImport, setPendingImport] = useState<ImportLeadRow[] | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [searchSeed, setSearchSeed] = useState<{
+    niche: string;
+    location: string;
+    key: number;
+  } | null>(null);
   const [leadsMoreOpen, setLeadsMoreOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignMode, setAssignMode] = useState<"search" | "import">("search");
@@ -2551,15 +2556,15 @@ export function Studio() {
 
   return (
     <BoardLockUiProvider locked={editLocked} holder={lockHolder} kind={lockKind}>
-    <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pt-8 lg:px-6 lg:pt-8">
+    <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 sm:px-4 lg:px-6">
       <div
-        className={`flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between lg:gap-3 ${
-          phoneHeader ? "mb-2 lg:mb-6" : "mb-0 lg:mb-6"
+        className={`studio-header flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:h-14 lg:gap-3 ${
+          phoneHeader ? "mb-2" : "mb-0"
         }`}
       >
         <div className="hidden min-w-0 flex-1 lg:block">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-[1.75rem] font-semibold tracking-tight lg:text-[2rem]">
+            <h1 className="text-lg font-semibold tracking-tight text-mist-100">
               {view === "dashboard"
                 ? "Dashboard"
                 : view === "boards"
@@ -2621,7 +2626,7 @@ export function Studio() {
             ) : null}
             {editLocked ? <BulkActivityChip holder={lockHolder} kind={lockKind} /> : null}
           </div>
-          <p className="mt-0.5 text-sm text-mist-500">
+          <p className="sr-only">
             {view === "dashboard"
               ? "Overview of leads and activity on this board."
               : view === "boards"
@@ -2704,24 +2709,8 @@ export function Studio() {
               total={board?.leadsTotal ?? 0}
             />
           ) : null}
-          {showLeadSearch && view !== "leads" ? (
+          {showLeadSearch && view !== "leads" && view !== "outreach" ? (
             <div className="hidden min-h-9 items-center justify-end gap-2 lg:flex">
-              {view === "outreach" ? (
-                <TypeFilterMenu
-                  value={outreachTypeFilter}
-                  options={outreachCompanyTypes}
-                  onChange={setOutreachTypeFilter}
-                />
-              ) : null}
-              <CollapsibleLeadSearch
-                value={leadSearch}
-                onChange={setLeadSearch}
-                mode="field"
-              />
-            </div>
-          ) : null}
-          {showLeadSearch && view === "leads" ? (
-            <div className="hidden lg:flex min-h-9 items-center justify-end">
               <CollapsibleLeadSearch
                 value={leadSearch}
                 onChange={setLeadSearch}
@@ -2743,6 +2732,15 @@ export function Studio() {
               >
                 Add task
               </button>
+          ) : null}
+          {view === "board" ? (
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="btn-secondary hidden lg:inline-flex"
+            >
+              Import CSV / Excel
+            </button>
           ) : null}
         </div>
       </div>
@@ -2791,54 +2789,64 @@ export function Studio() {
 
       {/* Search view — always show the full panel */}
       {view === "board" && (
-        <div className="mx-auto mb-8 w-full max-w-3xl">
-          <SearchPanel
-            onSearch={requestSearch}
-            running={running}
-            compact={false}
-            planId={board?.workspace?.planId ?? "free"}
-            findLeadsEnabled={board?.workspace?.findLeadsEnabled !== false}
-            leadsRemaining={
-              board?.workspace?.planId === "insider"
-                ? (board.workspace.firecrawlCreditsRemaining ?? null)
-                : !board?.workspace?.metered
-                  ? null
-                  : Math.max(
-                      0,
-                      board.workspace.leadsLimit - board.workspace.leadsUsed,
-                    )
-            }
-          />
-          {running && <SearchProgress running={running} />}
-          {!canSearchLive && !running && (
-            <p className="mt-3 text-xs text-mist-500">
-              No Firecrawl key — live search is unavailable. Add a key in Settings, or
-              import leads below.
-            </p>
-          )}
-          {!running && (
-            <ImportLeadsPanel
-              onPickFile={async (leads) => {
-                const list = boards.length ? boards : board?.boards ?? [];
-                const preferred =
-                  (filterBoardId && list.some((b) => b.id === filterBoardId)
-                    ? filterBoardId
-                    : null) ?? list[0]?.id ?? null;
-                if (preferred) {
-                  try {
-                    await executeImport(leads, { boardId: preferred });
-                  } catch (e) {
-                    handleError(e);
-                  }
-                  return;
-                }
-                setPendingImport(leads);
-                setPendingSearch(null);
-                setAssignMode("import");
-                setAssignOpen(true);
+        <div className="mb-8 grid w-full grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-6">
+          <div className="min-w-0 lg:col-span-7">
+            <SearchPanel
+              onSearch={requestSearch}
+              running={running}
+              compact={false}
+              planId={board?.workspace?.planId ?? "free"}
+              findLeadsEnabled={board?.workspace?.findLeadsEnabled !== false}
+              seed={searchSeed}
+              leadsRemaining={
+                board?.workspace?.planId === "insider"
+                  ? (board.workspace.firecrawlCreditsRemaining ?? null)
+                  : !board?.workspace?.metered
+                    ? null
+                    : Math.max(
+                        0,
+                        board.workspace.leadsLimit - board.workspace.leadsUsed,
+                      )
+              }
+            />
+            {running && <SearchProgress running={running} />}
+            {!canSearchLive && !running && (
+              <p className="mt-3 text-xs text-mist-500">
+                No Firecrawl key — live search is unavailable. Add a key in Settings, or
+                import a list from the header.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="btn-secondary mt-3 w-full lg:hidden"
+            >
+              Import CSV / Excel
+            </button>
+          </div>
+          <div className="min-w-0 lg:col-span-5">
+            <RecentSearchesPanel
+              boardId={filterBoardId ?? boards[0]?.id ?? null}
+              leads={board?.leads ?? []}
+              onRerun={(run) => {
+                setSearchSeed({
+                  niche: run.niche,
+                  location: run.location ?? "",
+                  key: Date.now(),
+                });
+                requestSearch({
+                  niche: run.niche,
+                  location: run.location ?? "",
+                  senderName: run.senderName ?? "",
+                  searchStrategy: "standard",
+                  offerNotes: run.offerNotes ?? "",
+                  subjectTemplate: "",
+                  autoDraft: true,
+                  maxLeads: 25,
+                });
               }}
             />
-          )}
+          </div>
         </div>
       )}
 
@@ -3014,65 +3022,32 @@ export function Studio() {
               </>
             ) : null}
           </div>
-          <div className="hidden shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 lg:grid">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm text-mist-500">
-                <span className="font-semibold tabular-nums text-mist-200">
-                  {loading ||
-                  leadsHydrating ||
-                  !board ||
-                  leadsFilterPending ||
-                  (hasLeads && !leadsBodyReady)
-                    ? "…"
-                    : filteredLeads.length}
-                </span>
-                {board &&
-                hasLeads &&
-                (pipelineFilter !== "all" || leadSearch.trim()) ? (
-                  <>
-                    {" "}
-                    of{" "}
-                    <span className="font-semibold tabular-nums text-mist-200">
-                      {board.leadsTotal ?? board.leads.length}
-                    </span>
-                  </>
-                ) : null}{" "}
-                leads
-              </p>
-              {board ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void onAddLead()}
-                    disabled={
-                      addingLead || loading || leadsHydrating
-                    }
-                    className="btn-primary"
-                  >
-                    {addingLead ? (
-                      <Spinner className="h-3.5 w-3.5" />
-                    ) : (
-                      <span aria-hidden>+</span>
-                    )}
-                    Add lead
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setImportOpen(true)}
-                    className="btn-secondary"
-                  >
-                    Import
-                  </button>
-                  {hasLeads ? (
-                    <FindEmailsButton
-                      boardId={filterBoardId}
-                      onFinished={() => void refresh()}
-                    />
-                  ) : null}
-                </>
-              ) : null}
+          <div className="hidden shrink-0 items-center gap-2 lg:flex">
+            <div className="min-w-0 flex-1">
+              <CollapsibleLeadSearch
+                value={leadSearch}
+                onChange={setLeadSearch}
+                mode="field"
+              />
             </div>
-            <div className="inline-flex items-center justify-self-start rounded-lg border border-stroke bg-ink-900/60 p-1 text-sm sm:justify-self-center">
+            <Select
+              value={pipelineFilter}
+              onChange={(e) =>
+                setPipelineFilter(
+                  e.target.value === "all" ? "all" : (e.target.value as CrmStage),
+                )
+              }
+              className="min-w-0 py-1.5 text-xs sm:min-w-[9rem]"
+              aria-label="Filter by pipeline stage"
+            >
+              <option value="all">All stages</option>
+              {CRM_STAGE_FILTERS.map((s) => (
+                <option key={s} value={s}>
+                  {crmStageLabel(s)}
+                </option>
+              ))}
+            </Select>
+            <div className="inline-flex items-center rounded-lg border border-stroke bg-ink-900 p-1 text-sm">
               <LayoutToggle active={shownLayoutTab === "table"} onClick={() => selectLayout("table")}>
                 Table
               </LayoutToggle>
@@ -3080,26 +3055,35 @@ export function Studio() {
                 Map
               </LayoutToggle>
             </div>
-            <div className="flex items-center justify-start gap-2 sm:justify-end">
-              {hasLeads ? <ExportButton boardId={filterBoardId} /> : null}
-              <Select
-                value={pipelineFilter}
-                onChange={(e) =>
-                  setPipelineFilter(
-                    e.target.value === "all" ? "all" : (e.target.value as CrmStage),
-                  )
-                }
-                className="min-w-0 py-1.5 text-xs sm:min-w-[9rem]"
-                aria-label="Filter by pipeline stage"
+            {hasLeads ? (
+              <FindEmailsButton
+                boardId={filterBoardId}
+                onFinished={() => void refresh()}
+              />
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="btn-secondary"
+            >
+              Import
+            </button>
+            {hasLeads ? <ExportButton boardId={filterBoardId} /> : null}
+            {board ? (
+              <button
+                type="button"
+                onClick={() => void onAddLead()}
+                disabled={addingLead || loading || leadsHydrating}
+                className="btn-primary"
               >
-                <option value="all">All stages</option>
-                {CRM_STAGE_FILTERS.map((s) => (
-                  <option key={s} value={s}>
-                    {crmStageLabel(s)}
-                  </option>
-                ))}
-              </Select>
-            </div>
+                {addingLead ? (
+                  <Spinner className="h-3.5 w-3.5" />
+                ) : (
+                  <span aria-hidden>+</span>
+                )}
+                Add lead
+              </button>
+            ) : null}
           </div>
           <div className="relative min-h-0 flex-1 overflow-hidden">
             {boardError && !board?.leads.length ? (
@@ -3204,6 +3188,8 @@ export function Studio() {
               typeFilter={outreachTypeFilter}
               typeOptions={outreachCompanyTypes}
               onTypeFilterChange={setOutreachTypeFilter}
+              leadSearch={leadSearch}
+              onLeadSearchChange={setLeadSearch}
               canSendEmail={!!board.capabilities.canSendEmail}
               busyIds={outreachBusyIds}
               backfilling={leadsBackfilling}

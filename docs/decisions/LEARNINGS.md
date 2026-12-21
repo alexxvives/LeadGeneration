@@ -4,6 +4,24 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-21 — Studio Option A QA notes
+- Unlayered `.btn-primary` / `.btn-secondary` set `display: inline-flex`, which
+  beat Tailwind `hidden` / `lg:hidden`. Search showed two Import buttons until
+  those utilities were restored in `globals.css`.
+- Desktop sidebar `nav` needs `min-h-0` or extra items paint over the account
+  card. Collapse control must not share the logo link’s hit box.
+- Demo Find leads reuses the same domains, so a second smoke run on a dirty
+  JSON store reports `leadCount: 0` after workspace dedupe. Re-seed before smoke.
+- `next build` while `next dev` is running can leave `.next` missing chunks
+  (`Cannot find module './5611.js'`). Restart the dev server after a production
+  build.
+
+### 2026-12-21 — Outreach `?` overlapped Re-draft all
+- The shortcuts trigger was `absolute right-0 top-0` on the Outreach column,
+  so it sat on the same band as the right-aligned Re-draft all button.
+  Shortcuts now live in the composer footer next to Skip. Toolbars use flex
+  + gap, never absolute overlays.
+
 ### 2026-12-20 — Studio polish uses shared control tokens
 - Pill CTAs with hover-scale made every view feel like a marketing page.
   Studio actions now use `btn-primary` / `btn-secondary` / `btn-ghost`

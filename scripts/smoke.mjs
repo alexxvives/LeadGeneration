@@ -37,13 +37,16 @@ async function main() {
   console.log(`Smoke testing ${BASE}\n`);
 
   console.log("1. Create + run a search");
+  const boards = await json("/api/boards");
+  const boardId = boards.body.boards?.[0]?.id;
   const run = await json("/api/runs", {
     method: "POST",
     body: JSON.stringify({
-      niche: "smoke-test roofers",
+      niche: `smoke-test roofers ${Date.now()}`,
       location: "Denver, CO",
       offerNotes: "We build lead-capture landing pages.",
       demo: true,
+      boardId,
     }),
   });
   check("run created (201)", run.status === 201, `got ${run.status}`);
@@ -58,13 +61,29 @@ async function main() {
   const lead = board.body.leads.find((l) => l.emails.length > 0) || board.body.leads[0];
   check("found a lead", !!lead);
 
+  // Seed/demo addresses use example.com, which send hygiene rejects.
+  const sendable = "hello@cedar-dental.mail";
+  const patched = await json(`/api/leads/${lead.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ emails: [sendable] }),
+  });
+  check("lead email is sendable", patched.status === 200, `got ${patched.status}`);
+
   console.log("3. Draft outreach");
   const draft = await json("/api/outreach", {
     method: "POST",
     body: JSON.stringify({ leadId: lead.id }),
   });
-  check("draft created", draft.status === 201 && draft.body.outreach?.status === "draft");
-  const outreachId = draft.body.outreach.id;
+  check("draft created", draft.status === 201 && draft.body.outreach?.status === "draft", JSON.stringify(draft.body));
+  const outreachId = draft.body.outreach?.id;
+  if (!outreachId) {
+    console.log(`\n${passed} passed, ${failed} failed`);
+    process.exit(1);
+  }
+  await json(`/api/outreach/${outreachId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ toEmail: sendable }),
+  });
 
   console.log("4. Send from draft");
   const send = await json("/api/send", {

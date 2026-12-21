@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Space_Grotesk, Syne } from "next/font/google";
+import { Fraunces, Inter, Space_Grotesk, Syne } from "next/font/google";
 import { Providers } from "@/components/Providers";
 import { DEFAULT_STUDIO_THEME, THEME_STORAGE_KEY } from "@/lib/theme";
 import "./globals.css";
@@ -24,6 +24,13 @@ const syne = Syne({
   weight: ["600", "700"],
 });
 
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+  weight: ["400", "500", "600"],
+});
+
 export const metadata: Metadata = {
   title: "HERMES mail — Find, draft, deliver",
   applicationName: "Hermes mail",
@@ -46,7 +53,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#050505",
+  themeColor: "#0B0C0E",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -82,7 +89,7 @@ export default function RootLayout({
       lang="en"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${fraunces.variable} ${spaceGrotesk.variable} ${syne.variable}`}
+      className={`${fraunces.variable} ${spaceGrotesk.variable} ${syne.variable} ${inter.variable}`}
     >
       <head>
         <meta name="apple-mobile-web-app-capable" content="yes" />

@@ -66,10 +66,10 @@ it, or amend this constitution first (with reasoning recorded in
 
 ## Article IV — UX & brand
 
-1. **Brand direction is fixed:** ink night-sky base, aurora teal/green + amber
-   accents, Fraunces (display) + Space Grotesk (UI). **No purple-on-white, no
-   cream+terracotta.** New UI must fit this system (use the CSS variables/
-   utilities in `globals.css`).
+1. **Brand direction is fixed:** Option A warm-neutral canvas, deep indigo
+   primary actions, Inter inside the studio. Semantic emerald / amber / rose
+   are status-only. See ADR 0046. New UI must fit this system (use the CSS
+   variables/utilities in `globals.css`).
 2. Prefer visual, scannable interfaces (board/cards, table option) over dense
    dashboard chrome. Motion is intentional and minimal (2–3 cues).
 3. Every state has a designed empty/loading/error view. Mobile must remain usable.

@@ -57,15 +57,16 @@ Search  →  Enrich  →  Draft  →  Send
   `/app` → `/?signin=1&callbackUrl=/app`.
 - **`/app` Studio** — the core app (behind login when auth is enforced). Nav
   destinations: **Dashboard · Search · Leads · Pipeline · Conversations · Outreach · Tasks · Calendar · Collaborators · Boards · Runs**.
-  At **`lg+`** these live in the left sidebar; the board filter sits above the
-  account card. **Below `lg`** the sidebar is hidden — a top bar opens a
-  labeled overlay (ADR 0037) and the board pill sits in that bar. Settings
-  is a labeled overlay row above the account card (logout icon on that
-  card, same as `lg+`) — not a top-bar gear. Settings follows the board
-  selected in the sidebar (pitch, From/keys, mailbox pool, Test Send).
+  At **`lg+`** these live in a 220px left sidebar; the board switcher sits at
+  the top with a color dot per board. **Below `lg`** the sidebar is hidden — a
+  top bar opens a labeled overlay (ADR 0037) and the board pill sits in that
+  bar. Settings is in the Board nav group and the overlay. Settings follows
+  the board selected in the sidebar and is split into Pitch & Test Send,
+  Sending & Mailboxes, Team, and Agent API Keys.
   **Platform admins** get a slim
   ops nav (**Dashboard · Users**) plus an Admin tools card on Settings.
-  Studio chrome uses 8px controls and 12px cards. Each view keeps one
+  Studio chrome uses Inter, warm-neutral surfaces, indigo primary actions,
+  8px controls, and 12px cards (ADR 0046). Each view keeps one
   primary action (`btn-primary`); secondary actions stay outline or ghost.
   Views use `?view=`:
 
@@ -75,8 +76,9 @@ Search  →  Enrich  →  Draft  →  Send
     Settings). There is no second board dropdown on this view. Admins see the
     **platform** dashboard (`?view=admin`) instead.
 
-  - **Search** (default / no `?view=`) — always-expanded search form + CSV/Excel
-    import. Niche is required; location is optional (type free-text or pick a
+  - **Search** (default / no `?view=`) — two-column workspace: search builder
+    plus Recent searches. CSV/Excel import opens from the header. Niche is
+    required; location is optional (type free-text or pick a
     suggestion). If the sidebar already has a board, Find leads / Import skip
     the board picker and land there; the picker still opens when the workspace
     has no boards yet (create one). Import dedupes by **company

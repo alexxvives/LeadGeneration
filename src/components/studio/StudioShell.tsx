@@ -55,6 +55,8 @@ import {
   type IconMotionHandle,
 } from "@/components/lucide-animated/hover";
 import { useQuotaHint } from "./quota-hint";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { MessagesSquareIcon } from "@/components/lucide-animated/messages-square";
 
 const SIDEBAR_COLLAPSED_KEY = "hermes_sidebar_collapsed";
 
@@ -552,7 +554,7 @@ export function StudioShell({
     }[];
   }[] = [
     {
-      label: "Overview",
+      label: "Pipeline",
       items: [
         {
           href: "/app?view=dashboard",
@@ -560,11 +562,6 @@ export function StudioShell({
           icon: LayoutGridIcon,
           active: onApp && displayView === "dashboard",
         },
-      ],
-    },
-    {
-      label: "Find",
-      items: [
         {
           href: "/app",
           label: "Search",
@@ -577,22 +574,51 @@ export function StudioShell({
           icon: UsersIcon,
           active: onApp && displayView === "leads",
         },
-      ],
-    },
-    {
-      label: "Engage",
-      items: [
         {
           href: "/app?view=pipeline",
-          label: "Pipeline",
+          label: "Kanban",
           icon: FolderKanbanIcon,
           active: onApp && displayView === "pipeline",
         },
+      ],
+    },
+    {
+      label: "Outreach",
+      items: [
         {
           href: "/app?view=outreach",
           label: "Outreach",
           icon: MailboxIcon,
           active: onApp && displayView === "outreach",
+        },
+        {
+          href: "/app?view=conversations",
+          label: "Conversations",
+          icon: MessagesSquareIcon,
+          active: onApp && displayView === "conversations",
+        },
+        {
+          href: "/app?view=calendar",
+          label: "Calendar",
+          icon: CalendarDaysIcon,
+          active: onApp && displayView === "calendar",
+        },
+      ],
+    },
+    {
+      label: "Board",
+      items: [
+        {
+          href: "/app/settings",
+          label: "Settings",
+          icon: SettingsIcon,
+          active: settingsActive,
+        },
+        {
+          href: "/app?view=boards",
+          label: "Boards",
+          icon: LayersIcon,
+          active: onApp && displayView === "boards",
         },
         {
           href: "/app?view=tasks",
@@ -601,27 +627,10 @@ export function StudioShell({
           active: onApp && displayView === "tasks",
         },
         {
-          href: "/app?view=calendar",
-          label: "Calendar",
-          icon: CalendarDaysIcon,
-          active: onApp && displayView === "calendar",
-        },
-        {
           href: "/app?view=contacts",
           label: "Collaborators",
           icon: ContactIcon,
           active: onApp && displayView === "contacts",
-        },
-      ],
-    },
-    {
-      label: "Organize",
-      items: [
-        {
-          href: "/app?view=boards",
-          label: "Boards",
-          icon: LayersIcon,
-          active: onApp && displayView === "boards",
         },
         {
           href: "/app?view=runs",
@@ -698,10 +707,8 @@ export function StudioShell({
     ));
 
   return (
-    <div className="studio-root relative flex h-dvh flex-col overflow-hidden lg:flex-row">
-      <div className="pointer-events-none fixed inset-0 -z-10 aurora-glow opacity-40" />
-
-      <header className="sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-stroke bg-ink-950/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
+    <div className="studio-root relative flex h-dvh flex-col overflow-hidden bg-ink-950 lg:flex-row">
+      <header className="sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-stroke bg-ink-950 px-2 pt-[env(safe-area-inset-top)] lg:hidden">
         <button
           type="button"
           aria-expanded={navOpen}
@@ -721,7 +728,7 @@ export function StudioShell({
           )}
         </button>
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <p className="flex min-w-0 flex-1 items-center gap-0.5 font-display text-lg font-semibold tracking-tight text-mist-100">
+          <p className="flex min-w-0 flex-1 items-center gap-0.5 text-base font-semibold tracking-tight text-mist-100">
             <span className="truncate">{viewTitle}</span>
             <span id="studio-phone-live" className="inline-flex shrink-0" />
           </p>
@@ -741,8 +748,8 @@ export function StudioShell({
       </header>
 
       <aside
-        className={`sticky top-0 z-30 hidden h-dvh shrink-0 flex-col border-r border-stroke bg-ink-950/90 py-3 backdrop-blur-xl transition-[width] duration-200 ease-out lg:flex ${
-          wide ? "relative w-[16.5rem] px-3" : "relative w-16"
+        className={`sticky top-0 z-30 hidden h-dvh shrink-0 flex-col border-r border-stroke bg-ink-950 py-3 transition-[width] duration-200 ease-out lg:flex ${
+          wide ? "relative w-[220px] px-3" : "relative w-16"
         }`}
       >
         {wide ? (
@@ -750,21 +757,21 @@ export function StudioShell({
             label="Collapse sidebar"
             icon={ChevronLeftIcon}
             onClick={toggleSidebarCollapsed}
-            className="absolute right-2 top-3 z-10 inline-flex rounded-lg p-1.5 text-mist-500 transition-colors hover:bg-white/5 hover:text-mist-100"
+            className="absolute right-2 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg text-mist-500 transition-colors hover:bg-white/5 hover:text-mist-100"
           />
         ) : (
           <MotionIconControl
             label="Expand sidebar"
             icon={ChevronRightIcon}
             onClick={toggleSidebarCollapsed}
-            className="mb-3 inline-flex items-center justify-center self-center rounded-lg p-1.5 text-mist-500 transition-colors hover:bg-white/5 hover:text-mist-100"
+            className="mb-3 inline-flex h-10 w-10 items-center justify-center self-center rounded-lg text-mist-500 transition-colors hover:bg-white/5 hover:text-mist-100"
           />
         )}
 
         <Link
           href="/"
           className={`mb-3 flex px-1 transition-opacity hover:opacity-80 ${
-            wide ? "justify-start pr-8" : "justify-center"
+            wide ? "max-w-[calc(100%-2.75rem)] justify-start" : "justify-center"
           }`}
         >
           {wide ? (
@@ -774,28 +781,32 @@ export function StudioShell({
           )}
         </Link>
 
-        <nav className="flex flex-1 flex-col gap-3 overflow-y-auto">
+        {showBoardChrome ? (
+          <div className={wide ? "mb-3" : "mb-3 flex justify-center"}>
+            {wide ? (
+              <BoardPicker
+                boards={boards}
+                activeBoardId={activeBoardId}
+                onChange={setBoardFilter}
+              />
+            ) : (
+              <MobileBoardButton
+                boards={boards}
+                activeBoardId={activeBoardId}
+                onChange={setBoardFilter}
+              />
+            )}
+          </div>
+        ) : null}
+
+        <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           {renderNavItems("rail")}
         </nav>
 
         <div className="mt-auto border-t border-stroke pt-3">
-          {showBoardChrome ? (
-            <div className={wide ? "mb-2" : "mb-2 flex justify-center"}>
-              {wide ? (
-                <BoardPicker
-                  boards={boards}
-                  activeBoardId={activeBoardId}
-                  onChange={setBoardFilter}
-                />
-              ) : (
-                <MobileBoardButton
-                  boards={boards}
-                  activeBoardId={activeBoardId}
-                  onChange={setBoardFilter}
-                />
-              )}
-            </div>
-          ) : null}
+          <div className={`mb-2 ${wide ? "" : "flex justify-center"}`}>
+            <ThemeToggle />
+          </div>
 
           {wide ? (
             <Link
@@ -847,7 +858,7 @@ export function StudioShell({
                       e.stopPropagation();
                       setAuthOpen(true);
                     }}
-                    className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-aurora-300 transition-colors hover:bg-aurora-400/10"
+                    className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-aurora-300 transition-colors hover:bg-aurora-400/10"
                   >
                     Sign in
                   </button>
@@ -920,22 +931,25 @@ export function StudioShell({
           <h2 id={navTitleId} className="sr-only">
             Studio navigation
           </h2>
+          {showBoardChrome ? (
+            <div className="mb-3">
+              <BoardPicker
+                boards={boards}
+                activeBoardId={activeBoardId}
+                onChange={(id) => {
+                  setBoardFilter(id);
+                  closeNav();
+                }}
+              />
+            </div>
+          ) : null}
           <nav className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain pb-3 [mask-image:linear-gradient(to_bottom,transparent,#000_0.75rem,#000_calc(100%-1.25rem),transparent)]">
             {renderNavItems("sheet")}
           </nav>
           <div className="mt-2 shrink-0 border-t border-stroke pt-2">
-            {showBoardChrome ? (
-              <div className="mb-2">
-                <BoardPicker
-                  boards={boards}
-                  activeBoardId={activeBoardId}
-                  onChange={(id) => {
-                    setBoardFilter(id);
-                    closeNav();
-                  }}
-                />
-              </div>
-            ) : null}
+            <div className="mb-2">
+              <ThemeToggle />
+            </div>
             <div className="mb-2">
               <StudioNavLink
                 href="/app/settings"
@@ -994,7 +1008,7 @@ export function StudioShell({
                       closeNav();
                       setAuthOpen(true);
                     }}
-                    className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-aurora-300 transition-colors hover:bg-aurora-400/10"
+                    className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-aurora-300 transition-colors hover:bg-aurora-400/10"
                   >
                     Sign in
                   </button>

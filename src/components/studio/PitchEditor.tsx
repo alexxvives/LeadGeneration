@@ -228,7 +228,7 @@ function ToolbarBtn({
       aria-label={label}
       disabled={disabled}
       onMouseDown={onMouseDown}
-      className="inline-flex h-7 min-w-[1.75rem] items-center justify-center rounded-md px-2 text-mist-300 transition-colors hover:bg-white/5 hover:text-mist-100 disabled:opacity-40"
+      className="inline-flex h-10 min-w-10 items-center justify-center rounded-lg px-2 text-mist-300 transition-colors hover:bg-white/5 hover:text-mist-100 disabled:opacity-40"
     >
       {children}
     </button>

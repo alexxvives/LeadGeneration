@@ -9,25 +9,27 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2026-12-20 (Europe/Madrid)
+## ⏱️ Status — updated 2026-12-21 (Europe/Madrid)
 
-**Feature:** Studio UI/UX polish. Branch `cursor/studio-ui-polish-21f8`.
-**Do not deploy** until the PR is reviewed. Verify: `tsc --noEmit`,
-`npm run lint`, `npm test`, `npm run build`.
+**Feature:** Studio Option A redesign (warm neutral + deep indigo). Branch
+`cursor/studio-option-a-redesign-b799`. **Do not deploy** until the PR is
+reviewed. Verify: `tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`,
+`npm run smoke` (re-seed first), collision audit
+`BASE=http://localhost:3000 node scripts/studio-collision-audit.mjs`.
 
-- Shared studio tokens: 8px controls, 12px cards, `btn-primary` /
-  `btn-secondary` / `btn-ghost`, `studio-surface`, tabular nums.
-- One primary CTA per view. Leads: Add lead is primary; Import / Find emails /
-  Export stay secondary. Search: Find leads is primary; Import is secondary.
-- Dashboard KPIs are 2-col on phone. Settings title matches studio headers and
-  hides the duplicate phone heading. Outreach composer uses a To pill and a
-  quieter Send footer.
+- Tokens: light `#FAF9F7` / indigo `#4F46E5`; dark `#0B0C0E` / `#6366F1`.
+  Studio font is Inter. ADR 0046 amends constitution Art. IV.1.
+- Shell: 220px sidebar, board switcher at top with color dots, grouped nav
+  (Pipeline / Outreach / Board). 56px view headers.
+- Search is a 7/5 workspace with Recent searches; scraper debug copy is gone.
+- Outreach: no absolute `?`; 320px queue; hairline From/To/Subject; Skip + `?`
+  in the composer footer.
+- Settings: four tabs. Segment template UI removed; stored templates remain.
 - Guardrails unchanged: board-synced Dashboard/Settings, Make primary,
-  Test Send `TEST`, outreach shortcuts, demo `.example.com` hygiene.
+  Test Send `TEST`, outreach shortcuts, CSV import, Agent API keys.
 
-**Previously shipped:** Dashboard follows the sidebar board; Make primary
-persists; Settings follows the sidebar board (PR #4 / #5). Wave 3 product,
-Wave 2 chrome, Wave 1 security.
+**Previously shipped:** Studio chrome polish (PR #6). Dashboard/Settings follow
+the sidebar board; Make primary persists (PR #4 / #5).
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

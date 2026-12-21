@@ -6,7 +6,6 @@ import type { ContactMethod, CrmStage, LeadWithOutreach } from "@/lib/types";
 import { CrmStagePill, StatusPill, crmStageLabel } from "@/components/ui";
 
 import { CheckIcon, MailIcon, PhoneIcon, TrashIcon, XIcon } from "@/components/icons";
-import { displayWebsite } from "@/lib/website";
 import { shortLocation } from "@/lib/format-location";
 import { useLeadColumnState } from "@/components/studio/LeadColumnsMenu";
 import { BulkLockable, useBoardLockUi } from "@/components/studio/board-lock";
@@ -30,8 +29,8 @@ const STAGE_ORDER: Record<CrmStage, number> = {
   not_interested: 4,
 };
 
-/** Approx row height (py-3 + two-line company/contact). */
-const ROW_ESTIMATE_PX = 56;
+/** 44px scan rows — company + primary email stay on one line. */
+const ROW_ESTIMATE_PX = 44;
 
 type SortKey = "company" | "location" | "contact" | "status" | "companyType" | "created" | "fit";
 
@@ -315,7 +314,7 @@ export function LeadTable({
           <thead className="sticky top-0 z-10 bg-ink-900/95 backdrop-blur-sm">
             <tr className="border-b border-stroke text-left text-xs text-mist-500">
               {canDelete ? (
-                <th className="w-10 px-3 py-3">
+                <th className="w-10 px-3 py-2">
                     <input
                       type="checkbox"
                       checked={allSelected}
@@ -332,7 +331,7 @@ export function LeadTable({
                     />
                 </th>
               ) : null}
-              <th className="px-5 py-3 font-medium">
+              <th className="px-5 py-2 font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort("company")}
@@ -341,7 +340,7 @@ export function LeadTable({
                   Company{sortMark("company")}
                 </button>
               </th>
-              <th className="hidden px-5 py-3 font-medium xl:table-cell">
+              <th className="hidden px-5 py-2 font-medium xl:table-cell">
                 <button
                   type="button"
                   onClick={() => toggleSort("companyType")}
@@ -350,7 +349,7 @@ export function LeadTable({
                   Type{sortMark("companyType")}
                 </button>
               </th>
-              <th className="px-5 py-3 font-medium">
+              <th className="px-5 py-2 font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort("location")}
@@ -359,7 +358,7 @@ export function LeadTable({
                   Location{sortMark("location")}
                 </button>
               </th>
-              <th className="hidden w-[18%] px-5 py-3 font-medium lg:table-cell">
+              <th className="hidden w-[18%] px-5 py-2 font-medium lg:table-cell">
                 <button
                   type="button"
                   onClick={() => toggleSort("contact")}
@@ -368,7 +367,7 @@ export function LeadTable({
                   Contact{sortMark("contact")}
                 </button>
               </th>
-              <th className="relative px-5 py-3 font-medium">
+              <th className="relative px-5 py-2 font-medium">
                 <div ref={pipelineMenuRef} className="relative inline-block">
                   <button
                     type="button"
@@ -452,10 +451,10 @@ export function LeadTable({
                   ) : null}
                 </div>
               </th>
-              <th className="px-5 py-3 font-medium">
+              <th className="px-5 py-2 font-medium">
                 Status
               </th>
-              <th className="w-[4.5rem] px-3 py-3 text-right font-medium">
+              <th className="w-[4.5rem] px-3 py-2 text-right font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort("fit")}
@@ -465,10 +464,10 @@ export function LeadTable({
                 </button>
               </th>
               {showNotes ? (
-                <th className="px-5 py-3 font-medium">Notes</th>
+                <th className="px-5 py-2 font-medium">Notes</th>
               ) : null}
               {visibleCustom.map((c) => (
-                <th key={c.id} className="px-5 py-3 font-medium">
+                <th key={c.id} className="px-5 py-2 font-medium">
                   {c.name}
                 </th>
               ))}
@@ -485,7 +484,6 @@ export function LeadTable({
             ) : null}
             {virtualRows.map((virtualRow) => {
               const l = sortedLeads[virtualRow.index];
-              const domain = displayWebsite(l.website);
               const loc = shortLocation(l.location) ?? "—";
               const stage = l.crmStage ?? "new";
               const fields = l.customFields ?? {};
@@ -501,7 +499,7 @@ export function LeadTable({
                 >
                   {canDelete ? (
                     <td
-                      className="px-3 py-3"
+                      className="px-3 py-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                         <input
@@ -515,78 +513,45 @@ export function LeadTable({
                         />
                     </td>
                   ) : null}
-                  <td className="w-[22%] max-w-none px-5 py-3">
+                  <td className="h-11 w-[28%] max-w-none px-5 py-2">
                     <p className="truncate font-medium text-mist-100" title={l.company}>
                       {l.company}
                     </p>
-                    {domain && (
-                      <p className="truncate text-xs text-mist-500" title={domain}>
-                        {domain}
-                      </p>
-                    )}
                   </td>
                   <td
-                    className="hidden min-w-[7rem] max-w-[11rem] px-3 py-3 sm:px-5 xl:table-cell"
+                    className="hidden min-w-[5rem] max-w-[7rem] px-3 py-2 sm:px-5 xl:table-cell"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <span className="truncate text-xs text-mist-300" title={l.companyType ?? undefined}>
                       {l.companyType?.trim() || "—"}
                     </span>
                   </td>
-                  <td className="min-w-[8rem] max-w-[14rem] px-3 py-3 text-mist-300 sm:px-5">
+                  <td className="min-w-[8rem] max-w-[14rem] px-3 py-2 text-mist-300 sm:px-5">
                     <span className="line-clamp-1" title={l.location ?? undefined}>
                       {loc}
                     </span>
                   </td>
-                  <td className="hidden w-[18%] overflow-hidden px-3 py-3 sm:px-5 lg:table-cell">
-                    {/* Tablet: icon + counts. Laptop+: primary email / phone. */}
-                    <div className="flex items-center gap-2.5 text-xs lg:hidden">
-                      <span
-                        className={`inline-flex items-center gap-1 tabular-nums ${
-                          l.emails.length ? "text-aurora-300" : "text-mist-500"
-                        }`}
-                        title={l.emails.join(", ") || "No email"}
-                      >
-                        <MailIcon className="h-3.5 w-3.5 shrink-0" />
-                        {l.emails.length || "—"}
+                  <td className="hidden w-[24%] overflow-hidden px-3 py-2 sm:px-5 lg:table-cell">
+                    <span
+                      className={`flex min-w-0 items-center gap-1 text-xs ${
+                        l.emails.length ? "font-medium text-mist-100" : "text-mist-500"
+                      }`}
+                    >
+                      <MailIcon className="h-3.5 w-3.5 shrink-0 text-aurora-400" />
+                      <span className="truncate" title={l.emails.join(", ") || undefined}>
+                        {l.emails[0] ?? "—"}
                       </span>
-                      <span
-                        className={`inline-flex items-center gap-1 tabular-nums ${
-                          l.phones.length ? "text-mist-300" : "text-mist-500"
-                        }`}
-                        title={l.phones[0] ?? "No phone"}
-                      >
-                        <PhoneIcon className="h-3.5 w-3.5 shrink-0" />
-                        {l.phones.length || "—"}
-                      </span>
-                    </div>
-                    <div className="hidden min-w-0 max-w-full flex-col gap-1 text-xs lg:flex">
-                      <span
-                        className={`flex min-w-0 items-center gap-1 ${
-                          l.emails.length ? "text-aurora-300" : "text-mist-500"
-                        }`}
-                      >
-                        <MailIcon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate" title={l.emails.join(", ") || undefined}>
-                          {l.emails[0] ?? "—"}
+                      {l.emails[0] ? (
+                        <span className="shrink-0 rounded-lg bg-aurora-400/15 px-1.5 py-0.5 text-[10px] font-medium text-aurora-400">
+                          Primary
                         </span>
-                        {l.emails.length > 1 ? (
-                          <span className="shrink-0 text-mist-500">+{l.emails.length - 1}</span>
-                        ) : null}
-                      </span>
-                      <span
-                        className={`flex min-w-0 items-center gap-1 ${
-                          l.phones.length ? "text-mist-300" : "text-mist-500"
-                        }`}
-                      >
-                        <PhoneIcon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate" title={l.phones[0] ?? undefined}>
-                          {l.phones[0] ?? "—"}
-                        </span>
-                      </span>
-                    </div>
+                      ) : null}
+                      {l.emails.length > 1 ? (
+                        <span className="shrink-0 text-mist-500">+{l.emails.length - 1}</span>
+                      ) : null}
+                    </span>
                   </td>
-                  <td className="relative px-5 py-3 whitespace-nowrap">
+                  <td className="relative px-5 py-2 whitespace-nowrap">
                     {onMoveStage ? (
                         <div
                           ref={openId === l.id ? menuRef : undefined}
@@ -640,17 +605,17 @@ export function LeadTable({
                       <CrmStagePill stage={stage} />
                     )}
                   </td>
-                  <td className="px-5 py-3 whitespace-nowrap">
+                  <td className="px-5 py-2 whitespace-nowrap">
                     <StatusPill
                       status={l.outreach?.status ?? l.status}
                     />
                   </td>
-                  <td className="px-3 py-3 text-right tabular-nums text-mist-200">
+                  <td className="px-3 py-2 text-right tabular-nums text-mist-200">
                     {l.fitScore}
                   </td>
                   {showNotes ? (
                     <td
-                      className="max-w-[12rem] px-5 py-3"
+                      className="max-w-[12rem] px-5 py-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                         <DraftCellInput
@@ -667,7 +632,7 @@ export function LeadTable({
                   {visibleCustom.map((c) => (
                     <td
                       key={c.id}
-                      className="px-5 py-3"
+                      className="px-5 py-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {c.type === "select" ? (
