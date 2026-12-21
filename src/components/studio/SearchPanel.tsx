@@ -50,14 +50,14 @@ const STRATEGIES: {
     label: "Standard",
     summary: "Up to N companies — email optional.",
     detail:
-      "Scrapes the landing header/footer first; only if no email, tries /contacto then /contact. Keeps phone, address, and category even without email. Stops at N leads.",
+      "Keeps phone, address, and category even when no email is found. Stops at N leads.",
   },
   {
     id: "complete",
     label: "Complete",
     summary: "Keep going until N leads have an email.",
     detail:
-      "Same scrape path. Companies without email are still kept, but the run continues until N emails are found — so you may get more than N leads total.",
+      "Companies without email are still kept, and the run continues until N emails are found — so you may get more than N leads.",
   },
 ];
 
