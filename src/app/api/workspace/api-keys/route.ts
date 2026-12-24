@@ -10,7 +10,7 @@ import { API_KEY_SCOPES } from "@/lib/api-keys";
 
 const CreateBody = z.object({
   name: z.string().trim().min(1).max(80),
-  scopes: z.array(z.string()).min(1).max(8),
+  scopes: z.array(z.string()).min(1).max(16),
 });
 
 export async function GET() {

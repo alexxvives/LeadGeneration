@@ -287,7 +287,11 @@ Search  →  Enrich  →  Draft  →  Send
   written; preview may translate for display; Test Send uses `TEST` as the
   company), **Sending & Mailboxes** (Easy path: Resend/Maileroo/SMTP + DNS
   health + mailbox pool), **Team** (invite collaborators to the active
-  board), and **Agent API Keys** (no send scope). Easy **From + provider
+  board), and **Agent API Keys** (no send scope). The same tab shows the
+  MCP endpoint `https://leadgeneration.alexxvives.workers.dev/api/mcp` and
+  the `Authorization: Bearer <your-api-key>` header. MCP can list boards,
+  edit leads, save drafts, and run the email finder — it cannot send.
+  Easy **From + provider
   keys are per outreach profile**. Segment templates and follow-up sequence
   stay in stored profile data; the unused Settings editor for them is gone.
   Plan/usage, Resources (Getting started wizard, How it works, Plans), and

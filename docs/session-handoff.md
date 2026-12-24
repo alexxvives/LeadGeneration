@@ -9,27 +9,24 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2026-12-21 (Europe/Madrid)
+## ⏱️ Status — updated 2026-12-24 (Europe/Madrid)
 
-**Feature:** Studio layout refinements. Branch `cursor/studio-layout-refinements-5bdd`.
+**Feature:** Stateless Hermes MCP server. Branch `cursor/hermes-mcp-server-e2a1`.
 **Do not deploy** until the PR is reviewed. Verify: `tsc --noEmit`,
 `npm run lint`, `npm test`, `npm run build`.
 
-- Search form and import cards span the studio content width.
-- Leads: Add lead and Export Excel sit beside the title. Import and Find
-  emails are gone from the Leads toolbar (Import stays on Search; `/find-emails`
-  stays). All stages sits immediately left of Search.
-- Outreach: From chip and Lead history / History are gone. Composer footer
-  centers Send and next; `?` stays on the left. Next is removed from that footer.
-- Studio page titles have no subtitles. Settings Admin tools card is gone
-  (sidebar ADMIN links remain).
-- Guardrails unchanged: Settings 4-tab menu, board-synced Dashboard/Settings,
-  Outreach All / Email / Phone, email-only widened To contact list, Leads
-  table without Fit, Make primary, Test Send `TEST`, outreach shortcuts.
+- `POST /api/mcp` is Streamable HTTP JSON-RPC (`initialize`, `ping`,
+  `tools/list`, `tools/call`). Auth is `Authorization: Bearer hm_…`.
+- Tools cover boards, leads, drafts, pitch templates, finder, runs, tasks,
+  conversations, mailbox health, and metrics. No send / drain tool.
+- New key scopes: `boards:write`, `outreach:write`, `tasks:write`. Older
+  `leads:write` keys still work for those mutations.
+- Settings → Agent API Keys shows the copyable MCP URL and header format.
 
-**Previously shipped:** Studio chrome polish (PR #6). Dashboard follows the
-sidebar board; Make primary persists; Settings follows the sidebar board
-(PR #4 / #5). Wave 3 product, Wave 2 chrome, Wave 1 security.
+**Previously shipped:** Studio layout refinements (PR #9). Studio chrome
+polish (PR #6). Dashboard follows the sidebar board; Make primary persists;
+Settings follows the sidebar board (PR #4 / #5). Wave 3 product, Wave 2
+chrome, Wave 1 security.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

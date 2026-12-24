@@ -1,0 +1,1508 @@
+/**
+ * Hermes MCP tools. Every mutation goes through service helpers; every
+ * query is scoped to the API key workspace. No tool sends email.
+ */
+import { z } from "zod";
+import {
+  keyHasScopeOrLegacy,
+  type ApiKeyScope,
+  type WorkspaceApiKey,
+} from "@/lib/api-keys";
+import { MAX_LEAD_EMAILS, sanitizeEmailList } from "@/lib/email/address";
+import { madridDay, effectiveCap, mailboxKind } from "@/lib/email/mailbox-pool";
+import { mailboxIsPaused } from "@/lib/email/circuit-breaker";
+import {
+  resolveProfileSendSettings,
+  toPublicProfileSendSettings,
+} from "@/lib/email/profile-send-settings";
+import { crawlForEmails } from "@/lib/email-finder/crawl";
+import {
+  DEFAULT_BATCH,
+  runFindEmailsBatch,
+} from "@/lib/email-finder/batch";
+import { newId, nowIso } from "@/lib/id";
+import {
+  bulkUpdateLeads,
+  createBoard,
+  createTask,
+  deleteLead,
+  draftOutreach,
+  editOutreach,
+  getLeadWithOutreach,
+  importLeads,
+  listTasks,
+  updateBoard,
+  updateLeadCrm,
+  updateTask,
+  updateWorkspaceEmailSettings,
+  type Ctx,
+} from "@/lib/service";
+import {
+  pitchForLang,
+  profileFromWorkspaceJson,
+  resolveSignature,
+  subjectForLang,
+  type OutreachProfile,
+} from "@/lib/sender-profile";
+import type {
+  CrmStage,
+  Lead,
+  LeadStatus,
+  Outreach,
+  TaskStatus,
+} from "@/lib/types";
+import { normalizeCrmStage } from "@/lib/types";
+import { stripSecrets } from "./sanitize";
+import type { McpToolContext, McpToolDefinition, McpToolResult } from "./types";
+
+const CRM_STAGES = [
+  "new",
+  "contacted",
+  "in_conversation",
+  "closed",
+  "not_interested",
+] as const;
+
+const LEAD_STATUSES = [
+  "new",
+  "queued",
+  "approved",
+  "sent",
+  "rejected",
+  "failed",
+] as const;
+
+const TASK_STATUSES = ["todo", "in_progress", "ongoing", "completed"] as const;
+
+const LANGS = ["en", "es", "fr", "it", "de", "pt", "pl"] as const;
+
+const FIND_EMAILS_CAP = 25;
+
+export class McpToolError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "McpToolError";
+  }
+}
+
+type ToolHandler = (
+  args: Record<string, unknown>,
+  tc: McpToolContext,
+) => Promise<unknown>;
+
+interface RegisteredTool extends McpToolDefinition {
+  handler: ToolHandler;
+}
+
+function schema(
+  properties: Record<string, unknown>,
+  required: string[] = [],
+): Record<string, unknown> {
+  return {
+    type: "object",
+    properties,
+    required,
+    additionalProperties: false,
+  };
+}
+
+const str = (description: string) => ({ type: "string", description });
+const bool = (description: string) => ({ type: "boolean", description });
+const num = (description: string) => ({ type: "number", description });
+const strArr = (description: string) => ({
+  type: "array",
+  items: { type: "string" },
+  description,
+});
+
+function textResult(data: unknown, isError = false): McpToolResult {
+  return {
+    content: [{ type: "text", text: JSON.stringify(stripSecrets(data)) }],
+    ...(isError ? { isError: true } : {}),
+  };
+}
+
+function parseArgs<T>(schemaZod: z.ZodType<T>, args: unknown): T {
+  const parsed = schemaZod.safeParse(args ?? {});
+  if (!parsed.success) {
+    throw new McpToolError(parsed.error.issues[0]?.message ?? "Invalid arguments");
+  }
+  return parsed.data;
+}
+
+async function ownedBoard(ctx: Ctx, boardId: string) {
+  const board = await ctx.db.getBoard(boardId);
+  if (!board || board.workspaceId !== ctx.workspaceId) {
+    throw new McpToolError("Board not found");
+  }
+  return board;
+}
+
+async function ownedLead(ctx: Ctx, leadId: string): Promise<Lead> {
+  const lead = await ctx.db.getLead(leadId);
+  if (!lead || (lead.workspaceId && lead.workspaceId !== ctx.workspaceId)) {
+    throw new McpToolError("Lead not found");
+  }
+  return lead;
+}
+
+function emailsWithPrimary(lead: Lead) {
+  return lead.emails.map((email, i) => ({
+    email,
+    primary: i === 0,
+  }));
+}
+
+function publicLead(lead: Lead, outreach: Outreach | null) {
+  return {
+    id: lead.id,
+    boardId: lead.boardId,
+    runId: lead.runId,
+    company: lead.company,
+    website: lead.website,
+    contactName: lead.contactName,
+    emails: emailsWithPrimary(lead),
+    phones: lead.phones,
+    location: lead.location,
+    aboutBlurb: lead.aboutBlurb,
+    companyType: lead.companyType,
+    tags: lead.tags,
+    status: lead.status,
+    crmStage: lead.crmStage,
+    contactMethods: lead.contactMethods,
+    notes: lead.notes,
+    followUps: lead.followUps,
+    conversationStep: lead.conversationStep,
+    waitingOnUs: lead.waitingOnUs,
+    createdAt: lead.createdAt,
+    draft: outreach
+      ? {
+          id: outreach.id,
+          toEmail: outreach.toEmail,
+          subject: outreach.subject,
+          body: outreach.body,
+          status: outreach.status,
+          deliveryStatus: outreach.deliveryStatus,
+          sentAt: outreach.sentAt,
+        }
+      : null,
+  };
+}
+
+function profileSummary(
+  profile: OutreachProfile | null,
+  send: ReturnType<typeof toPublicProfileSendSettings> | null,
+) {
+  if (!profile) {
+    return {
+      profileId: null,
+      name: null,
+      language: null,
+      aiPersonalize: false,
+      subject: null,
+      body: null,
+      signOff: null,
+      senderDisplayName: send?.fromName ?? null,
+      senderEmail: send?.fromEmail ?? null,
+      senderProvider: send?.easyEmailProvider ?? null,
+    };
+  }
+  const lang = profile.templateLang ?? "es";
+  return {
+    profileId: profile.id,
+    name: profile.name,
+    language: lang,
+    aiPersonalize: Boolean(profile.aiPersonalize),
+    subject: subjectForLang(profile, lang) || profile.subjectTemplate || null,
+    body: pitchForLang(profile, lang) || null,
+    signOff: resolveSignature(profile),
+    senderDisplayName: send?.fromName ?? profile.displayName ?? null,
+    senderEmail: send?.fromEmail ?? null,
+    senderProvider: send?.easyEmailProvider ?? null,
+  };
+}
+
+async function boardProfileView(ctx: Ctx, boardId: string) {
+  const board = await ownedBoard(ctx, boardId);
+  const ws = await ctx.db.getWorkspace(ctx.workspaceId);
+  const profile = profileFromWorkspaceJson(
+    ws?.outreachProfilesJson,
+    board.outreachProfileId,
+  );
+  const resolved = ws
+    ? resolveProfileSendSettings(ws, board.outreachProfileId)
+    : null;
+  const send = resolved
+    ? toPublicProfileSendSettings(resolved.settings)
+    : null;
+  return { board, profile, send, summary: profileSummary(profile, send) };
+}
+
+function leadMatchesSearch(lead: Lead, q: string): boolean {
+  const hay = [
+    lead.company,
+    lead.website ?? "",
+    lead.contactName ?? "",
+    lead.location ?? "",
+    lead.notes ?? "",
+    ...lead.emails,
+    ...lead.phones,
+  ]
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+function reorderPrimary(emails: string[], primary: string): string[] {
+  const clean = sanitizeEmailList(emails);
+  const target = primary.trim().toLowerCase();
+  const idx = clean.findIndex((e) => e === target);
+  if (idx <= 0) {
+    if (idx === 0) return clean;
+    const parsed = sanitizeEmailList([primary, ...clean]);
+    return parsed;
+  }
+  return [clean[idx]!, ...clean.filter((_, i) => i !== idx)];
+}
+
+async function upsertProfileStore(
+  ctx: Ctx,
+  boardId: string,
+  patch: {
+    subject?: string;
+    body?: string;
+    signOff?: string;
+    language?: (typeof LANGS)[number];
+    aiPersonalize?: boolean;
+  },
+) {
+  const { board, profile } = await boardProfileView(ctx, boardId);
+  const ws = await ctx.db.getWorkspace(ctx.workspaceId);
+  let store: { profiles: OutreachProfile[]; activeId: string | null } = {
+    profiles: [],
+    activeId: null,
+  };
+  if (ws?.outreachProfilesJson?.trim()) {
+    try {
+      const parsed = JSON.parse(ws.outreachProfilesJson) as {
+        profiles?: OutreachProfile[];
+        activeId?: string | null;
+      };
+      store = {
+        profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
+        activeId: parsed.activeId ?? null,
+      };
+    } catch {
+      store = { profiles: [], activeId: null };
+    }
+  }
+
+  const lang = patch.language ?? profile?.templateLang ?? "es";
+  let current =
+    (board.outreachProfileId
+      ? store.profiles.find((p) => p.id === board.outreachProfileId)
+      : null) ??
+    profile ??
+    null;
+
+  if (!current) {
+    current = {
+      id: newId("op"),
+      name: board.name,
+      displayName: "",
+      company: "",
+      title: "",
+      website: "",
+      signature: "",
+      subjectTemplate: "",
+      subjects: {},
+      pitches: {},
+    };
+    store.profiles.push(current);
+    store.activeId = store.activeId ?? current.id;
+    await updateBoard(ctx, board.id, { outreachProfileId: current.id });
+  }
+
+  const next: OutreachProfile = {
+    ...current,
+    templateLang: lang,
+    signature: patch.signOff !== undefined ? patch.signOff : current.signature,
+    aiPersonalize:
+      patch.aiPersonalize !== undefined
+        ? patch.aiPersonalize
+        : current.aiPersonalize,
+    subjectTemplate:
+      patch.subject !== undefined ? patch.subject : current.subjectTemplate,
+    subjects: {
+      ...current.subjects,
+      ...(patch.subject !== undefined ? { [lang]: patch.subject } : {}),
+    },
+    pitches: {
+      ...current.pitches,
+      ...(patch.body !== undefined ? { [lang]: patch.body } : {}),
+    },
+  };
+
+  store.profiles = store.profiles.some((p) => p.id === next.id)
+    ? store.profiles.map((p) => (p.id === next.id ? next : p))
+    : [...store.profiles, next];
+
+  await updateWorkspaceEmailSettings(ctx, {
+    outreachProfilesJson: JSON.stringify(store),
+  });
+  return boardProfileView(ctx, boardId);
+}
+
+async function saveDraft(
+  ctx: Ctx,
+  leadId: string,
+  subject: string,
+  body: string,
+): Promise<Outreach> {
+  const lead = await ownedLead(ctx, leadId);
+  const existing = await ctx.db.getOutreachByLead(lead.id);
+  if (
+    existing &&
+    existing.status !== "sent" &&
+    existing.status !== "sending" &&
+    existing.status !== "uncertain"
+  ) {
+    const edited = await editOutreach(ctx, existing.id, { subject, body });
+    if (!edited) throw new McpToolError("Could not save draft");
+    if (lead.status === "new") {
+      await ctx.db.updateLead(lead.id, { status: "queued" });
+    }
+    return edited;
+  }
+  if (existing?.status === "sending" || existing?.status === "uncertain") {
+    throw new McpToolError("Lead has an in-flight send; draft is locked");
+  }
+  const now = nowIso();
+  const outreach: Outreach = {
+    id: newId("out"),
+    workspaceId: ctx.workspaceId,
+    leadId: lead.id,
+    runId: lead.runId,
+    toEmail: lead.emails.find((e) => e.trim())?.trim() || null,
+    subject,
+    body,
+    status: "draft",
+    deliveryStatus: "unknown",
+    sentAt: null,
+    error: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await ctx.db.upsertOutreach(outreach);
+  await ctx.db.updateLead(lead.id, { status: "queued" });
+  return outreach;
+}
+
+const TOOLS: RegisteredTool[] = [
+  {
+    name: "list_boards",
+    description:
+      "List boards in this workspace with lead counts and a non-secret outreach profile summary.",
+    inputSchema: schema({}),
+    handler: async (_args, { ctx, requireScope }) => {
+      requireScope("boards:read");
+      const [boards, counts] = await Promise.all([
+        ctx.db.listBoards(),
+        ctx.db.countLeadsByBoard(),
+      ]);
+      const ws = await ctx.db.getWorkspace(ctx.workspaceId);
+      return {
+        boards: boards.map((b) => {
+          const profile = profileFromWorkspaceJson(
+            ws?.outreachProfilesJson,
+            b.outreachProfileId,
+          );
+          const c = counts[b.id] ?? {
+            total: 0,
+            contacted: 0,
+            sent: 0,
+            closed: 0,
+          };
+          return {
+            id: b.id,
+            name: b.name,
+            outreachProfileId: b.outreachProfileId,
+            emailVerifyEnabled: b.emailVerifyEnabled,
+            leadCount: c.total,
+            contactedCount: c.contacted,
+            sentCount: c.sent,
+            closedCount: c.closed,
+            createdAt: b.createdAt,
+            updatedAt: b.updatedAt,
+            outreachProfile: profile
+              ? {
+                  id: profile.id,
+                  name: profile.name,
+                  language: profile.templateLang ?? null,
+                  aiPersonalize: Boolean(profile.aiPersonalize),
+                }
+              : null,
+          };
+        }),
+      };
+    },
+  },
+  {
+    name: "get_board",
+    description:
+      "Get one board plus a non-secret outreach profile summary (no provider keys).",
+    inputSchema: schema({ board_id: str("Board id") }, ["board_id"]),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("boards:read");
+      const { board_id } = parseArgs(
+        z.object({ board_id: z.string().min(1) }),
+        args,
+      );
+      const view = await boardProfileView(ctx, board_id);
+      const counts = await ctx.db.countLeadsByBoard();
+      const c = counts[view.board.id] ?? {
+        total: 0,
+        contacted: 0,
+        sent: 0,
+        closed: 0,
+      };
+      return {
+        board: {
+          id: view.board.id,
+          name: view.board.name,
+          outreachProfileId: view.board.outreachProfileId,
+          emailVerifyEnabled: view.board.emailVerifyEnabled,
+          leadCount: c.total,
+          contactedCount: c.contacted,
+          sentCount: c.sent,
+          closedCount: c.closed,
+          createdAt: view.board.createdAt,
+          updatedAt: view.board.updatedAt,
+        },
+        outreachProfile: view.summary,
+      };
+    },
+  },
+  {
+    name: "create_board",
+    description: "Create a board in this workspace.",
+    inputSchema: schema(
+      {
+        name: str("Board name"),
+        outreach_profile_id: str("Optional outreach profile id"),
+      },
+      ["name"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("boards:write", "leads:write");
+      const input = parseArgs(
+        z.object({
+          name: z.string().min(1).max(80),
+          outreach_profile_id: z.string().min(1).max(80).optional(),
+        }),
+        args,
+      );
+      const board = await createBoard(ctx, input.name, {
+        outreachProfileId: input.outreach_profile_id,
+      });
+      return { board };
+    },
+  },
+  {
+    name: "update_board",
+    description: "Rename a board or update its outreach profile / verify flag.",
+    inputSchema: schema(
+      {
+        board_id: str("Board id"),
+        name: str("New board name"),
+        outreach_profile_id: str("Outreach profile id, or empty to clear"),
+        email_verify_enabled: bool("Verify recipient emails before send"),
+      },
+      ["board_id"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("boards:write", "leads:write");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1),
+          name: z.string().min(1).max(80).optional(),
+          outreach_profile_id: z.string().max(80).nullable().optional(),
+          email_verify_enabled: z.boolean().optional(),
+        }),
+        args,
+      );
+      await ownedBoard(ctx, input.board_id);
+      const board = await updateBoard(ctx, input.board_id, {
+        name: input.name,
+        outreachProfileId: input.outreach_profile_id,
+        emailVerifyEnabled: input.email_verify_enabled,
+      });
+      return { board };
+    },
+  },
+  {
+    name: "list_leads",
+    description:
+      "List leads with optional board, CRM stage, status, email, and text filters.",
+    inputSchema: schema({
+      board_id: str("Filter by board id"),
+      stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
+      status: str("Email workflow status"),
+      has_email: bool("When true, only leads with at least one email"),
+      search: str("Case-insensitive search across company, email, phone, location"),
+      limit: num("Page size (default 50, max 200)"),
+      offset: num("Rows to skip"),
+    }),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:read");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1).optional(),
+          stage: z.enum(CRM_STAGES).optional(),
+          status: z.enum(LEAD_STATUSES).optional(),
+          has_email: z.boolean().optional(),
+          search: z.string().max(200).optional(),
+          limit: z.number().int().min(1).max(200).optional(),
+          offset: z.number().int().min(0).optional(),
+        }),
+        args,
+      );
+      if (input.board_id) await ownedBoard(ctx, input.board_id);
+      const limit = input.limit ?? 50;
+      const offset = input.offset ?? 0;
+      let leads = await ctx.db.listLeads(
+        input.board_id ? { boardId: input.board_id } : undefined,
+      );
+      if (input.stage) {
+        leads = leads.filter((l) => normalizeCrmStage(l.crmStage) === input.stage);
+      }
+      if (input.status) {
+        leads = leads.filter((l) => l.status === input.status);
+      }
+      if (input.has_email === true) {
+        leads = leads.filter((l) => l.emails.some((e) => e.trim()));
+      } else if (input.has_email === false) {
+        leads = leads.filter((l) => !l.emails.some((e) => e.trim()));
+      }
+      const q = input.search?.trim().toLowerCase();
+      if (q) leads = leads.filter((l) => leadMatchesSearch(l, q));
+      const total = leads.length;
+      const page = leads.slice(offset, offset + limit);
+      return {
+        total,
+        limit,
+        offset,
+        leads: page.map((l) => ({
+          id: l.id,
+          boardId: l.boardId,
+          company: l.company,
+          website: l.website,
+          emails: emailsWithPrimary(l),
+          phones: l.phones,
+          location: l.location,
+          status: l.status,
+          crmStage: l.crmStage,
+          notes: l.notes,
+        })),
+      };
+    },
+  },
+  {
+    name: "get_lead",
+    description:
+      "Full lead record: company, emails with primary flag, phones, stage, notes, draft, recent activity.",
+    inputSchema: schema({ lead_id: str("Lead id") }, ["lead_id"]),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:read");
+      const { lead_id } = parseArgs(
+        z.object({ lead_id: z.string().min(1) }),
+        args,
+      );
+      await ownedLead(ctx, lead_id);
+      const row = await getLeadWithOutreach(ctx, lead_id);
+      if (!row) throw new McpToolError("Lead not found");
+      return {
+        lead: publicLead(row, row.outreach),
+        activity: (row.followUps ?? []).slice(0, 20),
+      };
+    },
+  },
+  {
+    name: "create_lead",
+    description:
+      "Add a lead to a board. Skips duplicates by company name, website domain, or primary email.",
+    inputSchema: schema(
+      {
+        board_id: str("Board id"),
+        company: str("Company name"),
+        website: str("Website URL"),
+        emails: strArr("Email addresses; first is primary"),
+        phones: strArr("Phone numbers"),
+        contact_name: str("Contact person"),
+        location: str("Address or city"),
+        company_type: str("Business category"),
+      },
+      ["board_id", "company"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:write");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1),
+          company: z.string().min(1).max(200),
+          website: z.string().max(500).nullable().optional(),
+          emails: z.array(z.string()).max(MAX_LEAD_EMAILS).optional(),
+          phones: z.array(z.string().max(40)).max(5).optional(),
+          contact_name: z.string().max(120).nullable().optional(),
+          location: z.string().max(400).nullable().optional(),
+          company_type: z.string().max(120).nullable().optional(),
+        }),
+        args,
+      );
+      await ownedBoard(ctx, input.board_id);
+      const result = await importLeads(
+        ctx,
+        [
+          {
+            company: input.company,
+            website: input.website,
+            emails: input.emails,
+            phones: input.phones,
+            contactName: input.contact_name,
+            location: input.location,
+            companyType: input.company_type,
+          },
+        ],
+        { boardId: input.board_id },
+      );
+      return {
+        imported: result.imported,
+        merged: result.merged,
+        skipped: result.skipped,
+        boardId: result.boardId,
+        duplicate: result.imported === 0,
+      };
+    },
+  },
+  {
+    name: "bulk_create_leads",
+    description:
+      "Import multiple leads into a board with the same dedupe rules as the studio importer.",
+    inputSchema: schema(
+      {
+        board_id: str("Board id"),
+        leads: {
+          type: "array",
+          description: "Lead rows (max 100)",
+          items: {
+            type: "object",
+            properties: {
+              company: { type: "string" },
+              website: { type: "string" },
+              emails: { type: "array", items: { type: "string" } },
+              phones: { type: "array", items: { type: "string" } },
+              contact_name: { type: "string" },
+              location: { type: "string" },
+              company_type: { type: "string" },
+            },
+          },
+        },
+      },
+      ["board_id", "leads"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:write");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1),
+          leads: z
+            .array(
+              z.object({
+                company: z.string().max(200).optional().default(""),
+                website: z.string().max(500).nullable().optional(),
+                emails: z.array(z.string()).max(MAX_LEAD_EMAILS).optional(),
+                phones: z.array(z.string().max(40)).max(5).optional(),
+                contact_name: z.string().max(120).nullable().optional(),
+                location: z.string().max(400).nullable().optional(),
+                company_type: z.string().max(120).nullable().optional(),
+              }),
+            )
+            .min(1)
+            .max(100),
+        }),
+        args,
+      );
+      await ownedBoard(ctx, input.board_id);
+      const result = await importLeads(
+        ctx,
+        input.leads.map((r) => ({
+          company: r.company ?? "",
+          website: r.website,
+          emails: r.emails,
+          phones: r.phones,
+          contactName: r.contact_name,
+          location: r.location,
+          companyType: r.company_type,
+        })),
+        { boardId: input.board_id },
+      );
+      return {
+        imported: result.imported,
+        merged: result.merged,
+        skipped: result.skipped,
+        processed: result.processed,
+        boardId: result.boardId,
+      };
+    },
+  },
+  {
+    name: "update_lead",
+    description:
+      "Update lead fields. `primary_email` reorders emails so Outreach To stays in sync.",
+    inputSchema: schema(
+      {
+        lead_id: str("Lead id"),
+        company: str("Company name"),
+        website: str("Website"),
+        location: str("Location"),
+        stage: str("CRM stage"),
+        status: str("Email workflow status"),
+        notes: str("Notes"),
+        emails: strArr("Replace the email list"),
+        primary_email: str("Move this address to the primary (first) slot"),
+        phones: strArr("Replace phone list"),
+        contact_name: str("Contact name"),
+      },
+      ["lead_id"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:write");
+      const input = parseArgs(
+        z.object({
+          lead_id: z.string().min(1),
+          company: z.string().min(1).max(200).optional(),
+          website: z.string().max(500).nullable().optional(),
+          location: z.string().max(400).nullable().optional(),
+          stage: z.enum(CRM_STAGES).optional(),
+          status: z.enum(LEAD_STATUSES).optional(),
+          notes: z.string().nullable().optional(),
+          emails: z.array(z.string()).max(MAX_LEAD_EMAILS).optional(),
+          primary_email: z.string().min(3).max(200).optional(),
+          phones: z.array(z.string().max(40)).max(5).optional(),
+          contact_name: z.string().max(120).nullable().optional(),
+        }),
+        args,
+      );
+      const lead = await ownedLead(ctx, input.lead_id);
+      let emails = input.emails ?? lead.emails;
+      if (input.primary_email) {
+        emails = reorderPrimary(emails, input.primary_email);
+      }
+      const updated = await updateLeadCrm(ctx, lead.id, {
+        company: input.company,
+        website: input.website,
+        location: input.location,
+        crmStage: input.stage as CrmStage | undefined,
+        notes: input.notes,
+        emails:
+          input.emails !== undefined || input.primary_email
+            ? emails
+            : undefined,
+        phones: input.phones,
+      });
+      if (!updated) throw new McpToolError("Lead not found");
+      if (input.status && input.status !== updated.status) {
+        await ctx.db.updateLead(lead.id, { status: input.status as LeadStatus });
+      }
+      if (input.contact_name !== undefined) {
+        await ctx.db.updateLead(lead.id, {
+          contactName: input.contact_name,
+        });
+      }
+      const fresh = await getLeadWithOutreach(ctx, lead.id);
+      if (!fresh) throw new McpToolError("Lead not found");
+      return { lead: publicLead(fresh, fresh.outreach) };
+    },
+  },
+  {
+    name: "bulk_update_leads",
+    description: "Batch-update CRM stage, status, and/or notes on many leads.",
+    inputSchema: schema(
+      {
+        lead_ids: strArr("Lead ids (max 200)"),
+        stage: str("CRM stage"),
+        status: str("Email workflow status"),
+        notes: str("Notes to set on each lead"),
+      },
+      ["lead_ids"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:write");
+      const input = parseArgs(
+        z.object({
+          lead_ids: z.array(z.string().min(1)).min(1).max(200),
+          stage: z.enum(CRM_STAGES).optional(),
+          status: z.enum(LEAD_STATUSES).optional(),
+          notes: z.string().nullable().optional(),
+        }),
+        args,
+      );
+      const owned: string[] = [];
+      for (const id of input.lead_ids) {
+        const lead = await ctx.db.getLead(id);
+        if (lead && (!lead.workspaceId || lead.workspaceId === ctx.workspaceId)) {
+          owned.push(id);
+        }
+      }
+      let updated = 0;
+      if (input.stage) {
+        const bulk = await bulkUpdateLeads(ctx, {
+          ids: owned,
+          crmStage: input.stage,
+        });
+        updated = bulk.updated;
+      }
+      if (input.notes !== undefined || input.status) {
+        for (const id of owned) {
+          if (input.notes !== undefined) {
+            await updateLeadCrm(ctx, id, { notes: input.notes });
+          }
+          if (input.status) {
+            await ctx.db.updateLead(id, { status: input.status });
+          }
+          if (!input.stage) updated++;
+        }
+      }
+      return { updated, requested: input.lead_ids.length, matched: owned.length };
+    },
+  },
+  {
+    name: "delete_lead",
+    description: "Delete a lead in this workspace.",
+    inputSchema: schema({ lead_id: str("Lead id") }, ["lead_id"]),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:write");
+      const { lead_id } = parseArgs(
+        z.object({ lead_id: z.string().min(1) }),
+        args,
+      );
+      await ownedLead(ctx, lead_id);
+      const ok = await deleteLead(ctx, lead_id);
+      if (!ok) throw new McpToolError("Lead not found");
+      return { ok: true, lead_id };
+    },
+  },
+  {
+    name: "get_outreach_profile",
+    description:
+      "Read a board pitch template and sender display identity. Never returns provider secrets.",
+    inputSchema: schema({ board_id: str("Board id") }, ["board_id"]),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("boards:read");
+      const { board_id } = parseArgs(
+        z.object({ board_id: z.string().min(1) }),
+        args,
+      );
+      const view = await boardProfileView(ctx, board_id);
+      return { boardId: board_id, profile: view.summary };
+    },
+  },
+  {
+    name: "update_outreach_profile",
+    description:
+      "Update a board pitch template (subject, body, sign-off, language, AI personalize). Does not send.",
+    inputSchema: schema(
+      {
+        board_id: str("Board id"),
+        subject: str("Subject template"),
+        body: str("Body / pitch template"),
+        sign_off: str("Sign-off / signature"),
+        language: str("Template language: en es fr it de pt pl"),
+        ai_personalize: bool("Rewrite drafts per lead with AI"),
+      },
+      ["board_id"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("outreach:write", "leads:write");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1),
+          subject: z.string().max(300).optional(),
+          body: z.string().max(12000).optional(),
+          sign_off: z.string().max(2000).optional(),
+          language: z.enum(LANGS).optional(),
+          ai_personalize: z.boolean().optional(),
+        }),
+        args,
+      );
+      const view = await upsertProfileStore(ctx, input.board_id, {
+        subject: input.subject,
+        body: input.body,
+        signOff: input.sign_off,
+        language: input.language,
+        aiPersonalize: input.ai_personalize,
+      });
+      return { boardId: input.board_id, profile: view.summary };
+    },
+  },
+  {
+    name: "list_outreach_queue",
+    description:
+      "List leads ready for outreach on a board. Filter all / email / phone. Does not send.",
+    inputSchema: schema(
+      {
+        board_id: str("Board id"),
+        filter: str("all | email | phone"),
+        drafted_only: bool("Only leads that already have a draft"),
+        limit: num("Max rows (default 50, max 200)"),
+      },
+      ["board_id"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:read");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1),
+          filter: z.enum(["all", "email", "phone"]).optional(),
+          drafted_only: z.boolean().optional(),
+          limit: z.number().int().min(1).max(200).optional(),
+        }),
+        args,
+      );
+      await ownedBoard(ctx, input.board_id);
+      const leads = await ctx.db.listLeads({ boardId: input.board_id });
+      const outreachRows = await ctx.db.listOutreachByLeadIds(leads.map((l) => l.id));
+      const byLead = new Map(outreachRows.map((o) => [o.leadId, o]));
+      const filter = input.filter ?? "all";
+      const limit = input.limit ?? 50;
+      const queue = [];
+      for (const lead of leads) {
+        if (lead.crmStage !== "new" && lead.status !== "queued") continue;
+        const outreach = byLead.get(lead.id) ?? null;
+        if (input.drafted_only && !outreach) continue;
+        const hasEmail = lead.emails.some((e) => e.trim());
+        const hasPhone = lead.phones.some((p) => p.trim());
+        if (filter === "email" && !hasEmail) continue;
+        if (filter === "phone" && !hasPhone) continue;
+        queue.push({
+          leadId: lead.id,
+          company: lead.company,
+          emails: emailsWithPrimary(lead),
+          phones: lead.phones,
+          status: lead.status,
+          crmStage: lead.crmStage,
+          draft: outreach
+            ? {
+                id: outreach.id,
+                subject: outreach.subject,
+                status: outreach.status,
+                toEmail: outreach.toEmail,
+              }
+            : null,
+        });
+        if (queue.length >= limit) break;
+      }
+      return { boardId: input.board_id, filter, leads: queue };
+    },
+  },
+  {
+    name: "save_lead_draft",
+    description:
+      "Create or edit a lead outreach draft (subject + body). Never sends email.",
+    inputSchema: schema(
+      {
+        lead_id: str("Lead id"),
+        subject: str("Draft subject"),
+        body: str("Draft body"),
+      },
+      ["lead_id", "subject", "body"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("outreach:write", "leads:write");
+      const input = parseArgs(
+        z.object({
+          lead_id: z.string().min(1),
+          subject: z.string().min(1).max(300),
+          body: z.string().min(1).max(10000),
+        }),
+        args,
+      );
+      const outreach = await saveDraft(
+        ctx,
+        input.lead_id,
+        input.subject,
+        input.body,
+      );
+      return {
+        outreach: {
+          id: outreach.id,
+          leadId: outreach.leadId,
+          toEmail: outreach.toEmail,
+          subject: outreach.subject,
+          body: outreach.body,
+          status: outreach.status,
+        },
+      };
+    },
+  },
+  {
+    name: "draft_lead_outreach",
+    description:
+      "Generate a draft from the board pitch template for one lead. Does not send.",
+    inputSchema: schema({ lead_id: str("Lead id") }, ["lead_id"]),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("outreach:write", "leads:write");
+      const { lead_id } = parseArgs(
+        z.object({ lead_id: z.string().min(1) }),
+        args,
+      );
+      await ownedLead(ctx, lead_id);
+      const outreach = await draftOutreach(ctx, lead_id);
+      if (!outreach) throw new McpToolError("Lead not found");
+      return {
+        outreach: {
+          id: outreach.id,
+          leadId: outreach.leadId,
+          subject: outreach.subject,
+          body: outreach.body,
+          status: outreach.status,
+          toEmail: outreach.toEmail,
+        },
+      };
+    },
+  },
+  {
+    name: "find_emails",
+    description:
+      "Run the Hermes email finder for a board or specific leads (max 25). Never sends.",
+    inputSchema: schema(
+      {
+        board_id: str("Board id"),
+        lead_ids: strArr("Optional specific lead ids (max 25)"),
+        limit: num("Board batch size (default 25, max 25)"),
+      },
+      ["board_id"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("enrich:run");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1),
+          lead_ids: z.array(z.string().min(1)).max(FIND_EMAILS_CAP).optional(),
+          limit: z.number().int().min(1).max(FIND_EMAILS_CAP).optional(),
+        }),
+        args,
+      );
+      await ownedBoard(ctx, input.board_id);
+      if (input.lead_ids?.length) {
+        const results = [];
+        for (const id of input.lead_ids.slice(0, FIND_EMAILS_CAP)) {
+          const lead = await ctx.db.getLead(id);
+          if (!lead || lead.boardId !== input.board_id) {
+            results.push({ leadId: id, status: "not_found" });
+            continue;
+          }
+          if (lead.emails.some((e) => e.trim())) {
+            results.push({ leadId: id, status: "already_has_email" });
+            continue;
+          }
+          if (!lead.website?.trim()) {
+            results.push({ leadId: id, status: "no_website" });
+            continue;
+          }
+          try {
+            const crawl = await crawlForEmails(lead.website);
+            if (crawl.status !== "found") {
+              results.push({ leadId: id, status: crawl.status });
+              continue;
+            }
+            const emails = crawl.ranked.slice(0, 3).map((r) => r.email);
+            await updateLeadCrm(ctx, lead.id, { emails });
+            results.push({ leadId: id, status: "found", emails });
+          } catch {
+            results.push({ leadId: id, status: "unreachable" });
+          }
+        }
+        return { boardId: input.board_id, results };
+      }
+      const counts = await runFindEmailsBatch(
+        ctx,
+        ctx.db,
+        input.board_id,
+        input.limit ?? DEFAULT_BATCH,
+      );
+      return { boardId: input.board_id, ...counts };
+    },
+  },
+  {
+    name: "list_runs",
+    description: "List recent search / import / enrichment runs for a board.",
+    inputSchema: schema({
+      board_id: str("Optional board id"),
+      limit: num("Max runs (default 20, max 100)"),
+    }),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("boards:read");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1).optional(),
+          limit: z.number().int().min(1).max(100).optional(),
+        }),
+        args,
+      );
+      if (input.board_id) await ownedBoard(ctx, input.board_id);
+      const runs = (await ctx.db.listRuns())
+        .filter((r) => !input.board_id || r.boardId === input.board_id)
+        .slice(0, input.limit ?? 20)
+        .map((r) => ({
+          id: r.id,
+          boardId: r.boardId,
+          niche: r.niche,
+          location: r.location,
+          status: r.status,
+          mode: r.mode,
+          provider: r.provider,
+          leadCount: r.leadCount,
+          error: r.error,
+          createdAt: r.createdAt,
+          completedAt: r.completedAt,
+        }));
+      return { runs };
+    },
+  },
+  {
+    name: "list_tasks",
+    description: "List CRM follow-up tasks, optionally for one board.",
+    inputSchema: schema({ board_id: str("Optional board id") }),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:read");
+      const input = parseArgs(
+        z.object({ board_id: z.string().min(1).optional() }),
+        args,
+      );
+      if (input.board_id) await ownedBoard(ctx, input.board_id);
+      const tasks = await listTasks(ctx, input.board_id ?? null);
+      return {
+        tasks: tasks.filter(
+          (t) => !t.workspaceId || t.workspaceId === ctx.workspaceId,
+        ),
+      };
+    },
+  },
+  {
+    name: "create_task",
+    description: "Create a CRM follow-up task on a board or lead.",
+    inputSchema: schema(
+      {
+        title: str("Task title"),
+        board_id: str("Board id"),
+        lead_id: str("Optional lead id"),
+        deadline: str("YYYY-MM-DD deadline"),
+        status: str("todo | in_progress | ongoing | completed"),
+      },
+      ["title"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("tasks:write", "leads:write");
+      const input = parseArgs(
+        z.object({
+          title: z.string().min(1).max(300),
+          board_id: z.string().min(1).nullable().optional(),
+          lead_id: z.string().min(1).nullable().optional(),
+          deadline: z.string().max(20).nullable().optional(),
+          status: z.enum(TASK_STATUSES).optional(),
+        }),
+        args,
+      );
+      if (input.board_id) await ownedBoard(ctx, input.board_id);
+      if (input.lead_id) await ownedLead(ctx, input.lead_id);
+      const task = await createTask(ctx, {
+        boardId: input.board_id ?? null,
+        title: input.title,
+        deadline: input.deadline,
+        status: input.status as TaskStatus | undefined,
+        leadId: input.lead_id,
+      });
+      return { task };
+    },
+  },
+  {
+    name: "update_task",
+    description: "Update a task title, status, deadline, or linked lead.",
+    inputSchema: schema(
+      {
+        task_id: str("Task id"),
+        title: str("Task title"),
+        status: str("todo | in_progress | ongoing | completed"),
+        deadline: str("YYYY-MM-DD deadline"),
+        lead_id: str("Lead id"),
+      },
+      ["task_id"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("tasks:write", "leads:write");
+      const input = parseArgs(
+        z.object({
+          task_id: z.string().min(1),
+          title: z.string().min(1).max(300).optional(),
+          status: z.enum(TASK_STATUSES).optional(),
+          deadline: z.string().max(20).nullable().optional(),
+          lead_id: z.string().min(1).nullable().optional(),
+        }),
+        args,
+      );
+      const existing = await ctx.db.getTask(input.task_id);
+      if (!existing || existing.workspaceId !== ctx.workspaceId) {
+        throw new McpToolError("Task not found");
+      }
+      const task = await updateTask(ctx, input.task_id, {
+        title: input.title,
+        status: input.status,
+        deadline: input.deadline,
+        leadId: input.lead_id,
+      });
+      if (!task) throw new McpToolError("Task not found");
+      return { task };
+    },
+  },
+  {
+    name: "list_conversations",
+    description:
+      "Read-only list of in-conversation leads and replied outreach threads.",
+    inputSchema: schema({
+      board_id: str("Optional board id"),
+      limit: num("Max rows (default 50, max 200)"),
+    }),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:read");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1).optional(),
+          limit: z.number().int().min(1).max(200).optional(),
+        }),
+        args,
+      );
+      if (input.board_id) await ownedBoard(ctx, input.board_id);
+      const leads = await ctx.db.listLeads(
+        input.board_id ? { boardId: input.board_id } : undefined,
+      );
+      const outreachRows = await ctx.db.listOutreachByLeadIds(leads.map((l) => l.id));
+      const byLead = new Map<string, Outreach[]>();
+      for (const o of outreachRows) {
+        const list = byLead.get(o.leadId) ?? [];
+        list.push(o);
+        byLead.set(o.leadId, list);
+      }
+      const conversations = [];
+      for (const lead of leads) {
+        const rows = byLead.get(lead.id) ?? [];
+        const replied = rows.some((o) => o.deliveryStatus === "replied");
+        if (lead.crmStage !== "in_conversation" && !replied) continue;
+        conversations.push({
+          leadId: lead.id,
+          boardId: lead.boardId,
+          company: lead.company,
+          crmStage: lead.crmStage,
+          conversationStep: lead.conversationStep,
+          lastDelivery: rows[0]?.deliveryStatus ?? null,
+          emails: emailsWithPrimary(lead),
+        });
+        if (conversations.length >= (input.limit ?? 50)) break;
+      }
+      return { conversations };
+    },
+  },
+  {
+    name: "get_conversation",
+    description:
+      "Read-only conversation detail: lead, outreach thread, and journal activity.",
+    inputSchema: schema({ lead_id: str("Lead id") }, ["lead_id"]),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:read");
+      const { lead_id } = parseArgs(
+        z.object({ lead_id: z.string().min(1) }),
+        args,
+      );
+      await ownedLead(ctx, lead_id);
+      const row = await getLeadWithOutreach(ctx, lead_id);
+      if (!row) throw new McpToolError("Lead not found");
+      const thread = await ctx.db.listOutreachByLeadIds([lead_id]);
+      return {
+        lead: publicLead(row, row.outreach),
+        thread: thread.map((o) => ({
+          id: o.id,
+          subject: o.subject,
+          body: o.body,
+          status: o.status,
+          deliveryStatus: o.deliveryStatus,
+          toEmail: o.toEmail,
+          sentAt: o.sentAt,
+          sequenceStep: o.sequenceStep ?? 0,
+        })),
+        activity: row.followUps ?? [],
+      };
+    },
+  },
+  {
+    name: "list_mailboxes",
+    description:
+      "Read-only mailbox pool health for a board. Never returns passwords or API keys.",
+    inputSchema: schema({ board_id: str("Board id") }, ["board_id"]),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("boards:read");
+      const { board_id } = parseArgs(
+        z.object({ board_id: z.string().min(1) }),
+        args,
+      );
+      const board = await ownedBoard(ctx, board_id);
+      const profileId = board.outreachProfileId;
+      const rows = profileId
+        ? await ctx.db.listMailboxes(profileId)
+        : await ctx.db.listWorkspaceMailboxes();
+      const day = madridDay();
+      const counts = await ctx.db.mailboxSendCounts(
+        day,
+        rows.map((m) => m.id),
+      );
+      return {
+        boardId: board_id,
+        mailboxes: rows.map((m) => ({
+          id: m.id,
+          email: m.fromEmail,
+          provider: mailboxKind(m.kind),
+          dailyCap: effectiveCap(m, day).cap,
+          sentToday: counts[m.id] ?? 0,
+          enabled: m.enabled,
+          paused: mailboxIsPaused(m),
+          pausedUntil: m.pausedUntil ?? null,
+        })),
+      };
+    },
+  },
+  {
+    name: "get_board_metrics",
+    description:
+      "Board pipeline funnel and daily stats: leads, email, drafted, sent, replied, bounced, CRM stages.",
+    inputSchema: schema({ board_id: str("Board id") }, ["board_id"]),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("metrics:read");
+      const { board_id } = parseArgs(
+        z.object({ board_id: z.string().min(1) }),
+        args,
+      );
+      await ownedBoard(ctx, board_id);
+      const [leadSummary, outreachSummary, funnel, mailboxes] = await Promise.all([
+        ctx.db.summarizeLeads({ boardId: board_id }),
+        ctx.db.summarizeOutreach(board_id),
+        ctx.db.summarizeFunnel(board_id),
+        ctx.db.listWorkspaceMailboxes(),
+      ]);
+      const day = madridDay();
+      const counts = await ctx.db.mailboxSendCounts(
+        day,
+        mailboxes.map((m) => m.id),
+      );
+      const sentToday = Object.values(counts).reduce((a, b) => a + b, 0);
+      const dailyCap = mailboxes
+        .filter((m) => m.enabled)
+        .reduce((sum, m) => sum + effectiveCap(m, day).cap, 0);
+      const byCrmStage: Record<string, number> = {
+        new: 0,
+        contacted: 0,
+        in_conversation: 0,
+        closed: 0,
+        not_interested: 0,
+      };
+      for (const [k, n] of Object.entries(leadSummary.byCrmStage)) {
+        byCrmStage[normalizeCrmStage(k)] =
+          (byCrmStage[normalizeCrmStage(k)] ?? 0) + n;
+      }
+      const outreach = await ctx.db.listOutreach();
+      const leadIds = new Set(
+        (await ctx.db.listLeads({ boardId: board_id })).map((l) => l.id),
+      );
+      let bounced = 0;
+      let replied = 0;
+      for (const o of outreach) {
+        if (!leadIds.has(o.leadId)) continue;
+        if (o.deliveryStatus === "bounced") bounced++;
+        if (o.deliveryStatus === "replied") replied++;
+      }
+      return {
+        boardId: board_id,
+        totalLeads: leadSummary.total,
+        withEmail: funnel.withEmail,
+        drafted: outreachSummary.draftedCount,
+        sent: outreachSummary.sentCount,
+        replied,
+        bounced,
+        sentToday,
+        dailyCap,
+        byCrmStage,
+        funnel,
+      };
+    },
+  },
+];
+
+const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]));
+
+export function listMcpTools(): McpToolDefinition[] {
+  return TOOLS.map(({ name, description, inputSchema }) => ({
+    name,
+    description,
+    inputSchema,
+  }));
+}
+
+export function mcpToolNames(): string[] {
+  return TOOLS.map((t) => t.name);
+}
+
+export function assertNoSendTools(names = mcpToolNames()): void {
+  for (const name of names) {
+    if (/send/i.test(name)) {
+      throw new Error(`Send tool is forbidden: ${name}`);
+    }
+  }
+}
+
+export function requireToolScope(
+  key: WorkspaceApiKey,
+  scope: ApiKeyScope,
+  legacy?: ApiKeyScope,
+): void {
+  if (!keyHasScopeOrLegacy(key, scope, legacy)) {
+    throw new McpToolError(`API key missing required scope: ${scope}`);
+  }
+}
+
+export async function callMcpTool(
+  name: string,
+  args: unknown,
+  tc: Omit<McpToolContext, "requireScope">,
+): Promise<McpToolResult> {
+  if (/send/i.test(name) || name.includes("drain")) {
+    return textResult({ error: "Sending email is not available over MCP" }, true);
+  }
+  const tool = TOOL_MAP.get(name);
+  if (!tool) {
+    return textResult({ error: `Unknown tool: ${name}` }, true);
+  }
+  const full: McpToolContext = {
+    ...tc,
+    requireScope: (scope, legacy) => requireToolScope(tc.key, scope, legacy),
+  };
+  try {
+    const data = await tool.handler(
+      args && typeof args === "object" && !Array.isArray(args)
+        ? (args as Record<string, unknown>)
+        : {},
+      full,
+    );
+    return textResult(data);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Tool failed";
+    return textResult({ error: message }, true);
+  }
+}

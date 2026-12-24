@@ -4,6 +4,13 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-24 — MCP stays stateless and send-free
+- Workers isolates cannot keep MCP session memory, so `/api/mcp` speaks
+  Streamable HTTP without `Mcp-Session-Id`. GET/DELETE return 405.
+- Conversations in Hermes are `in_conversation` leads plus outreach rows,
+  not a separate threads table. Mailbox health is `smtp_mailboxes`.
+- `npm test` still runs `scripts/tests/*.test.ts` via esbuild, not Vitest.
+
 ### 2026-12-21 — Studio titles drop subtitles; Leads actions move up
 - Page subtitles under studio titles repeated the nav label. Titles now stand
   alone on every `/app` view, including Settings.

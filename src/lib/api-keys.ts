@@ -8,8 +8,11 @@ export const API_KEY_SCOPES = [
   "leads:read",
   "leads:write",
   "boards:read",
+  "boards:write",
   "enrich:run",
   "metrics:read",
+  "outreach:write",
+  "tasks:write",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
@@ -134,6 +137,20 @@ export function keyHasScope(k: WorkspaceApiKey, scope: ApiKeyScope): boolean {
   return !k.revokedAt && k.scopes.includes(scope);
 }
 
+/**
+ * True when the key has `scope`, or a legacy stand-in.
+ * Existing keys minted before boards:write / outreach:write / tasks:write
+ * used `leads:write` for those mutations on REST.
+ */
+export function keyHasScopeOrLegacy(
+  k: WorkspaceApiKey,
+  scope: ApiKeyScope,
+  legacy?: ApiKeyScope,
+): boolean {
+  if (keyHasScope(k, scope)) return true;
+  return Boolean(legacy && keyHasScope(k, legacy));
+}
+
 /** Route → required scope. Send routes are intentionally absent (always 403). */
 export function scopeForApiPath(
   pathname: string,
@@ -167,6 +184,10 @@ export function scopeForApiPath(
   }
   if (pathname.startsWith("/api/workspace/api-keys")) {
     return "deny-send";
+  }
+  // MCP authenticates inside /api/mcp and checks scopes per tool.
+  if (pathname === "/api/mcp") {
+    return null;
   }
   return null;
 }

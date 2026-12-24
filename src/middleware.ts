@@ -49,6 +49,11 @@ const authMiddleware = auth((req) => {
 
   if (isPublic(pathname)) return NextResponse.next();
 
+  // Browser MCP clients send a CORS preflight without Authorization.
+  if (pathname === "/api/mcp" && req.method === "OPTIONS") {
+    return NextResponse.next();
+  }
+
   // Routine mode of "Buscar emails": the route itself requires either a
   // session or the EMAIL_FINDER_TOKEN bearer (constant-time compare).
   if (
