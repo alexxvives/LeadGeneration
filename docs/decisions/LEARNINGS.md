@@ -4,6 +4,12 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-24 — Settings MCP tab drops REST/API chrome
+- The fourth Settings tab is labeled **MCP**. Hash `#agent-api-keys` still
+  opens it. Token mint/revoke still hits `/api/workspace/api-keys`.
+- Pitch and Sending tabs already follow the sidebar board, so the extra
+  helper lines under those headings were redundant.
+
 ### 2026-12-24 — MCP stays stateless and send-free
 - Workers isolates cannot keep MCP session memory, so `/api/mcp` speaks
   Streamable HTTP without `Mcp-Session-Id`. GET/DELETE return 405.

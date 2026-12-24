@@ -19,7 +19,7 @@ export function ApiKeysPanel() {
     const res = await fetch("/api/workspace/api-keys");
     const data = (await res.json()) as { keys?: PublicApiKey[]; error?: string };
     if (!res.ok) {
-      toast("err", data.error ?? "Could not load API keys");
+      toast("err", data.error ?? "Could not load MCP tokens");
       return;
     }
     setKeys(data.keys ?? []);
@@ -58,11 +58,11 @@ export function ApiKeysPanel() {
         error?: string;
       };
       if (!res.ok) {
-        toast("err", data.error ?? "Could not create key");
+        toast("err", data.error ?? "Could not create token");
         return;
       }
       setSecret(data.secret ?? null);
-      toast("ok", "API key created. Copy it now — it is shown once.");
+      toast("ok", "MCP token created. Copy it now — it is shown once.");
       await reload();
     } finally {
       setBusy(false);
@@ -73,10 +73,10 @@ export function ApiKeysPanel() {
     const res = await fetch(`/api/workspace/api-keys/${id}`, { method: "DELETE" });
     if (!res.ok) {
       const data = (await res.json()) as { error?: string };
-      toast("err", data.error ?? "Could not revoke key");
+      toast("err", data.error ?? "Could not revoke token");
       return;
     }
-    toast("ok", "API key revoked.");
+    toast("ok", "MCP token revoked.");
     await reload();
   };
 
@@ -84,10 +84,6 @@ export function ApiKeysPanel() {
     <div className="space-y-4">
       <div className="rounded-xl2 border border-stroke p-5">
         <p className="text-sm font-medium text-mist-100">MCP Server Connection</p>
-        <p className="mt-1 text-sm text-mist-400">
-          Point Grok Bot, Cursor, or Claude at this Streamable HTTP endpoint.
-          Sending email stays a human click in Outreach.
-        </p>
         <div className="mt-3 space-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 break-all rounded-lg border border-stroke bg-ink-950/40 px-3 py-2 text-xs text-mist-100">
@@ -119,15 +115,12 @@ export function ApiKeysPanel() {
       </div>
 
       <div className="rounded-xl2 border border-stroke p-5">
-        <p className="text-sm text-mist-400">
-          Agent keys can import leads, run enrichment, and read funnel stats.
-          Sending email is permanently excluded.
-        </p>
+        <p className="text-sm font-medium text-mist-100">MCP access tokens</p>
         <div className="mt-4 flex min-w-0 flex-wrap gap-2">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            aria-label="API key name"
+            aria-label="MCP token name"
             className="min-w-0 flex-1 rounded-lg border border-stroke bg-ink-950/40 px-3 py-2 text-sm text-mist-100 outline-none"
           />
           <button
@@ -136,7 +129,7 @@ export function ApiKeysPanel() {
             onClick={() => void create()}
             className="btn-primary"
           >
-            Create key
+            Create token
           </button>
         </div>
         <fieldset className="mt-3 flex min-w-0 flex-wrap gap-2">
@@ -182,7 +175,7 @@ export function ApiKeysPanel() {
             </li>
           ))}
           {keys.length === 0 ? (
-            <li className="text-sm text-mist-500">No agent keys yet.</li>
+            <li className="text-sm text-mist-500">No MCP tokens yet.</li>
           ) : null}
         </ul>
       </div>

@@ -11,22 +11,22 @@ first, and update the top block at the end of any session that changes state.**
 
 ## ⏱️ Status — updated 2026-12-24 (Europe/Madrid)
 
-**Feature:** Stateless Hermes MCP server. Branch `cursor/hermes-mcp-server-e2a1`.
+**Feature:** Settings UI cleanup. Branch `cursor/settings-mcp-cleanup-e6e4`.
 **Do not deploy** until the PR is reviewed. Verify: `tsc --noEmit`,
 `npm run lint`, `npm test`, `npm run build`.
 
-- `POST /api/mcp` is Streamable HTTP JSON-RPC (`initialize`, `ping`,
-  `tools/list`, `tools/call`). Auth is `Authorization: Bearer hm_…`.
-- Tools cover boards, leads, drafts, pitch templates, finder, runs, tasks,
-  conversations, mailbox health, and metrics. No send / drain tool.
-- New key scopes: `boards:write`, `outreach:write`, `tasks:write`. Older
-  `leads:write` keys still work for those mutations.
-- Settings → Agent API Keys shows the copyable MCP URL and header format.
+- Settings tab **MCP** replaces Agent API Keys. `/api/workspace/api-keys`
+  and `hm_…` tokens are unchanged. The tab shows the MCP URL, Bearer
+  header, and token create / list / revoke.
+- Pitch no longer shows the board-switch helper. Sending & Mailboxes no
+  longer repeats “How do you want to send?” under the tab heading.
+- MCP server from PR #10 stays in place: `POST /api/mcp`, Bearer `hm_…`,
+  no send tool.
 
-**Previously shipped:** Studio layout refinements (PR #9). Studio chrome
-polish (PR #6). Dashboard follows the sidebar board; Make primary persists;
-Settings follows the sidebar board (PR #4 / #5). Wave 3 product, Wave 2
-chrome, Wave 1 security.
+**Previously shipped:** Stateless MCP server (PR #10). Studio layout
+refinements (PR #9). Studio chrome polish (PR #6). Dashboard follows the
+sidebar board; Make primary persists; Settings follows the sidebar board
+(PR #4 / #5). Wave 3 product, Wave 2 chrome, Wave 1 security.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.
