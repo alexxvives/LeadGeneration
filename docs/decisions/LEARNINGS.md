@@ -4,6 +4,13 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-24 — MCP send is opt-in `email:send`
+- `send_lead_email` and `send_test_email` reuse `sendApprovedOutreach` and
+  `sendTestEmail`. REST `/api/send` stays session-only.
+- `email:send` is never implied by `leads:write` or `outreach:write`.
+  Default token checkboxes leave it unchecked.
+- MCP send still stays inside the key workspace and strips secrets.
+
 ### 2026-12-24 — Settings MCP tab drops REST/API chrome
 - The fourth Settings tab is labeled **MCP**. Hash `#agent-api-keys` still
   opens it. Token mint/revoke still hits `/api/workspace/api-keys`.

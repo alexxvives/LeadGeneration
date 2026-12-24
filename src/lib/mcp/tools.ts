@@ -1,9 +1,11 @@
 /**
  * Hermes MCP tools. Every mutation goes through service helpers; every
- * query is scoped to the API key workspace. No tool sends email.
+ * query is scoped to the API key workspace. Send tools require the
+ * explicit opt-in `email:send` scope and reuse the studio send pipeline.
  */
 import { z } from "zod";
 import {
+  keyHasScope,
   keyHasScopeOrLegacy,
   type ApiKeyScope,
   type WorkspaceApiKey,
@@ -31,6 +33,8 @@ import {
   getLeadWithOutreach,
   importLeads,
   listTasks,
+  sendApprovedOutreach,
+  sendTestEmail,
   updateBoard,
   updateLeadCrm,
   updateTask,
@@ -395,6 +399,68 @@ async function saveDraft(
   };
   await ctx.db.upsertOutreach(outreach);
   await ctx.db.updateLead(lead.id, { status: "queued" });
+  return outreach;
+}
+
+async function resolveFromAddress(
+  ctx: Ctx,
+  lead: Lead,
+  outreach: Outreach,
+): Promise<string | null> {
+  if (outreach.mailboxEmail?.trim()) return outreach.mailboxEmail.trim();
+  const ws = await ctx.db.getWorkspace(ctx.workspaceId);
+  const board = lead.boardId ? await ctx.db.getBoard(lead.boardId) : null;
+  const resolved = ws
+    ? resolveProfileSendSettings(ws, board?.outreachProfileId)
+    : null;
+  return resolved?.settings.fromEmail?.trim() || null;
+}
+
+async function prepareLeadOutreachForSend(
+  ctx: Ctx,
+  lead: Lead,
+  input: {
+    subject?: string;
+    body?: string;
+    to_email?: string;
+    force?: boolean;
+  },
+): Promise<Outreach> {
+  let outreach = await ctx.db.getOutreachByLead(lead.id);
+  if (outreach?.status === "sending" || outreach?.status === "uncertain") {
+    throw new McpToolError("Lead has an in-flight or uncertain send");
+  }
+  if (outreach?.status === "sent" && !input.force) {
+    throw new McpToolError("Already sent");
+  }
+
+  const subject = input.subject?.trim();
+  const body = input.body?.trim();
+  if (subject || body) {
+    const nextSubject = subject || outreach?.subject;
+    const nextBody = body || outreach?.body;
+    if (!nextSubject || !nextBody) {
+      throw new McpToolError("subject and body are required when no draft exists");
+    }
+    outreach = await saveDraft(ctx, lead.id, nextSubject, nextBody);
+  } else if (!outreach || outreach.status === "sent") {
+    const drafted = await draftOutreach(ctx, lead.id);
+    if (!drafted || drafted.status === "sent") {
+      throw new McpToolError("No draft to send");
+    }
+    outreach = drafted;
+  }
+
+  const toEmail =
+    input.to_email?.trim() ||
+    outreach.toEmail?.trim() ||
+    lead.emails.find((e) => e.trim())?.trim() ||
+    "";
+  if (toEmail && toEmail !== outreach.toEmail) {
+    const edited = await editOutreach(ctx, outreach.id, { toEmail });
+    if (!edited) throw new McpToolError("Could not set recipient");
+    outreach = edited;
+  }
   return outreach;
 }
 
@@ -1443,6 +1509,92 @@ const TOOLS: RegisteredTool[] = [
       };
     },
   },
+  {
+    name: "send_lead_email",
+    description:
+      "Send one lead email through the Hermes send pipeline. Requires the opt-in email:send scope. Uses the saved draft unless subject/body are provided. Does not resend an already-sent row unless force is true.",
+    inputSchema: schema(
+      {
+        lead_id: str("Lead id"),
+        subject: str("Optional subject; defaults to the saved draft"),
+        body: str("Optional body; defaults to the saved draft"),
+        to_email: str("Optional recipient; defaults to the lead primary email"),
+        force: bool("Resend only when Hermes rules allow a new draft after a prior send"),
+      },
+      ["lead_id"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("email:send");
+      const input = parseArgs(
+        z.object({
+          lead_id: z.string().min(1),
+          subject: z.string().min(1).max(300).optional(),
+          body: z.string().min(1).max(10000).optional(),
+          to_email: z.string().min(3).max(254).optional(),
+          force: z.boolean().optional(),
+        }),
+        args,
+      );
+      const lead = await ownedLead(ctx, input.lead_id);
+      const outreach = await prepareLeadOutreachForSend(ctx, lead, input);
+      const result = await sendApprovedOutreach(ctx, outreach.id);
+      if (!result.ok) {
+        throw new McpToolError(result.error ?? "Send failed");
+      }
+      const sent = result.outreach ?? (await ctx.db.getOutreach(outreach.id));
+      if (!sent) throw new McpToolError("Send finished without an outreach row");
+      const queued = Boolean(sent.scheduledFor) && sent.status !== "sent";
+      return {
+        sent: sent.status === "sent",
+        queued,
+        messageId: sent.messageId ?? null,
+        from: await resolveFromAddress(ctx, lead, sent),
+        to: sent.toEmail,
+        mailboxId: sent.mailboxId ?? null,
+        leadId: lead.id,
+        subject: sent.subject,
+      };
+    },
+  },
+  {
+    name: "send_test_email",
+    description:
+      "Send the board pitch as a TEST message to one address. Requires the opt-in email:send scope. Falls back to a connectivity check when no pitch is saved.",
+    inputSchema: schema(
+      {
+        board_id: str("Board id"),
+        to_email: str("Recipient for the test message"),
+      },
+      ["board_id", "to_email"],
+    ),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("email:send");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1),
+          to_email: z.string().min(3).max(254),
+        }),
+        args,
+      );
+      await ownedBoard(ctx, input.board_id);
+      const result = await sendTestEmail(ctx, input.to_email, {
+        boardId: input.board_id,
+      });
+      if (!result.ok) {
+        throw new McpToolError(result.error ?? "Test send failed");
+      }
+      const view = await boardProfileView(ctx, input.board_id);
+      return {
+        sent: true,
+        boardId: input.board_id,
+        to: input.to_email,
+        from: view.send?.fromEmail ?? null,
+        subject: view.summary.subject,
+        provider: result.provider ?? null,
+        demo: result.demo === true,
+      };
+    },
+  },
 ];
 
 const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]));
@@ -1459,19 +1611,17 @@ export function mcpToolNames(): string[] {
   return TOOLS.map((t) => t.name);
 }
 
-export function assertNoSendTools(names = mcpToolNames()): void {
-  for (const name of names) {
-    if (/send/i.test(name)) {
-      throw new Error(`Send tool is forbidden: ${name}`);
-    }
-  }
-}
-
 export function requireToolScope(
   key: WorkspaceApiKey,
   scope: ApiKeyScope,
   legacy?: ApiKeyScope,
 ): void {
+  if (scope === "email:send") {
+    if (!keyHasScope(key, "email:send")) {
+      throw new McpToolError("API key missing required scope: email:send");
+    }
+    return;
+  }
   if (!keyHasScopeOrLegacy(key, scope, legacy)) {
     throw new McpToolError(`API key missing required scope: ${scope}`);
   }
@@ -1482,8 +1632,8 @@ export async function callMcpTool(
   args: unknown,
   tc: Omit<McpToolContext, "requireScope">,
 ): Promise<McpToolResult> {
-  if (/send/i.test(name) || name.includes("drain")) {
-    return textResult({ error: "Sending email is not available over MCP" }, true);
+  if (name.includes("drain")) {
+    return textResult({ error: "Scheduled drain is not available over MCP" }, true);
   }
   const tool = TOOL_MAP.get(name);
   if (!tool) {

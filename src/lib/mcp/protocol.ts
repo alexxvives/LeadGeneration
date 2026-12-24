@@ -85,7 +85,7 @@ async function dispatchOne(
       capabilities: { tools: {} },
       serverInfo: MCP_SERVER_INFO,
       instructions:
-        "Hermes workspace tools. Drafts and CRM only — sending email stays a human click in the studio.",
+        "Hermes workspace tools. Sending email requires a token with the explicit email:send scope.",
     });
   }
 

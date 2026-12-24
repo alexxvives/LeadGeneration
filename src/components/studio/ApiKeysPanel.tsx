@@ -148,6 +148,10 @@ export function ApiKeysPanel() {
             </label>
           ))}
         </fieldset>
+        <p className="mt-2 text-xs text-mist-500">
+          email:send is opt-in and unchecked by default. Tokens without it
+          cannot send, even with leads:write or outreach:write.
+        </p>
         {secret ? (
           <p className="mt-3 break-all rounded-lg border border-aurora-400/30 bg-aurora-400/10 px-3 py-2 text-xs text-mist-100">
             Copy now — shown once: <code>{secret}</code>
