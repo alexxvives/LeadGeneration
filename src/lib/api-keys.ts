@@ -1,6 +1,6 @@
 /**
  * Workspace agent API keys. Secrets are shown once; D1 stores SHA-256 hashes.
- * `email:send` is permanently excluded so a bot can never send unapproved mail.
+ * `email:send` is opt-in and never implied by `leads:write` or any other scope.
  */
 import { newId, nowIso } from "@/lib/id";
 
@@ -13,11 +13,13 @@ export const API_KEY_SCOPES = [
   "metrics:read",
   "outreach:write",
   "tasks:write",
+  "email:send",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
 
-export const FORBIDDEN_API_SCOPES = ["email:send", "send", "outreach:send"] as const;
+/** Alias scopes that must never be minted. `email:send` itself is allowed. */
+export const FORBIDDEN_API_SCOPES = ["send", "outreach:send"] as const;
 
 export interface WorkspaceApiKey {
   id: string;
@@ -57,7 +59,7 @@ export function parseScopes(raw: unknown): ApiKeyScope[] {
     if (typeof item !== "string") continue;
     const s = item.trim();
     if ((FORBIDDEN_API_SCOPES as readonly string[]).includes(s)) {
-      throw new Error("email:send is permanently excluded from API keys");
+      throw new Error("Unknown send scope alias; use email:send");
     }
     if (isApiKeyScope(s) && !out.includes(s)) out.push(s);
   }
@@ -75,8 +77,8 @@ function safeJsonArray(raw: string): unknown[] {
 
 export function assertNoSendScope(scopes: readonly string[]): void {
   for (const s of scopes) {
-    if ((FORBIDDEN_API_SCOPES as readonly string[]).includes(s) || s === "email:send") {
-      throw new Error("email:send is permanently excluded from API keys");
+    if ((FORBIDDEN_API_SCOPES as readonly string[]).includes(s)) {
+      throw new Error("Unknown send scope alias; use email:send");
     }
   }
 }
@@ -141,17 +143,22 @@ export function keyHasScope(k: WorkspaceApiKey, scope: ApiKeyScope): boolean {
  * True when the key has `scope`, or a legacy stand-in.
  * Existing keys minted before boards:write / outreach:write / tasks:write
  * used `leads:write` for those mutations on REST.
+ * `email:send` is never implied by another scope.
  */
 export function keyHasScopeOrLegacy(
   k: WorkspaceApiKey,
   scope: ApiKeyScope,
   legacy?: ApiKeyScope,
 ): boolean {
+  if (scope === "email:send") return keyHasScope(k, "email:send");
   if (keyHasScope(k, scope)) return true;
   return Boolean(legacy && keyHasScope(k, legacy));
 }
 
-/** Route → required scope. Send routes are intentionally absent (always 403). */
+/**
+ * Route → required scope. REST send routes stay denied for API keys;
+ * MCP send tools check `email:send` inside `/api/mcp`.
+ */
 export function scopeForApiPath(
   pathname: string,
   method: string,

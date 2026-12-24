@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-19
 - Amends: [0029](0029-draft-is-ready-no-approve.md)
+- Amended by: [0047](0047-stateless-mcp-server.md) (`email:send` is now opt-in)
 
 ## Context
 

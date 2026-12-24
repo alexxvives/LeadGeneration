@@ -64,7 +64,7 @@ const authMiddleware = auth((req) => {
   }
 
   // Workspace agent API keys (`hm_…`) and Cron drain tokens. Routes / getCtx
-  // still enforce scopes; `email:send` is never granted.
+  // still enforce scopes. REST send stays denied; MCP send needs `email:send`.
   if (
     pathname.startsWith("/api/") &&
     /^Bearer\s+\S+/i.test(req.headers.get("authorization") ?? "")

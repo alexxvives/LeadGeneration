@@ -36,7 +36,8 @@ Search  →  Enrich  →  Draft  →  Send
    Soft verify blocks show a confirm modal; hard junk removes the address.
    Status flows `draft → sending → sent` (or `failed`; retry Send). Successful
    send advances CRM stage to **Contacted** and that lead leaves Outreach.
-   Nothing sends without that click. Search still writes a draft as each lead
+   Nothing sends without that click, or an MCP `send_lead_email` call on a
+   token with opt-in `email:send`. Search still writes a draft as each lead
    arrives. Imports do not. Those emails stay in the Outreach queue, and
    **Draft all** writes the missing drafts. **Re-draft all** rewrites queued
    drafts and drafts anything still remaining. **Send stays per-lead**
@@ -287,10 +288,12 @@ Search  →  Enrich  →  Draft  →  Send
   written; preview may translate for display; Test Send uses `TEST` as the
   company), **Sending & Mailboxes** (Easy path: Resend/Maileroo/SMTP + DNS
   health + mailbox pool), **Team** (invite collaborators to the active
-  board), and **MCP** (access tokens with no send scope). The same tab shows the
+  board), and **MCP** (access tokens; `email:send` is opt-in and unchecked
+  by default). The same tab shows the
   MCP endpoint `https://leadgeneration.alexxvives.workers.dev/api/mcp` and
   the `Authorization: Bearer <your-api-key>` header. MCP can list boards,
-  edit leads, save drafts, and run the email finder — it cannot send.
+  edit leads, save drafts, and run the email finder. Sending one lead or a
+  test email requires a token with `email:send`.
   Easy **From + provider
   keys are per outreach profile**. Segment templates and follow-up sequence
   stay in stored profile data; the unused Settings editor for them is gone.

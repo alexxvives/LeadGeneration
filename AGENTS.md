@@ -55,8 +55,9 @@ Also see [`README.md`](README.md) for setup/run instructions.
 2. **Keep the layering intact.** UI → API routes → `src/lib/service.ts` →
    repository/providers. Never let UI or routes talk to the DB or providers
    directly. See the constitution for the dependency rule.
-3. **Never break the two hard invariants:** (a) email only sends when a human
-   clicks **Send** on that lead (no blast; ADR 0029), and (b) the app must fully
+3. **Never break the two hard invariants:** (a) email only sends per lead —
+   a human **Send** click, or MCP `send_lead_email` on a token with opt-in
+   `email:send` (no blast; ADR 0029 / 0047), and (b) the app must fully
    work with **no API keys** (demo mode). Add tests/guards, don't remove them.
 4. **Types first.** Update `src/lib/types.ts` and let types flow outward.
 5. **Verify before you finish:** `npx tsc --noEmit`, `npm run lint`, and — if a
@@ -128,7 +129,7 @@ src/auth.ts          Full Auth.js: D1 adapter + workspace provisioning (server).
 src/app/             Routes. Pages + thin API handlers (api/*/route.ts).
   pricing/ login/    Public marketing + sign-in pages.
   api/{auth,billing,webhooks/stripe,turnstile}   Commercial endpoints.
-  api/mcp              Stateless Streamable HTTP MCP (MCP tokens; no send).
+  api/mcp              Stateless Streamable HTTP MCP (MCP tokens; send needs email:send).
 src/components/      UI. studio/* is the app (sidebar at lg+, overlay below);
                      BrandMark / icons / ui are primitives.
 src/lib/
@@ -148,7 +149,7 @@ src/lib/
   email/             Rate-limited sender (resend/maileroo/smtp/demo).
   billing/           Stripe client + plan↔price mapping.
   mcp/               JSON-RPC MCP tools, auth, and secret stripping.
-  api-keys.ts        Hashed `hm_…` agent keys + scopes (never `email:send`).
+  api-keys.ts        Hashed `hm_…` agent keys + scopes (`email:send` is opt-in).
 docs/                All long-form docs (see index above).
 scripts/             seed + smoke.
 migrations/          D1 SQL 0001–**0050** (init … Wave 3 product).

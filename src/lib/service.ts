@@ -241,6 +241,16 @@ export interface Ctx {
   userName: string | null;
   /** Re-scope the repository to another workspace (shared board access). */
   scopeToWorkspace: (workspaceId: string) => LeadRepository;
+  /**
+   * MCP keys with explicit `email:send` may enter the send pipeline.
+   * REST API keys never set this — `/api/send` stays session-only.
+   */
+  allowApiKeySend?: boolean;
+}
+
+/** Session users may send; API-key callers need `allowApiKeySend`. */
+function apiKeySendBlocked(ctx: Ctx): boolean {
+  return Boolean(ctx.userId?.startsWith("apikey_") && !ctx.allowApiKeySend);
 }
 
 /** First-touch attribution for shared boards — set once, cleared on reset to New. */
@@ -1861,7 +1871,7 @@ export async function sendApprovedOutreach(
   if (access.access !== "owner" && access.access !== "editor") {
     return { ok: false, error: "Forbidden", forbidden: true };
   }
-  if (ctx.userId?.startsWith("apikey_")) {
+  if (apiKeySendBlocked(ctx)) {
     return {
       ok: false,
       error: "API keys cannot send email.",
@@ -2409,7 +2419,7 @@ export async function prepareTestSend(
   toRaw: string,
   req: TestSendRequest = {},
 ): Promise<PreparedTestSend> {
-  if (ctx.userId?.startsWith("apikey_")) {
+  if (apiKeySendBlocked(ctx)) {
     return { ok: false, error: "API keys cannot send email." };
   }
   const to = parseRecipientEmail(toRaw);

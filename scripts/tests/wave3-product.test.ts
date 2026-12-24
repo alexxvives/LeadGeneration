@@ -246,10 +246,23 @@ assert.equal(
   7,
 );
 
-// ── API keys: email:send rejected; send routes denied ──
-assert.throws(() => parseScopes(["leads:read", "email:send"]));
-await assert.rejects(() =>
-  mintApiKey({ workspaceId: "ws", name: "bot", scopes: ["email:send"] }),
+// ── API keys: email:send is opt-in; alias send scopes and REST send stay denied ──
+assert.deepEqual(parseScopes(["leads:read", "email:send"]), [
+  "leads:read",
+  "email:send",
+]);
+assert.throws(() => parseScopes(["leads:read", "send"]));
+assert.throws(() => parseScopes(["outreach:send"]));
+const sendMint = await mintApiKey({
+  workspaceId: "ws",
+  name: "bot",
+  scopes: ["email:send"],
+});
+assert.equal(sendMint.record.scopes.includes("email:send"), true);
+assert.equal(
+  sendMint.record.scopes.includes("leads:write"),
+  false,
+  "email:send is never implied by another scope",
 );
 assert.equal(scopeForApiPath("/api/send", "POST"), "deny-send");
 assert.equal(scopeForApiPath("/api/send/test", "POST"), "deny-send");

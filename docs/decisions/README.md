@@ -80,6 +80,6 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0044 — Wave 3 product architecture for multi-venture outreach](0044-wave3-product-architecture.md) _(amends 0029)_
 - [0045 — Settings follows the sidebar board](0045-settings-follow-sidebar-board.md) _(amends 0021 + 0022)_
 - [0046 — Settings tabs and quieter Outreach chrome](0046-studio-settings-outreach-chrome.md) _(amends 0043 + 0045)_
-- [0047 — Stateless Streamable HTTP MCP server for agent keys](0047-stateless-mcp-server.md) _(amends 0044)_
+- [0047 — Stateless Streamable HTTP MCP server for agent keys](0047-stateless-mcp-server.md) _(amends 0044 + constitution Art. I.1)_
 ### Research notes (not ADRs)
 - [Competitor features backlog (Smartlead / Instantly / Lemlist) — 2026-07](competitor-features-2026-07.md)

@@ -39,9 +39,9 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
-  if (parsed.data.scopes.some((s) => s === "email:send" || s === "send")) {
+  if (parsed.data.scopes.some((s) => s === "send" || s === "outreach:send")) {
     return NextResponse.json(
-      { error: "email:send is permanently excluded from API keys" },
+      { error: "Unknown send scope alias; use email:send" },
       { status: 400 },
     );
   }

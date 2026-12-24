@@ -50,6 +50,7 @@ function ctxForKey(key: WorkspaceApiKey, runtime: McpRuntime): Ctx {
     userId: `apikey_${key.id}`,
     userEmail: null,
     userName: key.name,
+    allowApiKeySend: key.scopes.includes("email:send"),
     // MCP stays inside the key workspace — never hop to a shared board tenant.
     scopeToWorkspace: (workspaceId: string) =>
       workspaceId === key.workspaceId

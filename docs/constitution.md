@@ -11,11 +11,12 @@ it, or amend this constitution first (with reasoning recorded in
 ## Article I — Product invariants (never break these)
 
 1. **Human in the loop, always.** No email is ever sent without an explicit
-   per-lead **Send**. There is no "auto-blast" or "send all". A saved draft
-   is Ready to Contact; sending still requires a human click on that lead.
-   There is no separate Approve step (ADR 0029). The send claim accepts
-   `draft`, `approved`, or `failed`. An `uncertain` row (SMTP timeout after
-   DATA) is never auto-reclaimed.
+   per-lead send: a studio **Send** click, or an MCP `send_lead_email` call
+   on a token the workspace owner opted into with `email:send`. There is no
+   "auto-blast" or "send all". A saved draft is Ready to Contact. There is
+   no separate Approve step (ADR 0029). The send claim accepts `draft`,
+   `approved`, or `failed`. An `uncertain` row (SMTP timeout after DATA) is
+   never auto-reclaimed.
 2. **Works with zero API keys.** The entire app must remain fully usable in
    **demo mode** with no external services. Every integration degrades
    gracefully to a local fallback (sample leads, simulated sends). Never make a

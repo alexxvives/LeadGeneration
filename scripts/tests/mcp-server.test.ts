@@ -1,5 +1,5 @@
 /**
- * Stateless Hermes MCP: auth, protocol, tools, workspace isolation, no-send.
+ * Stateless Hermes MCP: auth, protocol, tools, workspace isolation, opt-in send.
  */
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -60,10 +60,16 @@ sql.exec(
   "INSERT INTO boards (id, workspace_id, name, created_at, updated_at) VALUES ('board_b','ws_b','Secret Board','2026-01-01','2026-01-01')",
 );
 sql.exec(
+  "INSERT INTO boards (id, workspace_id, name, created_at, updated_at) VALUES ('board_send','ws_a','Send Board','2026-01-01','2026-01-01')",
+);
+sql.exec(
   "INSERT INTO runs (id, workspace_id, board_id, niche, status, mode, provider, lead_count, created_at) VALUES ('run_a','ws_a','board_a','dentistas','complete','demo','demo',1,'2026-01-01')",
 );
 sql.exec(
   "INSERT INTO runs (id, workspace_id, board_id, niche, status, mode, provider, lead_count, created_at) VALUES ('run_b','ws_b','board_b','secret','complete','demo','demo',1,'2026-01-01')",
+);
+sql.exec(
+  "INSERT INTO runs (id, workspace_id, board_id, niche, status, mode, provider, lead_count, created_at) VALUES ('run_send','ws_a','board_send','dentistas','complete','demo','demo',1,'2026-01-01')",
 );
 
 const binding = d1(sql);
@@ -109,7 +115,17 @@ const leadA = {
   createdAt: new Date(0).toISOString(),
 } as Lead;
 
-await dbA.createLeads([leadA]);
+await dbA.createLeads([
+  leadA,
+  {
+    ...leadA,
+    id: "lead_send",
+    boardId: "board_send",
+    runId: "run_send",
+    company: "Demo Clinic",
+    emails: ["demo@clinicasol.es"],
+  },
+]);
 await dbB.createLeads([
   {
     ...leadA,
@@ -139,6 +155,20 @@ sql.exec(
         templateLang: "es",
         aiPersonalize: false,
       },
+      {
+        id: "op_send",
+        name: "Send pitch",
+        displayName: "Alex",
+        company: "HERMES",
+        title: "",
+        website: "",
+        signature: "Alex",
+        subjectTemplate: "Hola {company}",
+        subjects: { es: "Hola {company}" },
+        pitches: { es: "Pitch de prueba" },
+        templateLang: "es",
+        aiPersonalize: false,
+      },
     ],
   }).replace(/'/g, "''")}',
   profile_send_settings_json = '${JSON.stringify({
@@ -152,11 +182,19 @@ sql.exec(
       smtpHost: "smtp.zoho.eu",
       smtpUser: "alex@example.com",
     },
+    op_send: {
+      fromName: "Alex",
+      fromEmail: "alex@example.com",
+      easyEmailProvider: "resend",
+    },
   }).replace(/'/g, "''")}'
   WHERE id = 'ws_a'`,
 );
 sql.exec(
   "UPDATE boards SET outreach_profile_id = 'op_a' WHERE id = 'board_a'",
+);
+sql.exec(
+  "UPDATE boards SET outreach_profile_id = 'op_send', email_verify_enabled = 0 WHERE id = 'board_send'",
 );
 sql.exec(
   `INSERT INTO smtp_mailboxes
@@ -194,6 +232,13 @@ const revoked = await mintApiKey({
 });
 await dbA.saveApiKey(revoked.record);
 await dbA.revokeApiKey(revoked.record.id);
+
+const sendKey = await mintApiKey({
+  workspaceId: "ws_a",
+  name: "sender",
+  scopes: ["leads:read", "boards:read", "email:send"],
+});
+await dbA.saveApiKey(sendKey.record);
 
 async function mcp(
   body: unknown,
@@ -279,13 +324,13 @@ const tools = (listed.json as { result: { tools: Array<{ name: string; inputSche
 assert.ok(tools.length >= 20);
 for (const t of tools) {
   assert.equal(t.inputSchema.type, "object");
-  assert.equal(/send/i.test(t.name), false, `tool name must not contain send: ${t.name}`);
-}
-for (const name of mcpToolNames()) {
-  assert.equal(/send/i.test(name), false);
 }
 assert.ok(tools.some((t) => t.name === "save_lead_draft"));
 assert.ok(tools.some((t) => t.name === "list_mailboxes"));
+assert.ok(tools.some((t) => t.name === "send_lead_email"));
+assert.ok(tools.some((t) => t.name === "send_test_email"));
+assert.ok(mcpToolNames().includes("send_lead_email"));
+assert.ok(mcpToolNames().includes("send_test_email"));
 
 const boards = await mcp(
   rpc("tools/call", { name: "list_boards", arguments: {} }),
@@ -385,11 +430,134 @@ const metrics = await mcp(
 const metricData = toolPayload(metrics.json) as { totalLeads: number };
 assert.ok(metricData.totalLeads >= 1);
 
-const sendCall = await mcp(
-  rpc("tools/call", { name: "send_email", arguments: { lead_id: "lead_a" } }),
+const sendDeniedLead = await mcp(
+  rpc("tools/call", { name: "send_lead_email", arguments: { lead_id: "lead_a" } }),
   { key: fullKey.secret },
 );
-assert.equal((sendCall.json as { result: { isError?: boolean } }).result.isError, true);
+assert.equal((sendDeniedLead.json as { result: { isError?: boolean } }).result.isError, true);
+assert.match(
+  String((toolPayload(sendDeniedLead.json) as { error: string }).error),
+  /email:send|scope/,
+);
+
+const sendDeniedTest = await mcp(
+  rpc("tools/call", {
+    name: "send_test_email",
+    arguments: { board_id: "board_send", to_email: "alex@akademo-edu.com" },
+  }),
+  { key: fullKey.secret },
+);
+assert.equal((sendDeniedTest.json as { result: { isError?: boolean } }).result.isError, true);
+assert.match(
+  String((toolPayload(sendDeniedTest.json) as { error: string }).error),
+  /email:send|scope/,
+);
+
+const isolatedSend = await mcp(
+  rpc("tools/call", { name: "send_lead_email", arguments: { lead_id: "lead_b" } }),
+  { key: sendKey.secret },
+);
+assert.equal((isolatedSend.json as { result: { isError?: boolean } }).result.isError, true);
+assert.match(
+  String((toolPayload(isolatedSend.json) as { error: string }).error),
+  /not found/i,
+);
+
+const isolatedTest = await mcp(
+  rpc("tools/call", {
+    name: "send_test_email",
+    arguments: { board_id: "board_b", to_email: "alex@example.com" },
+  }),
+  { key: sendKey.secret },
+);
+assert.equal((isolatedTest.json as { result: { isError?: boolean } }).result.isError, true);
+assert.match(
+  String((toolPayload(isolatedTest.json) as { error: string }).error),
+  /not found/i,
+);
+
+const draftSend = await mcp(
+  rpc("tools/call", {
+    name: "save_lead_draft",
+    arguments: {
+      lead_id: "lead_send",
+      subject: "Hola Demo Clinic",
+      body: "Buenas Demo Clinic, pitch de prueba.",
+    },
+  }),
+  { key: fullKey.secret },
+);
+assert.equal((toolPayload(draftSend.json) as { outreach: { status: string } }).outreach.status, "draft");
+
+const sentLead = await mcp(
+  rpc("tools/call", {
+    name: "send_lead_email",
+    arguments: { lead_id: "lead_send" },
+  }),
+  { key: sendKey.secret },
+);
+const sentLeadBody = toolPayload(sentLead.json) as {
+  sent?: boolean;
+  leadId?: string;
+  to?: string;
+  subject?: string;
+  error?: string;
+};
+assert.equal(
+  (sentLead.json as { result: { isError?: boolean } }).result.isError ?? false,
+  false,
+  sentLeadBody.error ?? "send_lead_email should pass scope checks",
+);
+assert.equal(sentLeadBody.sent, true);
+assert.equal(sentLeadBody.leadId, "lead_send");
+assert.equal(sentLeadBody.to, "demo@clinicasol.es");
+assert.equal(sentLeadBody.subject, "Hola Demo Clinic");
+const sentLeadText = JSON.stringify(sentLeadBody);
+assert.equal(sentLeadText.includes("re_secret_should_never_leak"), false);
+assert.equal(sentLeadText.includes("smtp-password-secret"), false);
+assert.equal(sentLeadText.includes("maileroo_secret"), false);
+const sentLeadKeys = collectKeys(sentLeadBody);
+for (const k of ["smtpPass", "resendApiKey", "mailerooApiKey", "passEnc", "keyHash"]) {
+  assert.equal(sentLeadKeys.has(k), false, `secret field leaked: ${k}`);
+}
+
+const resent = await mcp(
+  rpc("tools/call", {
+    name: "send_lead_email",
+    arguments: { lead_id: "lead_send" },
+  }),
+  { key: sendKey.secret },
+);
+assert.equal((resent.json as { result: { isError?: boolean } }).result.isError, true);
+assert.match(
+  String((toolPayload(resent.json) as { error: string }).error),
+  /Already sent/,
+);
+
+const testSend = await mcp(
+  rpc("tools/call", {
+    name: "send_test_email",
+    arguments: { board_id: "board_send", to_email: "alex@akademo-edu.com" },
+  }),
+  { key: sendKey.secret },
+);
+const testSendBody = toolPayload(testSend.json) as {
+  sent?: boolean;
+  error?: string;
+};
+assert.equal(
+  (testSend.json as { result: { isError?: boolean } }).result.isError ?? false,
+  false,
+  testSendBody.error ?? "send_test_email should pass scope checks",
+);
+assert.equal(testSendBody.sent, true);
+const testSendText = JSON.stringify(testSendBody);
+assert.equal(testSendText.includes("re_secret_should_never_leak"), false);
+assert.equal(testSendText.includes("smtp-password-secret"), false);
+const testSendKeys = collectKeys(testSendBody);
+for (const k of ["smtpPass", "resendApiKey", "mailerooApiKey", "passEnc", "keyHash"]) {
+  assert.equal(testSendKeys.has(k), false, `secret field leaked: ${k}`);
+}
 
 const get = await mcp({}, { key: fullKey.secret, method: "GET" });
 assert.equal(get.status, 405);
