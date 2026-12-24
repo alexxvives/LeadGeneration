@@ -128,6 +128,7 @@ src/auth.ts          Full Auth.js: D1 adapter + workspace provisioning (server).
 src/app/             Routes. Pages + thin API handlers (api/*/route.ts).
   pricing/ login/    Public marketing + sign-in pages.
   api/{auth,billing,webhooks/stripe,turnstile}   Commercial endpoints.
+  api/mcp              Stateless Streamable HTTP MCP (Agent API keys; no send).
 src/components/      UI. studio/* is the app (sidebar at lg+, overlay below);
                      BrandMark / icons / ui are primitives.
 src/lib/
@@ -146,6 +147,8 @@ src/lib/
   outreach/          Locale-aware draft templates + compliance footer.
   email/             Rate-limited sender (resend/maileroo/smtp/demo).
   billing/           Stripe client + plan↔price mapping.
+  mcp/               JSON-RPC MCP tools, auth, and secret stripping.
+  api-keys.ts        Hashed `hm_…` agent keys + scopes (never `email:send`).
 docs/                All long-form docs (see index above).
 scripts/             seed + smoke.
 migrations/          D1 SQL 0001–**0050** (init … Wave 3 product).
