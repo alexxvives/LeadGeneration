@@ -167,14 +167,6 @@ export function SendSetupPanel({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="kicker mb-2">
-          How do you want to send?
-          {profileName ? (
-            <span className="ml-2 normal-case tracking-normal text-aurora-300">
-              · {profileName}
-            </span>
-          ) : null}
-        </h2>
         <div
           id="sending-identity"
           className="scroll-mt-8 rounded-xl border border-stroke p-5"

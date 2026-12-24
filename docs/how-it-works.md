@@ -64,7 +64,7 @@ Search  →  Enrich  →  Draft  →  Send
   card, same as `lg+`) — not a top-bar gear. Settings follows the board
   selected in the sidebar (pitch, From/keys, mailbox pool, Test Send).
   Settings uses four wrapping tabs: **Pitch & Test Send**, **Sending &
-  Mailboxes**, **Team**, and **Agent API Keys**. Plan, resources, and
+  Mailboxes**, **Team**, and **MCP**. Plan, resources, and
   Danger zone stay below the tabs.
   **Platform admins** get a slim
   ops nav (**Dashboard · Users**) in the sidebar.
@@ -287,7 +287,7 @@ Search  →  Enrich  →  Draft  →  Send
   written; preview may translate for display; Test Send uses `TEST` as the
   company), **Sending & Mailboxes** (Easy path: Resend/Maileroo/SMTP + DNS
   health + mailbox pool), **Team** (invite collaborators to the active
-  board), and **Agent API Keys** (no send scope). The same tab shows the
+  board), and **MCP** (access tokens with no send scope). The same tab shows the
   MCP endpoint `https://leadgeneration.alexxvives.workers.dev/api/mcp` and
   the `Authorization: Bearer <your-api-key>` header. MCP can list boards,
   edit leads, save drafts, and run the email finder — it cannot send.

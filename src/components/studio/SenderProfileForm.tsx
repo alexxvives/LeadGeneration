@@ -522,11 +522,6 @@ export function SenderProfileForm() {
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-mist-500">
-        This pitch belongs to the board selected in the sidebar. Switch boards
-        there to edit another brand. Delete a board to remove its profile.
-      </p>
-
       <div className="grid gap-5 min-[520px]:grid-cols-2">
         <div className="space-y-4 rounded-xl border border-stroke p-5">
           <label className="block">

@@ -8,13 +8,13 @@ const TABS: { id: SettingsTabId; label: string }[] = [
   { id: "pitch", label: "Pitch & Test Send" },
   { id: "sending", label: "Sending & Mailboxes" },
   { id: "team", label: "Team" },
-  { id: "keys", label: "Agent API Keys" },
+  { id: "keys", label: "MCP" },
 ];
 
 function tabFromHash(hash: string): SettingsTabId | null {
   if (hash === "#sending-setup" || hash === "#sending-identity") return "sending";
   if (hash === "#team") return "team";
-  if (hash === "#agent-api-keys") return "keys";
+  if (hash === "#agent-api-keys" || hash === "#mcp") return "keys";
   if (hash === "#pitch") return "pitch";
   return null;
 }

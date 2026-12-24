@@ -128,8 +128,8 @@ export default async function SettingsPage() {
         }
         team={<SettingsTeamPanel />}
         keys={
-          <section id="agent-api-keys">
-            <h2 className="kicker mb-3">Agent API Keys</h2>
+          <section id="mcp">
+            <h2 className="kicker mb-3">MCP</h2>
             <ApiKeysPanel />
           </section>
         }

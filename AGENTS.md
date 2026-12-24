@@ -128,7 +128,7 @@ src/auth.ts          Full Auth.js: D1 adapter + workspace provisioning (server).
 src/app/             Routes. Pages + thin API handlers (api/*/route.ts).
   pricing/ login/    Public marketing + sign-in pages.
   api/{auth,billing,webhooks/stripe,turnstile}   Commercial endpoints.
-  api/mcp              Stateless Streamable HTTP MCP (Agent API keys; no send).
+  api/mcp              Stateless Streamable HTTP MCP (MCP tokens; no send).
 src/components/      UI. studio/* is the app (sidebar at lg+, overlay below);
                      BrandMark / icons / ui are primitives.
 src/lib/
