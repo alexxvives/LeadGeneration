@@ -4,6 +4,14 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-31 — Phone pipeline drops need pointer collision
+- Desktop kanban drops worked with rectangle intersection because columns are
+  large. Phone stage tabs are small, so a dragged card often never intersects
+  the tab even when the finger is on it. `pointerWithin` plus disabling the
+  hidden layout’s droppables made stage and conversation-step drops work.
+- Ranked search must add a field boost only when that field actually matched.
+  Adding the boost to a zero score made every lead a hit.
+
 ### 2026-12-31 — MCP lead writes must go through updateLeadCrm
 - `create_lead` / `update_lead` used to drop About, substages, and contact
   methods because the MCP handlers only forwarded a subset of drawer fields.

@@ -1,0 +1,43 @@
+# 0049. Pipeline column zoom, duplicate warnings, ranked lead search, and mobile drag
+
+- Status: accepted
+- Date: 2026-12-31
+
+## Context
+
+Alex asked for four pipeline UX changes without a visual redesign: expand one
+stage or conversation-step column, warn on likely duplicate leads, make studio
+search usable on ~10k rows, and confirm drag-and-drop on desktop and phone.
+Agents also need the same duplicate check so they do not create copies.
+
+## Decision
+
+- Column zoom is a local Pipeline layout toggle. One column gets a wider grid
+  track; the others shrink. The In Conversation focus toggle stays.
+- Duplicate detection is advisory. Match email, normalized phone (last 9 digits,
+  min 8), website/domain, or an accent-insensitive similar company name, scoped
+  to the workspace and optional board. The drawer shows a non-blocking warning
+  with a link to the existing lead. MCP adds read-only `find_duplicate_leads`
+  and returns `duplicateWarnings` from `create_lead`, `bulk_create_leads`, and
+  `update_lead`. Nothing is auto-merged or deleted. Existing import skip/merge
+  for exact company, domain, or primary email stays.
+- Studio search ranks company, contact, email, phone, and website with accent
+  folding and bounded edit distance. `/api/leads/search` ranks the workspace
+  list so a paged board can still find unloaded leads. A result opens that lead.
+- Phone Pipeline cards are draggable after a short hold. Stage and conversation
+  tabs are drop targets. Collision uses the pointer so a card can land on a
+  small tab. Hidden desktop columns and hidden phone tabs are disabled as drop
+  targets so they cannot steal the drop.
+
+## Alternatives considered
+
+- Auto-merge duplicates — rejected; the request is warn and let the user save.
+- Client-only search over the loaded page — rejected; 10k boards are paged.
+- Keep rectangle collision for phone tabs — rejected; a large card often never
+  intersects a small tab even when the finger is on it.
+
+## Consequences
+
+Search and duplicate checks scan the workspace lead list in memory. That is
+fine around 10k rows and should be revisited if boards grow far past that.
+Phone drag needs the target tab on screen; the tab strip still scrolls.

@@ -97,8 +97,11 @@ Search  →  Enrich  →  Draft  →  Send
   - **Pipeline** (`?view=pipeline`) — CRM for the active board filter
     (**All** = every board) across four active stages (*New · Contacted · In
     Conversation · Closed*) plus *Not Interested*. At `lg+` this is a kanban
-    (drag cards between columns). Below `lg` it is one stage at a time
-    (a single scrolling row of tabs — no on-card stage select).
+    (drag cards between columns). **Expand** on a column header widens that
+    stage or conversation step and shrinks the others; **Restore** returns
+    the even layout. Below `lg` it is one stage at a time
+    (a single scrolling row of tabs — no on-card stage select). Hold a card,
+    then drop it on a stage or conversation-step tab to move it.
     A **Stages / In conversation** toggle beside the title switches the board
     to in-conversation steps only: *Evaluating · pre-demo · Waiting on demo ·
     Evaluating · post-demo · Reviewing contract · Onboarding (Excel / invoice)*.
@@ -120,6 +123,12 @@ Search  →  Enrich  →  Draft  →  Send
     flag, business type, owner, days since last contact, and next action
     (rose when overdue). Empty tags are omitted. Bounce is silent (address
     stripped; no Bounced chip).
+    The studio search bar matches company, contact, email, phone, and
+    website, ignores accents and case, and tolerates small typos. Ranked
+    results open that lead (arrows + Enter). Creating or editing a lead
+    shows a non-blocking duplicate warning for the same email, normalized
+    phone, website/domain, or a similar company name, with a link to the
+    existing lead. Saving anyway is allowed; nothing is merged or deleted.
 
   - **Conversations** (`?view=conversations`) — in-conversation leads only,
     sorted with open **Task** rows first, then **last contact** (newest on
@@ -302,7 +311,9 @@ Search  →  Enrich  →  Draft  →  Send
   edit every studio lead field (stage, substage, About, contact methods,
   tags, next action, country, source, owner, email-thread URL / last email),
   save drafts, and run the email finder. `get_lead_schema` lists allowed
-  values. Sending one lead or a
+  values. `find_duplicate_leads` is read-only. `create_lead`,
+  `bulk_create_leads`, and `update_lead` return `duplicateWarnings`.
+  Sending one lead or a
   test email requires a token with `email:send`.
   Easy **From + provider
   keys are per outreach profile**. Segment templates and follow-up sequence

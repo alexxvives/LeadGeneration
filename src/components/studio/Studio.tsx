@@ -53,7 +53,6 @@ import { VerifyLimitModal } from "./VerifyLimitModal";
 import { crmStageLabel, Spinner } from "@/components/ui";
 import { useToast } from "@/components/ui/Toaster";
 import { ExportButton } from "./ExportButton";
-import { isSystemCustomField } from "@/lib/lead-ownership";
 import { PipelineFocusToggle, PipelineView } from "./PipelineView";
 import {
   OutreachView,
@@ -110,6 +109,7 @@ import {
   companyTypeKey,
 } from "./TypeFilterMenu";
 import { CollapsibleLeadSearch } from "./CollapsibleLeadSearch";
+import { leadMatchesRankedSearch } from "@/lib/lead-search";
 import { PhoneTopBarSlot } from "./PhoneTopBarSlot";
 import { LeadsFilterMenu } from "./LeadsFilterMenu";
 import { quotaPressure, useQuotaHint } from "./quota-hint";
@@ -2245,38 +2245,8 @@ export function Studio() {
   const selectedContact =
     contacts.find((c) => c.id === selectedContactId) ?? null;
 
-  /** Accent-fold + every token must appear (company, email, location, …). */
   const leadMatchesSearch = useCallback((l: LeadWithOutreach, raw: string) => {
-    const q = raw.trim();
-    if (!q) return true;
-    const fold = (s: string) =>
-      s
-        .normalize("NFD")
-        .replace(/\p{M}/gu, "")
-        .toLowerCase();
-    const tokens = fold(q).split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) return true;
-    const hay = fold(
-      [
-        l.company,
-        l.location,
-        l.companyType,
-        l.contactName,
-        l.aboutBlurb,
-        l.notes,
-        l.website,
-        ...(l.emails ?? []),
-        ...(l.phones ?? []),
-        ...(l.tags ?? []),
-        ...Object.entries(l.customFields ?? {})
-          .filter(([key]) => !isSystemCustomField(key))
-          .map(([, value]) => value),
-        ...(l.followUps ?? []).map((f) => f.note),
-      ]
-        .filter(Boolean)
-        .join(" "),
-    );
-    return tokens.every((t) => hay.includes(t));
+    return leadMatchesRankedSearch(l, raw);
   }, []);
 
   // Input/select update immediately; heavy filter+render catches up via deferred values.
@@ -2664,6 +2634,9 @@ export function Studio() {
               value={leadSearch}
               onChange={setLeadSearch}
               mode="icon"
+              leads={board?.leads ?? []}
+              boardId={filterBoardId}
+              onPickLead={openInfo}
             />
           </PhoneTopBarSlot>
         ) : null}
@@ -2719,6 +2692,9 @@ export function Studio() {
                 value={leadSearch}
                 onChange={setLeadSearch}
                 mode="field"
+                leads={board?.leads ?? []}
+                boardId={filterBoardId}
+                onPickLead={openInfo}
               />
             </div>
           ) : null}
@@ -2746,6 +2722,9 @@ export function Studio() {
                   value={leadSearch}
                   onChange={setLeadSearch}
                   mode="field"
+                  leads={board?.leads ?? []}
+                  boardId={filterBoardId}
+                  onPickLead={openInfo}
                 />
               ) : null}
             </div>
@@ -3416,6 +3395,7 @@ export function Studio() {
             closeLeadDrawer();
             await onDeleteLead(id);
           }}
+          onOpenLead={openInfo}
         />
         </BoardLockUiProvider>
       )}

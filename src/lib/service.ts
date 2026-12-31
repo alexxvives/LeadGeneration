@@ -55,6 +55,12 @@ import {
   domainKey as importDomainKey,
   primaryEmailKey,
 } from "@/lib/import-dedupe";
+import {
+  findDuplicateMatches,
+  type DuplicateMatch,
+  type DuplicateProbe,
+} from "@/lib/lead-duplicates";
+import { rankLeadSearch } from "@/lib/lead-search";
 import { mailboxKind, skipMonthlySendMeter } from "@/lib/email/mailbox-pool";
 import { parseRecipientEmail, sanitizeEmailList } from "@/lib/email/address";
 import {
@@ -5077,6 +5083,41 @@ export async function listWorkspaceApiKeys(ctx: Ctx) {
   const { toPublicApiKey } = await import("@/lib/api-keys");
   const rows = await ctx.db.listApiKeys();
   return rows.filter((k) => !k.revokedAt).map(toPublicApiKey);
+}
+
+export async function findDuplicateLeads(
+  ctx: Ctx,
+  probe: DuplicateProbe,
+  opts?: { boardId?: string | null; excludeId?: string | null },
+): Promise<DuplicateMatch[]> {
+  const leads = await ctx.db.listLeads(
+    opts?.boardId ? { boardId: opts.boardId } : undefined,
+  );
+  return findDuplicateMatches(leads, probe, {
+    excludeId: opts?.excludeId,
+    boardId: opts?.boardId,
+  });
+}
+
+export async function searchLeads(
+  ctx: Ctx,
+  query: string,
+  opts?: { boardId?: string | null; limit?: number },
+) {
+  const leads = await ctx.db.listLeads(
+    opts?.boardId ? { boardId: opts.boardId } : undefined,
+  );
+  return rankLeadSearch(leads, query, opts?.limit ?? 20).map(({ lead, score }) => ({
+    id: lead.id,
+    boardId: lead.boardId,
+    company: lead.company,
+    contactName: lead.contactName,
+    emails: lead.emails,
+    phones: lead.phones,
+    website: lead.website,
+    crmStage: lead.crmStage,
+    score,
+  }));
 }
 
 export async function createWorkspaceApiKey(

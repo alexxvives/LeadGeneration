@@ -1,11 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
+  pointerWithin,
   useSensor,
   useSensors,
   useDroppable,
@@ -169,6 +171,9 @@ function MainStageColumn({
   filterActive,
   onOpen,
   activeId,
+  zoomed,
+  onToggleZoom,
+  dropEnabled = true,
 }: {
   col: (typeof MAIN_COLUMNS)[number];
   allLeads: LeadWithOutreach[];
@@ -177,6 +182,9 @@ function MainStageColumn({
   filterActive: boolean;
   onOpen: (id: string) => void;
   activeId: string | null;
+  zoomed?: boolean;
+  onToggleZoom?: () => void;
+  dropEnabled?: boolean;
 }) {
   const colLeads = useStageLeads(allLeads, col.stage, backfilling);
   return (
@@ -188,6 +196,9 @@ function MainStageColumn({
       filterActive={filterActive}
       onOpen={onOpen}
       activeId={activeId}
+      zoomed={zoomed}
+      onToggleZoom={onToggleZoom}
+      dropEnabled={dropEnabled}
     />
   );
 }
@@ -202,6 +213,7 @@ function ParkedStageColumn({
   onToggle,
   onOpen,
   activeId,
+  dropEnabled = true,
 }: {
   col: (typeof PARKED_COLUMNS)[number];
   allLeads: LeadWithOutreach[];
@@ -212,6 +224,7 @@ function ParkedStageColumn({
   onToggle: () => void;
   onOpen: (id: string) => void;
   activeId: string | null;
+  dropEnabled?: boolean;
 }) {
   const colLeads = useStageLeads(allLeads, col.stage, backfilling);
   return (
@@ -224,6 +237,7 @@ function ParkedStageColumn({
       onToggle={onToggle}
       onOpen={onOpen}
       activeId={activeId}
+      dropEnabled={dropEnabled}
     />
   );
 }
@@ -314,12 +328,25 @@ export function PipelineView({
   const [unresponsiveOpen, setUnresponsiveOpen] = useState(false);
   const [narrowStage, setNarrowStage] = useState<CrmStage>("new");
   const [narrowBucket, setNarrowBucket] = useState<string>(CONVERSATION_STEPS[0]!.id);
+  const [zoomedColumnId, setZoomedColumnId] = useState<string | null>(null);
+  const wideBoard = useWideBoard();
 
-  // Distance for pointer; keyboard for a11y. Touch can scroll columns (no touch-none).
+  // Mouse: drag after a short move. Touch: hold, then drag, so the list can still scroll.
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 10 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 10 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 180, tolerance: 8 },
+    }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+
+  const toggleZoom = (id: string) => {
+    setZoomedColumnId((cur) => (cur === id ? null : id));
+  };
+
+  useEffect(() => {
+    setZoomedColumnId(null);
+  }, [focus]);
 
   const activeLead = activeId ? leads.find((l) => l.id === activeId) : null;
 
@@ -339,14 +366,14 @@ export function PipelineView({
     const lead = leads.find((l) => l.id === active.id);
     if (!lead) return;
     if (focus === "conversation") {
-      const bucket = String(over.id);
+      const bucket = String(over.id).replace(/^tab:/, "");
       if (!isConversationStep(bucket) || !onSetConversationStep) return;
       const current = conversationBucket(lead);
       if (current === bucket) return;
       onSetConversationStep(lead.id, bucket);
       return;
     }
-    const newStage = over.id as CrmStage;
+    const newStage = String(over.id).replace(/^tab:/, "") as CrmStage;
     if (lead.crmStage === newStage) return;
     onMoveStage(String(active.id), newStage);
   }
@@ -428,6 +455,12 @@ export function PipelineView({
           className="self-start lg:hidden"
         />
       ) : null}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={pointerWithin}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+      >
       <>
       <p className="shrink-0 text-xs uppercase tracking-widest text-mist-500">
         <span className="font-semibold text-mist-200">{headCount}</span>{" "}
@@ -453,11 +486,11 @@ export function PipelineView({
                 const count = byBucket.get(col.id)?.length ?? 0;
                 const active = narrowBucket === col.id;
                 return (
-                  <button
+                  <DroppableTab
                     key={col.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
+                    id={`tab:${col.id}`}
+                    active={active}
+                    dropEnabled={!wideBoard}
                     onClick={() => setNarrowBucket(col.id)}
                     className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                       active
@@ -468,14 +501,14 @@ export function PipelineView({
                     <span className={`h-2 w-2 rounded-full ${col.color} ${active ? "ring-1 ring-ink-950/40" : ""}`} />
                     {col.title}
                     <span className="tabular-nums opacity-80">{count}</span>
-                  </button>
+                  </DroppableTab>
                 );
               }).concat([
-                <button
+                <DroppableTab
                   key="unresponsive"
-                  type="button"
-                  role="tab"
-                  aria-selected={narrowBucket === "unresponsive"}
+                  id="tab:unresponsive"
+                  active={narrowBucket === "unresponsive"}
+                  dropEnabled={!wideBoard}
                   onClick={() => setNarrowBucket("unresponsive")}
                   className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                     narrowBucket === "unresponsive"
@@ -486,7 +519,7 @@ export function PipelineView({
                   <span className={`h-2 w-2 rounded-full bg-rose-400 ${narrowBucket === "unresponsive" ? "ring-1 ring-ink-950/40" : ""}`} />
                   Unresponsive
                   <span className="tabular-nums opacity-80">{unresponsiveLeads.length}</span>
-                </button>,
+                </DroppableTab>,
               ])
             : ALL_STAGE_TABS.map((col) => {
             const count = filterActive
@@ -495,11 +528,11 @@ export function PipelineView({
                 leads.filter((l) => l.crmStage === col.stage).length);
             const active = narrowStage === col.stage;
             return (
-              <button
+              <DroppableTab
                 key={col.stage}
-                type="button"
-                role="tab"
-                aria-selected={active}
+                id={`tab:${col.stage}`}
+                active={active}
+                dropEnabled={!wideBoard}
                 onClick={() => setNarrowStage(col.stage)}
                 className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                   active
@@ -510,7 +543,7 @@ export function PipelineView({
                 <span className={`h-2 w-2 rounded-full ${col.color} ${active ? "ring-1 ring-ink-950/40" : ""}`} />
                 {TAB_SHORT[col.stage]}
                 <span className="tabular-nums opacity-80">{count}</span>
-              </button>
+              </DroppableTab>
             );
           })}
         </div>
@@ -544,9 +577,10 @@ export function PipelineView({
               padding={12}
               gap={8}
               renderItem={(l) => (
-                <PipelineCardFace
+                <DraggablePipelineCard
                   lead={l}
-                  onOpen={onOpen}
+                  onOpen={openIfClick}
+                  isDragging={l.id === activeId}
                 />
               )}
             />
@@ -555,15 +589,17 @@ export function PipelineView({
       </div>
 
       <div className="hidden min-h-0 flex-1 flex-col gap-3 lg:flex">
-      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           <div
             className="grid min-h-0 min-w-0 flex-1 gap-3 overflow-x-auto pb-1"
             style={{
-              gridTemplateColumns:
+              gridTemplateColumns: pipelineGridTemplate(
                 focus === "conversation"
-                  ? `repeat(${CONVERSATION_COLUMNS.length}, minmax(12rem, 1fr))`
-                  : `repeat(${MAIN_COLUMNS.length}, minmax(0, 1fr))`,
+                  ? CONVERSATION_COLUMNS.map((c) => c.id)
+                  : MAIN_COLUMNS.map((c) => c.id),
+                zoomedColumnId,
+                focus === "conversation",
+              ),
             }}
           >
             {focus === "conversation"
@@ -577,6 +613,9 @@ export function PipelineView({
                     filterActive={filterActive}
                     onOpen={openIfClick}
                     activeId={activeId}
+                    zoomed={zoomedColumnId === col.id}
+                    onToggleZoom={() => toggleZoom(col.id)}
+                    dropEnabled={wideBoard}
                   />
                 ))
               : MAIN_COLUMNS.map((col) => (
@@ -589,6 +628,9 @@ export function PipelineView({
                 filterActive={filterActive}
                 onOpen={openIfClick}
                 activeId={activeId}
+                zoomed={zoomedColumnId === col.id}
+                onToggleZoom={() => toggleZoom(col.id)}
+                dropEnabled={wideBoard}
               />
             ))}
           </div>
@@ -603,6 +645,7 @@ export function PipelineView({
             onToggle={() => setUnresponsiveOpen((open) => !open)}
             onOpen={openIfClick}
             activeId={activeId}
+            dropEnabled={wideBoard}
           />
           ) : (
           <div className="grid shrink-0 gap-2 sm:grid-cols-1">
@@ -623,6 +666,7 @@ export function PipelineView({
                 }
                 onOpen={openIfClick}
                 activeId={activeId}
+                dropEnabled={wideBoard}
               />
             ))}
           </div>
@@ -636,9 +680,9 @@ export function PipelineView({
             </div>
           ) : null}
         </DragOverlay>
-      </DndContext>
       </div>
       </>
+      </DndContext>
     </div>
     </PipelineCardActions.Provider>
   );
@@ -653,6 +697,7 @@ function ParkedStrip({
   onToggle,
   onOpen,
   activeId,
+  dropEnabled = true,
 }: {
   title: string;
   empty: string;
@@ -662,8 +707,12 @@ function ParkedStrip({
   onToggle: () => void;
   onOpen: (id: string) => void;
   activeId: string | null;
+  dropEnabled?: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: "unresponsive" });
+  const { setNodeRef, isOver } = useDroppable({
+    id: "unresponsive",
+    disabled: !dropEnabled,
+  });
   return (
     <div
       ref={setNodeRef}
@@ -726,6 +775,7 @@ function ParkedStage({
   onToggle,
   onOpen,
   activeId,
+  dropEnabled = true,
 }: {
   col: (typeof PARKED_COLUMNS)[number];
   leads: LeadWithOutreach[];
@@ -735,8 +785,12 @@ function ParkedStage({
   onToggle: () => void;
   onOpen: (id: string) => void;
   activeId: string | null;
+  dropEnabled?: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: col.id });
+  const { setNodeRef, isOver } = useDroppable({
+    id: col.id,
+    disabled: !dropEnabled,
+  });
   return (
     <div
       ref={setNodeRef}
@@ -798,6 +852,9 @@ function PipelineColumn({
   filterActive,
   onOpen,
   activeId,
+  zoomed = false,
+  onToggleZoom,
+  dropEnabled = true,
 }: {
   col: {
     id: string;
@@ -812,10 +869,13 @@ function PipelineColumn({
   filterActive: boolean;
   onOpen: (id: string) => void;
   activeId: string | null;
+  zoomed?: boolean;
+  onToggleZoom?: () => void;
+  dropEnabled?: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: col.id,
-    disabled: col.acceptsDrop === false,
+    disabled: col.acceptsDrop === false || !dropEnabled,
   });
   return (
     <div
@@ -830,6 +890,22 @@ function PipelineColumn({
         <span className="ml-auto font-display text-lg leading-none tabular-nums text-aurora-300">
           {count}
         </span>
+        {onToggleZoom ? (
+          <button
+            type="button"
+            data-testid={`pipeline-zoom-${col.id}`}
+            aria-pressed={zoomed}
+            aria-label={zoomed ? `Restore ${col.title} column` : `Expand ${col.title} column`}
+            onClick={onToggleZoom}
+            className={`min-h-8 rounded-md px-1.5 py-1 text-[11px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 ${
+              zoomed
+                ? "bg-aurora-400/20 text-aurora-200"
+                : "text-mist-500 hover:bg-white/5 hover:text-mist-200"
+            }`}
+          >
+            {zoomed ? "Restore" : "Expand"}
+          </button>
+        ) : null}
       </div>
       {leads.length === 0 ? (
           backfilling && !filterActive && count > 0 ? (
@@ -1138,6 +1214,69 @@ function PipelineCardTags({ lead }: { lead: LeadWithOutreach }) {
         </span>
       ))}
     </div>
+  );
+}
+
+function pipelineGridTemplate(
+  ids: string[],
+  zoomedId: string | null,
+  conversation: boolean,
+): string {
+  if (!zoomedId || !ids.includes(zoomedId)) {
+    return conversation
+      ? `repeat(${ids.length}, minmax(12rem, 1fr))`
+      : `repeat(${ids.length}, minmax(0, 1fr))`;
+  }
+  return ids
+    .map((id) =>
+      id === zoomedId
+        ? "minmax(20rem, 2.4fr)"
+        : conversation
+          ? "minmax(11rem, 0.7fr)"
+          : "minmax(9.5rem, 0.7fr)",
+    )
+    .join(" ");
+}
+
+function useWideBoard() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return wide;
+}
+
+function DroppableTab({
+  id,
+  active,
+  dropEnabled = true,
+  onClick,
+  className,
+  children,
+}: {
+  id: string;
+  active: boolean;
+  dropEnabled?: boolean;
+  onClick: () => void;
+  className: string;
+  children: ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id, disabled: !dropEnabled });
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={`${className} ${isOver ? "ring-2 ring-aurora-400/70" : ""}`}
+    >
+      {children}
+    </button>
   );
 }
 

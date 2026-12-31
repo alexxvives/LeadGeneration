@@ -82,5 +82,6 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0046 — Settings tabs and quieter Outreach chrome](0046-studio-settings-outreach-chrome.md) _(amends 0043 + 0045)_
 - [0047 — Stateless Streamable HTTP MCP server for agent keys](0047-stateless-mcp-server.md) _(amends 0044 + constitution Art. I.1)_
 - [0048 — MCP lead fields, email-thread metadata, and pipeline card tags](0048-mcp-lead-fields-and-pipeline-tags.md)
+- [0049 — Pipeline column zoom, duplicate warnings, ranked lead search, and mobile drag](0049-pipeline-zoom-duplicates-search-dnd.md)
 ### Research notes (not ADRs)
 - [Competitor features backlog (Smartlead / Instantly / Lemlist) — 2026-07](competitor-features-2026-07.md)

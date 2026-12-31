@@ -29,6 +29,7 @@ import {
   deleteLead,
   draftOutreach,
   editOutreach,
+  findDuplicateLeads,
   getLeadWithOutreach,
   importLeads,
   listTasks,
@@ -69,6 +70,7 @@ import {
   parseLeadSource,
   parseTags,
 } from "@/lib/lead-fields";
+import { rankLeadSearch } from "@/lib/lead-search";
 import { stripSecrets } from "./sanitize";
 import type { McpToolContext, McpToolDefinition, McpToolResult } from "./types";
 
@@ -262,21 +264,6 @@ async function boardProfileView(ctx: Ctx, boardId: string) {
     ? toPublicProfileSendSettings(resolved.settings)
     : null;
   return { board, profile, send, summary: profileSummary(profile, send) };
-}
-
-function leadMatchesSearch(lead: Lead, q: string): boolean {
-  const hay = [
-    lead.company,
-    lead.website ?? "",
-    lead.contactName ?? "",
-    lead.location ?? "",
-    lead.notes ?? "",
-    ...lead.emails,
-    ...lead.phones,
-  ]
-    .join(" ")
-    .toLowerCase();
-  return hay.includes(q);
 }
 
 const leadWriteZod = z.object({
@@ -754,7 +741,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "list_leads",
     description:
-      "List leads with optional board, CRM stage, status, email, and text filters. Each row includes stage, substage, About, contact methods, tags, country, source, owner, next action, and email-thread fields.",
+      "List leads with optional board, CRM stage, status, email, and text filters. Search matches company, contact name, email, phone, and website; ignores accents and case; tolerates small typos; ranks stronger matches first. Each row includes stage, substage, About, contact methods, tags, country, source, owner, next action, and email-thread fields.",
     inputSchema: schema({
       board_id: str("Filter by board id"),
       stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
@@ -795,8 +782,11 @@ const TOOLS: RegisteredTool[] = [
       } else if (input.has_email === false) {
         leads = leads.filter((l) => !l.emails.some((e) => e.trim()));
       }
-      const q = input.search?.trim().toLowerCase();
-      if (q) leads = leads.filter((l) => leadMatchesSearch(l, q));
+      const q = input.search?.trim();
+      if (q) {
+        const ranked = rankLeadSearch(leads, q, leads.length);
+        leads = ranked.map((hit) => hit.lead);
+      }
       const total = leads.length;
       const page = leads.slice(offset, offset + limit);
       return {
@@ -805,6 +795,45 @@ const TOOLS: RegisteredTool[] = [
         offset,
         leads: page.map((l) => publicLead(l, null)),
       };
+    },
+  },
+  {
+    name: "find_duplicate_leads",
+    description:
+      "Find possible duplicate leads in this workspace (optionally one board) by email, normalized phone, website/domain, or a similar accent-insensitive company name. Read-only: never merges or deletes.",
+    inputSchema: schema({
+      board_id: str("Limit to one board"),
+      exclude_lead_id: str("Ignore this lead id (when editing)"),
+      company: str("Company name"),
+      emails: strArr("Email addresses"),
+      phones: strArr("Phone numbers"),
+      website: str("Website or domain"),
+    }),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:read");
+      const input = parseArgs(
+        z.object({
+          board_id: z.string().min(1).optional(),
+          exclude_lead_id: z.string().min(1).optional(),
+          company: z.string().max(200).optional(),
+          emails: z.array(z.string().max(200)).max(20).optional(),
+          phones: z.array(z.string().max(40)).max(10).optional(),
+          website: z.string().max(500).optional(),
+        }),
+        args,
+      );
+      if (input.board_id) await ownedBoard(ctx, input.board_id);
+      const matches = await findDuplicateLeads(
+        ctx,
+        {
+          company: input.company,
+          emails: input.emails,
+          phones: input.phones,
+          website: input.website,
+        },
+        { boardId: input.board_id, excludeId: input.exclude_lead_id },
+      );
+      return { matches };
     },
   },
   {
@@ -902,12 +931,23 @@ const TOOLS: RegisteredTool[] = [
         await updateLeadCrm(ctx, lead.id, patch);
       }
       const fresh = lead ? await getLeadWithOutreach(ctx, lead.id) : null;
+      const duplicateWarnings = await findDuplicateLeads(
+        ctx,
+        {
+          company: input.company,
+          emails: input.emails,
+          phones: input.phones,
+          website: input.website,
+        },
+        { boardId: input.board_id, excludeId: lead?.id },
+      );
       return {
         imported: result.imported,
         merged: result.merged,
         skipped: result.skipped,
         boardId: result.boardId,
         duplicate: result.imported === 0,
+        duplicateWarnings,
         lead: fresh ? publicLead(fresh, fresh.outreach) : null,
       };
     },
@@ -989,6 +1029,10 @@ const TOOLS: RegisteredTool[] = [
         })),
         { boardId: input.board_id },
       );
+      const duplicateWarnings: Array<{
+        company: string;
+        matches: Awaited<ReturnType<typeof findDuplicateLeads>>;
+      }> = [];
       for (const row of input.leads) {
         const lead = await findBoardLead(
           ctx,
@@ -998,6 +1042,19 @@ const TOOLS: RegisteredTool[] = [
         );
         if (!lead) continue;
         await updateLeadCrm(ctx, lead.id, crmPatchFromMcp(row, lead));
+        const matches = await findDuplicateLeads(
+          ctx,
+          {
+            company: row.company,
+            emails: row.emails,
+            phones: row.phones,
+            website: row.website,
+          },
+          { boardId: input.board_id, excludeId: lead.id },
+        );
+        if (matches.length > 0) {
+          duplicateWarnings.push({ company: row.company ?? "", matches });
+        }
       }
       return {
         imported: result.imported,
@@ -1005,6 +1062,7 @@ const TOOLS: RegisteredTool[] = [
         skipped: result.skipped,
         processed: result.processed,
         boardId: result.boardId,
+        duplicateWarnings,
       };
     },
   },
@@ -1070,7 +1128,17 @@ const TOOLS: RegisteredTool[] = [
       }
       const fresh = await getLeadWithOutreach(ctx, lead.id);
       if (!fresh) throw new McpToolError("Lead not found");
-      return { lead: publicLead(fresh, fresh.outreach) };
+      const duplicateWarnings = await findDuplicateLeads(
+        ctx,
+        {
+          company: fresh.company,
+          emails: fresh.emails,
+          phones: fresh.phones,
+          website: fresh.website,
+        },
+        { boardId: fresh.boardId, excludeId: fresh.id },
+      );
+      return { lead: publicLead(fresh, fresh.outreach), duplicateWarnings };
     },
   },
   {

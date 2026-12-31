@@ -452,6 +452,49 @@ export const api = {
       body: JSON.stringify({ boardId: opts?.boardId ?? null }),
     }),
 
+  searchLeads: (opts: { q: string; boardId?: string | null; limit?: number }) => {
+    const params = new URLSearchParams({ q: opts.q });
+    if (opts.boardId) params.set("boardId", opts.boardId);
+    if (opts.limit) params.set("limit", String(opts.limit));
+    return jsonFetch<{
+      results: Array<{
+        id: string;
+        company: string;
+        contactName: string | null;
+        emails: string[];
+        phones: string[];
+        website: string | null;
+        crmStage: string;
+        score: number;
+      }>;
+    }>(`/api/leads/search?${params.toString()}`);
+  },
+
+  findDuplicateLeads: (opts: {
+    boardId?: string | null;
+    excludeId?: string | null;
+    company?: string | null;
+    emails?: string[];
+    phones?: string[];
+    website?: string | null;
+  }) => {
+    const params = new URLSearchParams();
+    if (opts.boardId) params.set("boardId", opts.boardId);
+    if (opts.excludeId) params.set("excludeId", opts.excludeId);
+    if (opts.company) params.set("company", opts.company);
+    if (opts.emails?.length) params.set("emails", opts.emails.join(","));
+    if (opts.phones?.length) params.set("phones", opts.phones.join(","));
+    if (opts.website) params.set("website", opts.website);
+    return jsonFetch<{
+      matches: Array<{
+        id: string;
+        company: string;
+        boardId: string | null;
+        reasons: Array<"email" | "phone" | "website" | "name">;
+      }>;
+    }>(`/api/leads/duplicates?${params.toString()}`);
+  },
+
   /** Full lead + outreach body (board list omits heavy fields). */
   getLead: (id: string) =>
     jsonFetch<{ lead: LeadWithOutreach }>(`/api/leads/${id}`),

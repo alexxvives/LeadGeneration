@@ -337,6 +337,7 @@ assert.ok(tools.some((t) => t.name === "send_lead_email"));
 assert.ok(tools.some((t) => t.name === "send_test_email"));
 assert.ok(mcpToolNames().includes("send_lead_email"));
 assert.ok(mcpToolNames().includes("send_test_email"));
+assert.ok(mcpToolNames().includes("find_duplicate_leads"));
 
 const boards = await mcp(
   rpc("tools/call", { name: "list_boards", arguments: {} }),
@@ -795,6 +796,46 @@ const afterBulkLead = (toolPayload(afterBulk.json) as { lead: { tags: string[]; 
 assert.ok(afterBulkLead.tags.includes("priority"));
 assert.equal(afterBulkLead.nextAction, "Call back");
 assert.equal(afterBulkLead.nextActionDue, "2026-12-28");
+
+const dupFind = await mcp(
+  rpc("tools/call", {
+    name: "find_duplicate_leads",
+    arguments: {
+      board_id: "board_a",
+      company: "Clinica Sol",
+      emails: ["hola@clinicasol.es"],
+    },
+  }),
+  { key: fullKey.secret },
+);
+const dupMatches = (toolPayload(dupFind.json) as { matches: Array<{ id: string; reasons: string[] }> }).matches;
+assert.ok(dupMatches.some((m) => m.id === "lead_a" && m.reasons.includes("email")));
+
+const dupCreate = await mcp(
+  rpc("tools/call", {
+    name: "create_lead",
+    arguments: {
+      board_id: "board_a",
+      company: "Clínica Sol Copy",
+      emails: ["hola@clinicasol.es"],
+    },
+  }),
+  { key: fullKey.secret },
+);
+const dupCreateBody = toolPayload(dupCreate.json) as {
+  duplicateWarnings: Array<{ id: string }>;
+};
+assert.ok(dupCreateBody.duplicateWarnings.some((m) => m.id === "lead_a"));
+
+const accentSearch = await mcp(
+  rpc("tools/call", {
+    name: "list_leads",
+    arguments: { board_id: "board_a", search: "clinica sol" },
+  }),
+  { key: fullKey.secret },
+);
+const accentRows = (toolPayload(accentSearch.json) as { leads: Array<{ id: string }> }).leads;
+assert.ok(accentRows.some((l) => l.id === "lead_a"));
 
 const touched = await dbA.listApiKeys();
 assert.ok(touched.find((k) => k.id === fullKey.record.id)?.lastUsedAt);
