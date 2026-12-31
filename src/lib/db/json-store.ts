@@ -146,6 +146,22 @@ function normalizeLead(l: Lead): Lead {
       typeof raw.conversationStepAt === "string"
         ? raw.conversationStepAt.slice(0, 10)
         : null,
+    country: typeof raw.country === "string" ? raw.country : null,
+    leadSource:
+      raw.leadSource === "web" ||
+      raw.leadSource === "becon" ||
+      raw.leadSource === "outreach" ||
+      raw.leadSource === "direct_email"
+        ? raw.leadSource
+        : null,
+    ownerName:
+      raw.ownerName === "Alex" || raw.ownerName === "Ona" ? raw.ownerName : null,
+    emailThreadUrl:
+      typeof raw.emailThreadUrl === "string" ? raw.emailThreadUrl : null,
+    lastEmailAt:
+      typeof raw.lastEmailAt === "string" ? raw.lastEmailAt.slice(0, 10) : null,
+    lastEmailSummary:
+      typeof raw.lastEmailSummary === "string" ? raw.lastEmailSummary : null,
   };
 }
 

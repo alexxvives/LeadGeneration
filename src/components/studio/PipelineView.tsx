@@ -28,9 +28,18 @@ import {
   hasPendingTask,
   pendingUserFollowUpCount,
   resolveFollowUpKind,
+  todayIsoDate,
 } from "@/lib/follow-ups";
 import { Bone, useStableDuringLoad } from "./skeletons";
 import { VirtualColumnList } from "./virtual-list";
+import {
+  countryFlagEmoji,
+  countryIso,
+  daysSinceLastContact,
+  LEAD_SOURCE_LABEL,
+  nextActionOf,
+  resolveLeadOwner,
+} from "@/lib/lead-fields";
 
 // ─── CRM Pipeline columns ────────────────────────────────────────────────────
 
@@ -531,7 +540,7 @@ export function PipelineView({
           ) : (
             <VirtualColumnList
               items={mobileLeads}
-              estimateSize={72}
+              estimateSize={148}
               padding={12}
               gap={8}
               renderItem={(l) => (
@@ -689,7 +698,7 @@ function ParkedStrip({
           ) : (
             <VirtualColumnList
               items={leads}
-              estimateSize={72}
+              estimateSize={148}
               padding={12}
               gap={8}
               className="max-h-[28vh]"
@@ -762,7 +771,7 @@ function ParkedStage({
           ) : (
             <VirtualColumnList
               items={leads}
-              estimateSize={72}
+              estimateSize={148}
               padding={12}
               gap={8}
               className="max-h-[28vh]"
@@ -847,7 +856,7 @@ function PipelineColumn({
         ) : (
           <VirtualColumnList
             items={leads}
-            estimateSize={64}
+            estimateSize={148}
             padding={12}
             gap={8}
             renderItem={(l) => (
@@ -1037,7 +1046,97 @@ function PipelineCardFace({
             </span>
           ) : null}
         </div>
+        <PipelineCardTags lead={lead} />
       </div>
+    </div>
+  );
+}
+
+function PipelineCardTags({ lead }: { lead: LeadWithOutreach }) {
+  const source = lead.leadSource ? LEAD_SOURCE_LABEL[lead.leadSource] : null;
+  const flag = countryFlagEmoji(countryIso(lead.country, lead.location));
+  const country = countryIso(lead.country, lead.location);
+  const type = lead.companyType?.trim() || null;
+  const owner = resolveLeadOwner(lead);
+  const days = daysSinceLastContact(lead);
+  const next = nextActionOf(lead.followUps);
+  const overdue = Boolean(next && next.due < todayIsoDate());
+  const tags: { key: string; label: string; title: string; className: string }[] =
+    [];
+  if (source) {
+    tags.push({
+      key: "source",
+      label: source,
+      title: `Source: ${source}`,
+      className: "bg-ink-800/80 text-mist-300 ring-1 ring-ink-600/40",
+    });
+  }
+  if (flag && country) {
+    tags.push({
+      key: "country",
+      label: flag,
+      title: country,
+      className: "bg-ink-800/80 text-mist-200 ring-1 ring-ink-600/40",
+    });
+  }
+  if (type) {
+    tags.push({
+      key: "type",
+      label: type,
+      title: `Business type: ${type}`,
+      className: "bg-ink-800/80 text-mist-300 ring-1 ring-ink-600/40",
+    });
+  }
+  if (owner) {
+    tags.push({
+      key: "owner",
+      label: owner,
+      title: `Owner: ${owner}`,
+      className: "bg-aurora-400/15 text-aurora-200 ring-1 ring-aurora-400/30",
+    });
+  }
+  if (days != null) {
+    tags.push({
+      key: "days",
+      label: days === 0 ? "Today" : `${days}d`,
+      title:
+        days === 0
+          ? "Last contact today"
+          : `${days} day${days === 1 ? "" : "s"} since last contact`,
+      className: "bg-ink-800/80 text-mist-300 ring-1 ring-ink-600/40",
+    });
+  }
+  if (next) {
+    tags.push({
+      key: "next",
+      label: next.note.trim() || "Next action",
+      title: overdue
+        ? `Overdue next action (${next.due})`
+        : `Next action ${next.due}`,
+      className: overdue
+        ? "bg-rose-400/20 text-rose-200 ring-1 ring-rose-400/40"
+        : "bg-violet-400/15 text-violet-300 ring-1 ring-violet-400/30",
+    });
+  }
+  if (tags.length === 0) return null;
+  return (
+    <div
+      className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1"
+      data-testid="pipeline-card-tags"
+    >
+      {tags.map((tag) => (
+        <span
+          key={tag.key}
+          title={tag.title}
+          className={`max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] font-medium ${tag.className}`}
+        >
+          {tag.key === "country" ? (
+            <span aria-label={tag.title}>{tag.label}</span>
+          ) : (
+            tag.label
+          )}
+        </span>
+      ))}
     </div>
   );
 }

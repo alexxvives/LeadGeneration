@@ -116,7 +116,9 @@ Search  →  Enrich  →  Draft  →  Send
     **Waiting on us**). Click the green **Task**
     chip on the card (or the **Task** tag in lead info) to mark it done.
     Click the violet **Follow-up** chip (or **Follow up** tag in the journal)
-    to mark a reminder done. Bounce is silent (address
+    to mark a reminder done. Cards also show compact tags for source, country
+    flag, business type, owner, days since last contact, and next action
+    (rose when overdue). Empty tags are omitted. Bounce is silent (address
     stripped; no Bounced chip).
 
   - **Conversations** (`?view=conversations`) — in-conversation leads only,
@@ -278,7 +280,12 @@ Search  →  Enrich  →  Draft  →  Send
     Pipeline / Conversations); click the **Task** tag in the journal to
     mark it done. About sits in the
     lead-info column under contact
-    fields. Closed leads also get a **Documents** drop zone (PDF / Office /
+    fields. The drawer also edits country, source (Web / Becon / Outreach /
+    Direct email), owner (Alex / Ona), tags, and the email-thread URL
+    (opens in a new tab), last-email date, and last-email summary.
+    Pipeline cards show compact tags for those values plus days since last
+    contact and the next action (rose when the due date is overdue). Empty
+    tags are omitted. Closed leads also get a **Documents** drop zone (PDF / Office /
     images, 4 MB — ADR 0038). Sales-stage chips scroll sideways on phone
     instead of wrapping. The header no longer repeats the CRM stage pill.
 
@@ -292,7 +299,10 @@ Search  →  Enrich  →  Draft  →  Send
   by default). The same tab shows the
   MCP endpoint `https://leadgeneration.alexxvives.workers.dev/api/mcp` and
   the `Authorization: Bearer <your-api-key>` header. MCP can list boards,
-  edit leads, save drafts, and run the email finder. Sending one lead or a
+  edit every studio lead field (stage, substage, About, contact methods,
+  tags, next action, country, source, owner, email-thread URL / last email),
+  save drafts, and run the email finder. `get_lead_schema` lists allowed
+  values. Sending one lead or a
   test email requires a token with `email:send`.
   Easy **From + provider
   keys are per outreach profile**. Segment templates and follow-up sequence

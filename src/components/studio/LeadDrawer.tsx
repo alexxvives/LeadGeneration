@@ -58,6 +58,12 @@ import {
   contactMethodsEqual,
   mergeContactMethods,
 } from "@/lib/contact-methods";
+import {
+  LEAD_SOURCE_LABEL,
+  LEAD_SOURCES,
+  LEAD_OWNERS,
+  parseHttpUrl,
+} from "@/lib/lead-fields";
 
 function sameDraft(
   a: { subject: string; body: string; toEmail: string },
@@ -113,6 +119,13 @@ interface DrawerProps {
       conversationStepAt?: string | null;
       customFields?: Record<string, string>;
       leadTree?: string[];
+      tags?: string[];
+      country?: string | null;
+      leadSource?: "web" | "becon" | "outreach" | "direct_email" | null;
+      ownerName?: "Alex" | "Ona" | null;
+      emailThreadUrl?: string | null;
+      lastEmailAt?: string | null;
+      lastEmailSummary?: string | null;
     },
   ) => Promise<void>;
   /** Parent-owned note-delete undo (survives drawer remounts). */
@@ -1176,6 +1189,139 @@ export function LeadDrawer(props: DrawerProps) {
                 }}
               />
             )}
+          </section>
+          <section className="grid min-w-0 gap-2.5">
+            <SectionLabel>Pipeline</SectionLabel>
+            <EditableInfoRow
+              icon={<PinIcon className="h-4 w-4" />}
+              label="Country"
+              defaultValue={lead.country ?? ""}
+              fieldKey={`${lead.id}-country-${lead.country ?? ""}`}
+              placeholder="ES or Spain"
+              onSave={(raw) => {
+                const next = raw.trim() || null;
+                if (next !== (lead.country ?? null)) {
+                  void props.onUpdateCrm(lead.id, { country: next });
+                }
+              }}
+            />
+            <label className="grid min-w-0 gap-1">
+              <span className="text-[11px] text-mist-500">Source</span>
+              <select
+                className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+                value={lead.leadSource ?? ""}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  void props.onUpdateCrm(lead.id, {
+                    leadSource:
+                      v === "web" ||
+                      v === "becon" ||
+                      v === "outreach" ||
+                      v === "direct_email"
+                        ? v
+                        : null,
+                  });
+                }}
+              >
+                <option value="">—</option>
+                {LEAD_SOURCES.map((s) => (
+                  <option key={s} value={s}>
+                    {LEAD_SOURCE_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid min-w-0 gap-1">
+              <span className="text-[11px] text-mist-500">Owner</span>
+              <select
+                className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+                value={lead.ownerName ?? ""}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  void props.onUpdateCrm(lead.id, {
+                    ownerName: v === "Alex" || v === "Ona" ? v : null,
+                  });
+                }}
+              >
+                <option value="">—</option>
+                {LEAD_OWNERS.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <EditableInfoRow
+              icon={<BuildingIcon className="h-4 w-4" />}
+              label="Tags"
+              defaultValue={(lead.tags ?? []).join(", ")}
+              fieldKey={`${lead.id}-tags-${(lead.tags ?? []).join(",")}`}
+              placeholder="vip, barcelona"
+              onSave={(raw) => {
+                const next = raw
+                  .split(/[,;\n]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                if (next.join("\0") !== (lead.tags ?? []).join("\0")) {
+                  void props.onUpdateCrm(lead.id, { tags: next });
+                }
+              }}
+            />
+          </section>
+          <section className="grid min-w-0 gap-2.5">
+            <SectionLabel>Email thread</SectionLabel>
+            {lead.emailThreadUrl ? (
+              <a
+                href={lead.emailThreadUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="truncate text-sm text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+              >
+                Open email thread
+              </a>
+            ) : null}
+            <EditableInfoRow
+              icon={<MailIcon className="h-4 w-4" />}
+              label="Thread URL"
+              defaultValue={lead.emailThreadUrl ?? ""}
+              fieldKey={`${lead.id}-thread-${lead.emailThreadUrl ?? ""}`}
+              placeholder="https://…"
+              onSave={(raw) => {
+                try {
+                  const next = parseHttpUrl(raw.trim() || null, "emailThreadUrl");
+                  if (next !== (lead.emailThreadUrl ?? null)) {
+                    void props.onUpdateCrm(lead.id, { emailThreadUrl: next });
+                  }
+                } catch {
+                  /* keep previous value if the URL is not http(s) */
+                }
+              }}
+            />
+            <label className="grid min-w-0 gap-1">
+              <span className="text-[11px] text-mist-500">Last email date</span>
+              <DatePicker
+                value={lead.lastEmailAt ?? ""}
+                onChange={(next) => {
+                  const day = next.trim() || null;
+                  if (day !== (lead.lastEmailAt ?? null)) {
+                    void props.onUpdateCrm(lead.id, { lastEmailAt: day });
+                  }
+                }}
+              />
+            </label>
+            <EditableInfoRow
+              icon={<MailIcon className="h-4 w-4" />}
+              label="Last email summary"
+              defaultValue={lead.lastEmailSummary ?? ""}
+              fieldKey={`${lead.id}-email-sum-${lead.lastEmailSummary ?? ""}`}
+              placeholder="Short summary of the last email"
+              onSave={(raw) => {
+                const next = raw.trim() || null;
+                if (next !== (lead.lastEmailSummary ?? null)) {
+                  void props.onUpdateCrm(lead.id, { lastEmailSummary: next });
+                }
+              }}
+            />
           </section>
           {crmStage === "closed" ? (
             <LeadDocuments

@@ -95,6 +95,12 @@ const leadA = {
   location: "Barcelona",
   aboutBlurb: null,
   companyType: "dentistas",
+  country: null,
+  leadSource: null,
+  ownerName: null,
+  emailThreadUrl: null,
+  lastEmailAt: null,
+  lastEmailSummary: null,
   tags: [],
   fitScore: 80,
   fitReasons: [],
@@ -573,6 +579,222 @@ const opt = await handleMcpHttp(
 );
 assert.equal(opt.status, 204);
 assert.equal(opt.headers.get("Access-Control-Allow-Origin"), "*");
+
+const schemaTool = await mcp(
+  rpc("tools/call", { name: "get_lead_schema", arguments: {} }),
+  { key: fullKey.secret },
+);
+const schemaBody = toolPayload(schemaTool.json) as {
+  stages: string[];
+  substages: string[];
+  sources: string[];
+  owners: string[];
+  dateFormat: string;
+};
+assert.ok(schemaBody.stages.includes("in_conversation"));
+assert.ok(schemaBody.substages.includes("waiting_on_demo"));
+assert.deepEqual(schemaBody.sources, ["web", "becon", "outreach", "direct_email"]);
+assert.deepEqual(schemaBody.owners, ["Alex", "Ona"]);
+assert.equal(schemaBody.dateFormat, "YYYY-MM-DD");
+
+const listedTools = (listed.json as { result: { tools: Array<{ name: string; inputSchema: { properties?: Record<string, unknown> } }> } }).result.tools;
+const updateTool = listedTools.find((t) => t.name === "update_lead");
+assert.ok(updateTool?.inputSchema.properties?.about_blurb);
+assert.ok(updateTool?.inputSchema.properties?.substage);
+assert.ok(updateTool?.inputSchema.properties?.contact_methods);
+assert.ok(updateTool?.inputSchema.properties?.email_thread_url);
+
+const patched = await mcp(
+  rpc("tools/call", {
+    name: "update_lead",
+    arguments: {
+      lead_id: "lead_a",
+      about_blurb: "Family clinic in Barcelona",
+      contact_methods: ["email", "phone"],
+      stage: "in_conversation",
+      substage: "waiting_on_demo",
+      tags: ["vip"],
+      add_tags: ["barcelona"],
+      country: "Spain",
+      source: "direct email",
+      owner: "Ona",
+      next_action: "Send demo invite",
+      next_action_due: "2026-12-15",
+      email_thread_url: "https://mail.hostinger.com/mailboxes/inbox/1/thread/99",
+      last_email_at: "2026-12-20",
+      last_email_summary: "Asked for pricing",
+    },
+  }),
+  { key: fullKey.secret },
+);
+assert.equal((patched.json as { result: { isError?: boolean } }).result.isError ?? false, false);
+const patchedLead = (toolPayload(patched.json) as { lead: Record<string, unknown> }).lead;
+assert.equal(patchedLead.aboutBlurb, "Family clinic in Barcelona");
+assert.deepEqual(patchedLead.contactMethods, ["email", "phone"]);
+assert.equal(patchedLead.crmStage, "in_conversation");
+assert.equal(patchedLead.conversationStep, "waiting_on_demo");
+assert.deepEqual(patchedLead.tags, ["vip", "barcelona"]);
+assert.equal(patchedLead.country, "ES");
+assert.equal(patchedLead.leadSource, "direct_email");
+assert.equal(patchedLead.ownerName, "Ona");
+assert.equal(patchedLead.nextAction, "Send demo invite");
+assert.equal(patchedLead.nextActionDue, "2026-12-15");
+assert.equal(
+  patchedLead.emailThreadUrl,
+  "https://mail.hostinger.com/mailboxes/inbox/1/thread/99",
+);
+assert.equal(patchedLead.lastEmailAt, "2026-12-20");
+assert.equal(patchedLead.lastEmailSummary, "Asked for pricing");
+
+const badStage = await mcp(
+  rpc("tools/call", {
+    name: "update_lead",
+    arguments: { lead_id: "lead_a", stage: "qualified" },
+  }),
+  { key: fullKey.secret },
+);
+assert.equal((badStage.json as { result: { isError?: boolean } }).result.isError, true);
+
+const badSub = await mcp(
+  rpc("tools/call", {
+    name: "update_lead",
+    arguments: { lead_id: "lead_a", stage: "contacted", substage: "onboarding" },
+  }),
+  { key: fullKey.secret },
+);
+assert.equal((badSub.json as { result: { isError?: boolean } }).result.isError, true);
+assert.match(
+  String((toolPayload(badSub.json) as { error: string }).error),
+  /substage|in_conversation/,
+);
+
+const badUrl = await mcp(
+  rpc("tools/call", {
+    name: "update_lead",
+    arguments: { lead_id: "lead_a", email_thread_url: "javascript:alert(1)" },
+  }),
+  { key: fullKey.secret },
+);
+assert.equal((badUrl.json as { result: { isError?: boolean } }).result.isError, true);
+
+const removed = await mcp(
+  rpc("tools/call", {
+    name: "update_lead",
+    arguments: { lead_id: "lead_a", remove_tags: ["vip"] },
+  }),
+  { key: fullKey.secret },
+);
+assert.deepEqual(
+  (toolPayload(removed.json) as { lead: { tags: string[] } }).lead.tags,
+  ["barcelona"],
+);
+
+const listedLeads = await mcp(
+  rpc("tools/call", { name: "list_leads", arguments: { board_id: "board_a" } }),
+  { key: fullKey.secret },
+);
+const listRow = (
+  toolPayload(listedLeads.json) as { leads: Array<Record<string, unknown>> }
+).leads.find((l) => l.id === "lead_a");
+assert.ok(listRow);
+assert.equal(listRow?.aboutBlurb, "Family clinic in Barcelona");
+assert.equal(listRow?.conversationStep, "waiting_on_demo");
+assert.equal(listRow?.emailThreadUrl, "https://mail.hostinger.com/mailboxes/inbox/1/thread/99");
+
+const createdLead = await mcp(
+  rpc("tools/call", {
+    name: "create_lead",
+    arguments: {
+      board_id: "board_a",
+      company: "MCP Created Clinic",
+      about_blurb: "Created via MCP",
+      source: "becon",
+      owner: "Alex",
+      country: "FR",
+      tags: ["inbound"],
+    },
+  }),
+  { key: fullKey.secret },
+);
+const createdBody = toolPayload(createdLead.json) as {
+  imported: number;
+  lead: { company: string; aboutBlurb: string; leadSource: string; ownerName: string; country: string; tags: string[] } | null;
+};
+assert.equal(createdBody.imported, 1);
+assert.equal(createdBody.lead?.aboutBlurb, "Created via MCP");
+assert.equal(createdBody.lead?.leadSource, "becon");
+assert.equal(createdBody.lead?.ownerName, "Alex");
+assert.equal(createdBody.lead?.country, "FR");
+assert.deepEqual(createdBody.lead?.tags, ["inbound"]);
+
+const bulkCreated = await mcp(
+  rpc("tools/call", {
+    name: "bulk_create_leads",
+    arguments: {
+      board_id: "board_a",
+      leads: [
+        {
+          company: "Bulk MCP Clinic",
+          about_blurb: "Bulk created",
+          source: "outreach",
+          owner: "Ona",
+          country: "IT",
+          tags: ["bulk"],
+          next_action: "Intro call",
+          next_action_due: "2026-12-22",
+          email_thread_url: "https://mail.hostinger.com/mailboxes/inbox/1/thread/bulk",
+          last_email_at: "2026-12-21",
+          last_email_summary: "Intro sent",
+        },
+      ],
+    },
+  }),
+  { key: fullKey.secret },
+);
+assert.equal((toolPayload(bulkCreated.json) as { imported: number }).imported, 1);
+const bulkListed = await mcp(
+  rpc("tools/call", {
+    name: "list_leads",
+    arguments: { board_id: "board_a", search: "Bulk MCP Clinic" },
+  }),
+  { key: fullKey.secret },
+);
+const bulkRow = (
+  toolPayload(bulkListed.json) as { leads: Array<Record<string, unknown>> }
+).leads[0];
+assert.equal(bulkRow?.aboutBlurb, "Bulk created");
+assert.equal(bulkRow?.leadSource, "outreach");
+assert.equal(bulkRow?.ownerName, "Ona");
+assert.equal(bulkRow?.country, "IT");
+assert.equal(bulkRow?.nextAction, "Intro call");
+assert.equal(
+  bulkRow?.emailThreadUrl,
+  "https://mail.hostinger.com/mailboxes/inbox/1/thread/bulk",
+);
+
+const bulk = await mcp(
+  rpc("tools/call", {
+    name: "bulk_update_leads",
+    arguments: {
+      lead_ids: ["lead_a"],
+      add_tags: ["priority"],
+      next_action: "Call back",
+      next_action_due: "2026-12-28",
+      email_thread_url: "https://mail.hostinger.com/mailboxes/inbox/1/thread/99",
+      last_email_summary: "Asked for pricing",
+    },
+  }),
+  { key: fullKey.secret },
+);
+assert.equal((toolPayload(bulk.json) as { updated: number }).updated, 1);
+const afterBulk = await mcp(
+  rpc("tools/call", { name: "get_lead", arguments: { lead_id: "lead_a" } }),
+  { key: fullKey.secret },
+);
+const afterBulkLead = (toolPayload(afterBulk.json) as { lead: { tags: string[]; nextAction: string; nextActionDue: string } }).lead;
+assert.ok(afterBulkLead.tags.includes("priority"));
+assert.equal(afterBulkLead.nextAction, "Call back");
+assert.equal(afterBulkLead.nextActionDue, "2026-12-28");
 
 const touched = await dbA.listApiKeys();
 assert.ok(touched.find((k) => k.id === fullKey.record.id)?.lastUsedAt);

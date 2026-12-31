@@ -9,23 +9,23 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2026-12-24 (Europe/Madrid)
+## ⏱️ Status — updated 2026-12-31 (Europe/Madrid)
 
-**Feature:** Opt-in MCP email send. Branch `cursor/mcp-email-send-9cd2`.
-**Do not deploy** until the PR is reviewed. Verify: `tsc --noEmit`,
-`npm run lint`, `npm test`, `npm run build`.
+**Feature:** MCP lead fields, email-thread metadata, pipeline card tags.
+Branch `cursor/mcp-lead-fields-pipeline-tags-3d6a`.
 
-- MCP tokens can include `email:send`. The Settings → MCP checkbox is
-  unchecked by default. `leads:write` / `outreach:write` never imply send.
-- `send_lead_email` and `send_test_email` reuse the studio send pipeline
-  (caps, suppression, mailbox pool, workspace isolation, secret stripping).
-- REST `/api/send` stays session-only.
+- MCP create/update/bulk now write every studio-editable lead field,
+  including About, substages, contact methods, tags, next action, country,
+  source, and owner. `get_lead_schema` lists allowed values.
+- Leads store email-thread URL, last-email date (`YYYY-MM-DD`), and a short
+  summary. Drawer shows the URL as a new-tab link.
+- Pipeline cards show compact wrapping tags (source, flag, type, owner, days
+  since contact, next action; overdue is rose). Empty tags are omitted.
+- Migration 0051 is additive. Runtime `ensureWave3Schema` adds the columns
+  if production D1 lags. Send / `email:send` unchanged.
 
-**Previously shipped:** Settings MCP tab cleanup (PR #11). Stateless MCP
-server (PR #10). Studio layout refinements (PR #9). Studio chrome polish
-(PR #6). Dashboard follows the sidebar board; Make primary persists;
-Settings follows the sidebar board (PR #4 / #5). Wave 3 product, Wave 2
-chrome, Wave 1 security.
+**Previously shipped:** Opt-in MCP email send (PR #12). Settings MCP tab
+cleanup (PR #11). Stateless MCP server (PR #10).
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

@@ -476,6 +476,16 @@ export const api = {
       conversationStep?: ConversationStep | null;
       conversationStepAt?: string | null;
       leadTree?: string[];
+      tags?: string[];
+      country?: string | null;
+      leadSource?: "web" | "becon" | "outreach" | "direct_email" | null;
+      ownerName?: "Alex" | "Ona" | null;
+      emailThreadUrl?: string | null;
+      lastEmailAt?: string | null;
+      lastEmailSummary?: string | null;
+      nextAction?: string | null;
+      nextActionDue?: string | null;
+      contactName?: string | null;
     },
     concurrency?: { base?: Record<string, unknown>; force?: boolean },
   ) =>

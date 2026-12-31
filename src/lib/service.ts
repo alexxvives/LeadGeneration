@@ -136,6 +136,16 @@ import type {
 } from "@/lib/types";
 import { normalizeCrmStage } from "@/lib/types";
 import {
+  applyNextAction,
+  assertSubstageForStage,
+  parseCountry,
+  parseHttpUrl,
+  parseIsoDate,
+  parseLeadOwner,
+  parseLeadSource,
+  parseTags,
+} from "@/lib/lead-fields";
+import {
   inferDocumentMime,
   isAllowedDocument,
   LEAD_DOCUMENT_MAX_BYTES,
@@ -1035,6 +1045,12 @@ export async function createAndRunSearch(
           l.location,
           ...(l.tags ?? []),
         ),
+        country: null,
+        leadSource: "web",
+        ownerName: null,
+        emailThreadUrl: null,
+        lastEmailAt: null,
+        lastEmailSummary: null,
         tags: l.tags,
         fitScore: l.fitScore,
         fitReasons: l.fitReasons,
@@ -1520,9 +1536,11 @@ async function attachOutreach(
       ...l,
       aboutBlurb: null,
       notes: null,
-      tags: [],
+      tags: l.tags ?? [],
       fitReasons: [],
       sourceUrl: "",
+      emailThreadUrl: null,
+      lastEmailSummary: null,
       followUps: slimFollowUpsForList(l.followUps ?? []),
       outreach: outreach
         ? {
@@ -3218,6 +3236,7 @@ export async function updateLeadCrm(
     website?: string | null;
     emails?: string[];
     phones?: string[];
+    contactName?: string | null;
     location?: string | null;
     aboutBlurb?: string | null;
     followUps?: FollowUp[];
@@ -3227,6 +3246,15 @@ export async function updateLeadCrm(
     conversationStep?: ConversationStep | null;
     conversationStepAt?: string | null;
     leadTree?: string[];
+    tags?: string[];
+    country?: string | null;
+    leadSource?: Lead["leadSource"];
+    ownerName?: Lead["ownerName"];
+    emailThreadUrl?: string | null;
+    lastEmailAt?: string | null;
+    lastEmailSummary?: string | null;
+    nextAction?: string | null;
+    nextActionDue?: string | null;
   },
   concurrency?: LeadEditConcurrency,
 ): Promise<Lead | null> {
@@ -3333,6 +3361,47 @@ async function applyLeadCrmPatch(
   }
   if (next.company !== undefined) {
     next.company = sanitizeCompanyName(next.company);
+  }
+  if (next.tags !== undefined) next.tags = parseTags(next.tags);
+  if (next.country !== undefined) next.country = parseCountry(next.country);
+  if (next.leadSource !== undefined) {
+    next.leadSource = parseLeadSource(next.leadSource);
+  }
+  if (next.ownerName !== undefined) {
+    next.ownerName = parseLeadOwner(next.ownerName);
+  }
+  if (next.emailThreadUrl !== undefined) {
+    next.emailThreadUrl = parseHttpUrl(next.emailThreadUrl, "emailThreadUrl");
+  }
+  if (next.lastEmailAt !== undefined) {
+    next.lastEmailAt = parseIsoDate(next.lastEmailAt, "lastEmailAt");
+  }
+  if (next.lastEmailSummary !== undefined) {
+    const summary = next.lastEmailSummary?.trim() || null;
+    if (summary && summary.length > 280) {
+      throw new Error("lastEmailSummary must be 280 characters or fewer");
+    }
+    next.lastEmailSummary = summary;
+  }
+  if (next.aboutBlurb !== undefined && next.aboutBlurb && next.aboutBlurb.length > 2000) {
+    throw new Error("aboutBlurb must be 2000 characters or fewer");
+  }
+  if (
+    next.nextAction !== undefined ||
+    next.nextActionDue !== undefined
+  ) {
+    next.followUps = applyNextAction(next.followUps ?? lead.followUps ?? [], {
+      nextAction: next.nextAction,
+      nextActionDue: next.nextActionDue,
+    });
+  }
+  const stageAfter = next.crmStage ?? lead.crmStage;
+  const stepAfter =
+    next.conversationStep !== undefined
+      ? next.conversationStep
+      : lead.conversationStep;
+  if (next.conversationStep !== undefined || next.crmStage !== undefined) {
+    assertSubstageForStage(stageAfter, stepAfter);
   }
 
   const stageAfterPreview =
@@ -3509,9 +3578,15 @@ async function applyLeadCrmPatch(
     }
   }
 
+  const { nextAction: _na, nextActionDue: _nd, ...persist } = next;
+  void _na;
+  void _nd;
   const saved = await db.updateLeadIfVersion(
     leadId,
-    { ...next, updatedByName: ctx.userName?.trim() || ctx.userEmail?.trim() || null },
+    {
+      ...persist,
+      updatedByName: ctx.userName?.trim() || ctx.userEmail?.trim() || null,
+    },
     expectedVersion,
   );
   if (
@@ -3609,6 +3684,12 @@ export async function createManualLead(
     location: null,
     aboutBlurb: null,
     companyType: null,
+    country: null,
+    leadSource: null,
+    ownerName: null,
+    emailThreadUrl: null,
+    lastEmailAt: null,
+    lastEmailSummary: null,
     tags: ["manual"],
     fitScore: 0,
     fitReasons: [],
@@ -3998,6 +4079,12 @@ export async function importLeads(
           location,
           aboutBlurb,
           companyType,
+          country: null,
+          leadSource: null,
+          ownerName: null,
+          emailThreadUrl: null,
+          lastEmailAt: null,
+          lastEmailSummary: null,
           tags: ["imported"],
           fitScore: scored.score,
           fitReasons: scored.reasons,

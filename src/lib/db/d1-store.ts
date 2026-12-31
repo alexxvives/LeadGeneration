@@ -19,6 +19,7 @@ import type {
   TaskStatus,
 } from "@/lib/types";
 import { normalizeConversationStep, normalizeCrmStage, normalizeEasyEmailProvider } from "@/lib/types";
+import { parseLeadOwner, parseLeadSource } from "@/lib/lead-fields";
 import {
   parseContactMethods,
   serializeContactMethods,
@@ -172,6 +173,12 @@ type LeadRow = {
   location: string | null;
   about_blurb?: string | null;
   company_type: string | null;
+  country?: string | null;
+  lead_source?: string | null;
+  owner_name?: string | null;
+  email_thread_url?: string | null;
+  last_email_at?: string | null;
+  last_email_summary?: string | null;
   tags?: string;
   fit_score?: number;
   fit_reasons?: string;
@@ -299,6 +306,7 @@ function bytesFromD1(raw: unknown): Uint8Array | null {
 /** Card/list hydrate — skip about/notes/tags/fit/source (drawer GET loads them). */
 const CARD_LEAD_SELECT = `l.id, l.workspace_id, l.run_id, l.board_id, l.company, l.website,
          l.emails, l.phones, l.contact_name, l.location, l.company_type,
+         l.country, l.lead_source, l.owner_name, l.last_email_at, l.tags,
          l.status, l.crm_stage, l.contact_method, l.contacted_by_user_id,
          l.contacted_by_name, l.created_at, l.custom_fields, l.follow_ups,
          l.waiting_on_us, l.demo_done, l.conversation_step, l.conversation_step_at,
@@ -564,6 +572,26 @@ function readLeadTree(raw: string | null | undefined): string[] {
   return [];
 }
 
+function parseLeadSourceStored(
+  raw: string | null | undefined,
+): Lead["leadSource"] {
+  try {
+    return parseLeadSource(raw ?? null);
+  } catch {
+    return null;
+  }
+}
+
+function parseLeadOwnerStored(
+  raw: string | null | undefined,
+): Lead["ownerName"] {
+  try {
+    return parseLeadOwner(raw ?? null);
+  } catch {
+    return null;
+  }
+}
+
 function rowToLead(r: LeadRow): Lead {
   const followUps = parseFollowUps(r.follow_ups);
   const customFields = parseCustomFields(r.custom_fields);
@@ -580,6 +608,12 @@ function rowToLead(r: LeadRow): Lead {
     location: r.location,
     aboutBlurb: r.about_blurb ?? null,
     companyType: r.company_type ?? null,
+    country: r.country ?? null,
+    leadSource: parseLeadSourceStored(r.lead_source),
+    ownerName: parseLeadOwnerStored(r.owner_name),
+    emailThreadUrl: r.email_thread_url ?? null,
+    lastEmailAt: r.last_email_at?.slice(0, 10) || null,
+    lastEmailSummary: r.last_email_summary ?? null,
     tags: arr(r.tags),
     fitScore: r.fit_score ?? 0,
     fitReasons: arr(r.fit_reasons),
@@ -1561,6 +1595,16 @@ export class D1Store implements LeadRepository {
     if ("location" in patch) row.location = patch.location ?? null;
     if ("aboutBlurb" in patch) row.about_blurb = patch.aboutBlurb ?? null;
     if ("companyType" in patch) row.company_type = patch.companyType ?? null;
+    if ("country" in patch) row.country = patch.country ?? null;
+    if ("leadSource" in patch) row.lead_source = patch.leadSource ?? null;
+    if ("ownerName" in patch) row.owner_name = patch.ownerName ?? null;
+    if ("emailThreadUrl" in patch) {
+      row.email_thread_url = patch.emailThreadUrl ?? null;
+    }
+    if ("lastEmailAt" in patch) row.last_email_at = patch.lastEmailAt ?? null;
+    if ("lastEmailSummary" in patch) {
+      row.last_email_summary = patch.lastEmailSummary ?? null;
+    }
     if ("tags" in patch) row.tags = str(patch.tags!);
     if ("fitScore" in patch) row.fit_score = patch.fitScore;
     if ("fitReasons" in patch) row.fit_reasons = str(patch.fitReasons!);

@@ -1969,6 +1969,22 @@ export function Studio() {
               body.conversationStepAt = latest.conversationStepAt;
             } else if (key === "leadTree") {
               body.leadTree = latest.leadTree;
+            } else if (key === "tags") {
+              body.tags = latest.tags;
+            } else if (key === "country") {
+              body.country = latest.country;
+            } else if (key === "leadSource") {
+              body.leadSource = latest.leadSource;
+            } else if (key === "ownerName") {
+              body.ownerName = latest.ownerName;
+            } else if (key === "emailThreadUrl") {
+              body.emailThreadUrl = latest.emailThreadUrl;
+            } else if (key === "lastEmailAt") {
+              body.lastEmailAt = latest.lastEmailAt;
+            } else if (key === "lastEmailSummary") {
+              body.lastEmailSummary = latest.lastEmailSummary;
+            } else if (key === "contactName") {
+              body.contactName = latest.contactName;
             }
           }
         }

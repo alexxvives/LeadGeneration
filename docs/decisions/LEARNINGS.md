@@ -4,6 +4,16 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2026-12-31 — MCP lead writes must go through updateLeadCrm
+- `create_lead` / `update_lead` used to drop About, substages, and contact
+  methods because the MCP handlers only forwarded a subset of drawer fields.
+  Extra keys on a CRM patch must be omitted when undefined: D1
+  `leadPatchToRow` treats `"aboutBlurb" in patch` as a write, so
+  `aboutBlurb: undefined` stored NULL.
+- Next action is the soonest pending `follow_up`, not a new column. Dates
+  stay `YYYY-MM-DD`. Country flags can fall back to a country token in
+  `location` so existing rows still show a flag without a data backfill.
+
 ### 2026-12-24 — MCP send is opt-in `email:send`
 - `send_lead_email` and `send_test_email` reuse `sendApprovedOutreach` and
   `sendTestEmail`. REST `/api/send` stays session-only.

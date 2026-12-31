@@ -56,8 +56,22 @@ const leads = seeds.map(([company, domain, mailbox, hasEmail, fit]) => ({
     "In target location",
   ],
   sourceUrl: `https://${domain}/contact`,
+  companyType: "Dental clinic",
+  country: "US",
+  leadSource: "web",
+  ownerName: company.includes("Family") ? "Ona" : "Alex",
+  followUps: [
+    {
+      id: id("fu"),
+      date: "2026-12-20",
+      note: "Send pricing follow-up",
+      done: false,
+      kind: "follow_up",
+    },
+  ],
   // Leads arrive already drafted + in the approval queue (mirrors the live flow).
   status: "queued",
+  crmStage: "contacted",
   createdAt: now,
 }));
 

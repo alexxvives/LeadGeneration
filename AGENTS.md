@@ -152,7 +152,7 @@ src/lib/
   api-keys.ts        Hashed `hm_…` agent keys + scopes (`email:send` is opt-in).
 docs/                All long-form docs (see index above).
 scripts/             seed + smoke.
-migrations/          D1 SQL 0001–**0050** (init … Wave 3 product).
+migrations/          D1 SQL 0001–**0051** (init … lead CRM extras).
 wrangler.jsonc, open-next.config.ts   Cloudflare Workers deploy config.
 data/                Local JSON DB (git-ignored).
 ```

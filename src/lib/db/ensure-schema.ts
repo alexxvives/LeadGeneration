@@ -93,6 +93,23 @@ async function runEnsure(db: D1Database): Promise<void> {
        WHERE scheduled_for IS NOT NULL`,
     )
     .run();
+
+  await addColumnIfMissing(db, "leads", "country", "country TEXT");
+  await addColumnIfMissing(db, "leads", "lead_source", "lead_source TEXT");
+  await addColumnIfMissing(db, "leads", "owner_name", "owner_name TEXT");
+  await addColumnIfMissing(
+    db,
+    "leads",
+    "email_thread_url",
+    "email_thread_url TEXT",
+  );
+  await addColumnIfMissing(db, "leads", "last_email_at", "last_email_at TEXT");
+  await addColumnIfMissing(
+    db,
+    "leads",
+    "last_email_summary",
+    "last_email_summary TEXT",
+  );
 }
 
 /** Apply Wave 3 columns/tables once per D1 binding per isolate. */

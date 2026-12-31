@@ -24,7 +24,6 @@ import {
 } from "@/lib/email-finder/batch";
 import { newId, nowIso } from "@/lib/id";
 import {
-  bulkUpdateLeads,
   createBoard,
   createTask,
   deleteLead,
@@ -49,13 +48,27 @@ import {
   type OutreachProfile,
 } from "@/lib/sender-profile";
 import type {
-  CrmStage,
   Lead,
   LeadStatus,
   Outreach,
   TaskStatus,
 } from "@/lib/types";
 import { normalizeCrmStage } from "@/lib/types";
+import {
+  applyTagDelta,
+  assertSubstageForStage,
+  leadSchemaCatalog,
+  nextActionOf,
+  parseContactMethodsStrict,
+  parseConversationStepStrict,
+  parseCountry,
+  parseCrmStageStrict,
+  parseHttpUrl,
+  parseIsoDate,
+  parseLeadOwner,
+  parseLeadSource,
+  parseTags,
+} from "@/lib/lead-fields";
 import { stripSecrets } from "./sanitize";
 import type { McpToolContext, McpToolDefinition, McpToolResult } from "./types";
 
@@ -170,14 +183,23 @@ function publicLead(lead: Lead, outreach: Outreach | null) {
     location: lead.location,
     aboutBlurb: lead.aboutBlurb,
     companyType: lead.companyType,
+    country: lead.country ?? null,
+    leadSource: lead.leadSource ?? null,
+    ownerName: lead.ownerName ?? null,
     tags: lead.tags,
     status: lead.status,
     crmStage: lead.crmStage,
+    conversationStep: lead.conversationStep,
     contactMethods: lead.contactMethods,
     notes: lead.notes,
     followUps: lead.followUps,
-    conversationStep: lead.conversationStep,
+    nextAction: nextActionOf(lead.followUps)?.note ?? null,
+    nextActionDue: nextActionOf(lead.followUps)?.due ?? null,
+    emailThreadUrl: lead.emailThreadUrl ?? null,
+    lastEmailAt: lead.lastEmailAt ?? null,
+    lastEmailSummary: lead.lastEmailSummary ?? null,
     waitingOnUs: lead.waitingOnUs,
+    contactedByName: lead.contactedByName,
     createdAt: lead.createdAt,
     draft: outreach
       ? {
@@ -255,6 +277,118 @@ function leadMatchesSearch(lead: Lead, q: string): boolean {
     .join(" ")
     .toLowerCase();
   return hay.includes(q);
+}
+
+const leadWriteZod = z.object({
+  company: z.string().min(1).max(200).optional(),
+  website: z.string().max(500).nullable().optional(),
+  location: z.string().max(400).nullable().optional(),
+  stage: z.string().optional(),
+  substage: z.string().nullable().optional(),
+  conversation_step: z.string().nullable().optional(),
+  status: z.enum(LEAD_STATUSES).optional(),
+  notes: z.string().nullable().optional(),
+  emails: z.array(z.string()).max(MAX_LEAD_EMAILS).optional(),
+  phones: z.array(z.string().max(40)).max(5).optional(),
+  contact_name: z.string().max(120).nullable().optional(),
+  company_type: z.string().max(120).nullable().optional(),
+  about_blurb: z.string().max(2000).nullable().optional(),
+  about: z.string().max(2000).nullable().optional(),
+  contact_methods: z.array(z.string()).optional(),
+  tags: z.array(z.string()).optional(),
+  add_tags: z.array(z.string()).optional(),
+  remove_tags: z.array(z.string()).optional(),
+  country: z.string().max(80).nullable().optional(),
+  source: z.string().nullable().optional(),
+  owner: z.string().nullable().optional(),
+  next_action: z.string().max(500).nullable().optional(),
+  next_action_due: z.string().max(10).nullable().optional(),
+  email_thread_url: z.string().max(2000).nullable().optional(),
+  last_email_at: z.string().max(32).nullable().optional(),
+  last_email_summary: z.string().max(280).nullable().optional(),
+});
+
+type LeadWriteInput = z.infer<typeof leadWriteZod>;
+
+function crmPatchFromMcp(
+  input: LeadWriteInput,
+  current: Lead,
+): Parameters<typeof updateLeadCrm>[2] {
+  const stage = input.stage !== undefined ? parseCrmStageStrict(input.stage) : undefined;
+  const subRaw =
+    input.substage !== undefined ? input.substage : input.conversation_step;
+  const conversationStep =
+    subRaw !== undefined ? parseConversationStepStrict(subRaw) : undefined;
+  const stageAfter = stage ?? current.crmStage;
+  const stepAfter =
+    conversationStep !== undefined ? conversationStep : current.conversationStep;
+  if (conversationStep !== undefined || stage !== undefined) {
+    assertSubstageForStage(stageAfter, stepAfter);
+  }
+  const about =
+    input.about_blurb !== undefined ? input.about_blurb : input.about;
+  const tags =
+    input.tags !== undefined || input.add_tags || input.remove_tags
+      ? applyTagDelta(current.tags ?? [], {
+          tags: input.tags !== undefined ? parseTags(input.tags) : undefined,
+          addTags: input.add_tags,
+          removeTags: input.remove_tags,
+        })
+      : undefined;
+  const patch: Parameters<typeof updateLeadCrm>[2] = {};
+  if (input.company !== undefined) patch.company = input.company;
+  if (input.website !== undefined) patch.website = input.website;
+  if (input.location !== undefined) patch.location = input.location;
+  if (stage !== undefined) patch.crmStage = stage;
+  if (conversationStep !== undefined) patch.conversationStep = conversationStep;
+  if (input.notes !== undefined) patch.notes = input.notes;
+  if (input.emails !== undefined) patch.emails = input.emails;
+  if (input.phones !== undefined) patch.phones = input.phones;
+  if (input.contact_name !== undefined) patch.contactName = input.contact_name;
+  if (input.company_type !== undefined) patch.companyType = input.company_type;
+  if (about !== undefined) patch.aboutBlurb = about;
+  if (input.contact_methods !== undefined) {
+    patch.contactMethods = parseContactMethodsStrict(input.contact_methods);
+  }
+  if (tags !== undefined) patch.tags = tags;
+  if (input.country !== undefined) patch.country = parseCountry(input.country);
+  if (input.source !== undefined) patch.leadSource = parseLeadSource(input.source);
+  if (input.owner !== undefined) patch.ownerName = parseLeadOwner(input.owner);
+  if (input.next_action !== undefined) patch.nextAction = input.next_action;
+  if (input.next_action_due !== undefined) {
+    patch.nextActionDue = parseIsoDate(input.next_action_due, "next_action_due");
+  }
+  if (input.email_thread_url !== undefined) {
+    patch.emailThreadUrl = parseHttpUrl(
+      input.email_thread_url,
+      "email_thread_url",
+    );
+  }
+  if (input.last_email_at !== undefined) {
+    patch.lastEmailAt = parseIsoDate(input.last_email_at, "last_email_at");
+  }
+  if (input.last_email_summary !== undefined) {
+    patch.lastEmailSummary = input.last_email_summary;
+  }
+  return patch;
+}
+
+async function findBoardLead(
+  ctx: Ctx,
+  boardId: string,
+  company: string,
+  emails?: string[],
+): Promise<Lead | null> {
+  const leads = await ctx.db.listLeads({ boardId });
+  const key = company.trim().toLowerCase();
+  const byName = leads.find((l) => l.company.trim().toLowerCase() === key);
+  if (byName) return byName;
+  const primary = emails?.find((e) => e.trim())?.trim().toLowerCase();
+  if (!primary) return null;
+  return (
+    leads.find((l) => l.emails.some((e) => e.trim().toLowerCase() === primary)) ??
+    null
+  );
 }
 
 function reorderPrimary(emails: string[], primary: string): string[] {
@@ -516,7 +650,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "get_board",
     description:
-      "Get one board plus a non-secret outreach profile summary (no provider keys).",
+      "Get one board plus a non-secret outreach profile summary (no provider keys) and the lead field catalog (stages, substages, sources, owners, date format YYYY-MM-DD).",
     inputSchema: schema({ board_id: str("Board id") }, ["board_id"]),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("boards:read");
@@ -546,7 +680,18 @@ const TOOLS: RegisteredTool[] = [
           updatedAt: view.board.updatedAt,
         },
         outreachProfile: view.summary,
+        leadSchema: leadSchemaCatalog(),
       };
+    },
+  },
+  {
+    name: "get_lead_schema",
+    description:
+      "Discover writable lead fields and allowed values: stages (new | contacted | in_conversation | closed | not_interested), substages (evaluating_pre_demo | waiting_on_demo | evaluating_post_demo | onboarding | unresponsive; only when stage is in_conversation), contact methods, sources (web | becon | outreach | direct_email), owners (Alex | Ona), and date format YYYY-MM-DD.",
+    inputSchema: schema({}),
+    handler: async (_args, { requireScope }) => {
+      requireScope("leads:read");
+      return leadSchemaCatalog();
     },
   },
   {
@@ -609,7 +754,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "list_leads",
     description:
-      "List leads with optional board, CRM stage, status, email, and text filters.",
+      "List leads with optional board, CRM stage, status, email, and text filters. Each row includes stage, substage, About, contact methods, tags, country, source, owner, next action, and email-thread fields.",
     inputSchema: schema({
       board_id: str("Filter by board id"),
       stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
@@ -658,25 +803,14 @@ const TOOLS: RegisteredTool[] = [
         total,
         limit,
         offset,
-        leads: page.map((l) => ({
-          id: l.id,
-          boardId: l.boardId,
-          company: l.company,
-          website: l.website,
-          emails: emailsWithPrimary(l),
-          phones: l.phones,
-          location: l.location,
-          status: l.status,
-          crmStage: l.crmStage,
-          notes: l.notes,
-        })),
+        leads: page.map((l) => publicLead(l, null)),
       };
     },
   },
   {
     name: "get_lead",
     description:
-      "Full lead record: company, emails with primary flag, phones, stage, notes, draft, recent activity.",
+      "Full lead record: company, emails with primary flag, phones, stage, substage, About, contact methods, tags, country, source, owner, next action + due date (YYYY-MM-DD), email-thread URL / last email date / summary, notes, draft, recent activity.",
     inputSchema: schema({ lead_id: str("Lead id") }, ["lead_id"]),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("leads:read");
@@ -696,7 +830,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "create_lead",
     description:
-      "Add a lead to a board. Skips duplicates by company name, website domain, or primary email.",
+      "Add a lead to a board. Skips duplicates by company name, website domain, or primary email. Writable fields match the studio drawer: stage, substage, About, contact_methods, tags, country, source (web|becon|outreach|direct_email), owner (Alex|Ona), next_action + next_action_due (YYYY-MM-DD), email_thread_url (http/https), last_email_at (YYYY-MM-DD), last_email_summary. Call get_lead_schema for allowed values.",
     inputSchema: schema(
       {
         board_id: str("Board id"),
@@ -707,25 +841,41 @@ const TOOLS: RegisteredTool[] = [
         contact_name: str("Contact person"),
         location: str("Address or city"),
         company_type: str("Business category"),
+        about_blurb: str("About / company blurb"),
+        about: str("Alias of about_blurb"),
+        stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
+        substage: str("Conversation step when stage is in_conversation"),
+        conversation_step: str("Alias of substage"),
+        contact_methods: strArr("email | phone | contact_form | instagram | whatsapp | organic"),
+        tags: strArr("Replace tags"),
+        country: str("ISO country code or country name"),
+        source: str("web | becon | outreach | direct_email"),
+        owner: str("Alex | Ona"),
+        next_action: str("Next action / follow-up note"),
+        next_action_due: str("YYYY-MM-DD due date for the next action"),
+        email_thread_url: str("http(s) URL of the email thread"),
+        last_email_at: str("YYYY-MM-DD of the last email"),
+        last_email_summary: str("Short last-email summary"),
+        notes: str("Notes"),
       },
       ["board_id", "company"],
     ),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("leads:write");
       const input = parseArgs(
-        z.object({
+        leadWriteZod.extend({
           board_id: z.string().min(1),
           company: z.string().min(1).max(200),
-          website: z.string().max(500).nullable().optional(),
-          emails: z.array(z.string()).max(MAX_LEAD_EMAILS).optional(),
-          phones: z.array(z.string().max(40)).max(5).optional(),
-          contact_name: z.string().max(120).nullable().optional(),
-          location: z.string().max(400).nullable().optional(),
-          company_type: z.string().max(120).nullable().optional(),
         }),
         args,
       );
       await ownedBoard(ctx, input.board_id);
+      crmPatchFromMcp(input, {
+        crmStage: "new",
+        conversationStep: null,
+        tags: [],
+        followUps: [],
+      } as unknown as Lead);
       const result = await importLeads(
         ctx,
         [
@@ -741,19 +891,31 @@ const TOOLS: RegisteredTool[] = [
         ],
         { boardId: input.board_id },
       );
+      const lead = await findBoardLead(
+        ctx,
+        input.board_id,
+        input.company,
+        input.emails,
+      );
+      if (lead) {
+        const patch = crmPatchFromMcp(input, lead);
+        await updateLeadCrm(ctx, lead.id, patch);
+      }
+      const fresh = lead ? await getLeadWithOutreach(ctx, lead.id) : null;
       return {
         imported: result.imported,
         merged: result.merged,
         skipped: result.skipped,
         boardId: result.boardId,
         duplicate: result.imported === 0,
+        lead: fresh ? publicLead(fresh, fresh.outreach) : null,
       };
     },
   },
   {
     name: "bulk_create_leads",
     description:
-      "Import multiple leads into a board with the same dedupe rules as the studio importer.",
+      "Import multiple leads into a board with the same dedupe rules as the studio importer. Each row accepts the same writable fields as create_lead (stage, substage, About, contact_methods, tags, country, source, owner, next action, email-thread fields).",
     inputSchema: schema(
       {
         board_id: str("Board id"),
@@ -770,6 +932,19 @@ const TOOLS: RegisteredTool[] = [
               contact_name: { type: "string" },
               location: { type: "string" },
               company_type: { type: "string" },
+              about_blurb: { type: "string" },
+              stage: { type: "string" },
+              substage: { type: "string" },
+              contact_methods: { type: "array", items: { type: "string" } },
+              tags: { type: "array", items: { type: "string" } },
+              country: { type: "string" },
+              source: { type: "string" },
+              owner: { type: "string" },
+              next_action: { type: "string" },
+              next_action_due: { type: "string" },
+              email_thread_url: { type: "string" },
+              last_email_at: { type: "string" },
+              last_email_summary: { type: "string" },
             },
           },
         },
@@ -783,14 +958,8 @@ const TOOLS: RegisteredTool[] = [
           board_id: z.string().min(1),
           leads: z
             .array(
-              z.object({
+              leadWriteZod.extend({
                 company: z.string().max(200).optional().default(""),
-                website: z.string().max(500).nullable().optional(),
-                emails: z.array(z.string()).max(MAX_LEAD_EMAILS).optional(),
-                phones: z.array(z.string().max(40)).max(5).optional(),
-                contact_name: z.string().max(120).nullable().optional(),
-                location: z.string().max(400).nullable().optional(),
-                company_type: z.string().max(120).nullable().optional(),
               }),
             )
             .min(1)
@@ -799,6 +968,14 @@ const TOOLS: RegisteredTool[] = [
         args,
       );
       await ownedBoard(ctx, input.board_id);
+      for (const row of input.leads) {
+        crmPatchFromMcp(row, {
+          crmStage: "new",
+          conversationStep: null,
+          tags: [],
+          followUps: [],
+        } as unknown as Lead);
+      }
       const result = await importLeads(
         ctx,
         input.leads.map((r) => ({
@@ -812,6 +989,16 @@ const TOOLS: RegisteredTool[] = [
         })),
         { boardId: input.board_id },
       );
+      for (const row of input.leads) {
+        const lead = await findBoardLead(
+          ctx,
+          input.board_id,
+          row.company ?? "",
+          row.emails,
+        );
+        if (!lead) continue;
+        await updateLeadCrm(ctx, lead.id, crmPatchFromMcp(row, lead));
+      }
       return {
         imported: result.imported,
         merged: result.merged,
@@ -824,38 +1011,46 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "update_lead",
     description:
-      "Update lead fields. `primary_email` reorders emails so Outreach To stays in sync.",
+      "Update lead fields the studio drawer can edit. `primary_email` reorders emails so Outreach To stays in sync. Stage/substage are validated against the board pipeline. Tags: `tags` replaces, `add_tags` / `remove_tags` adjust. Next action uses the soonest pending follow-up; dates are YYYY-MM-DD. email_thread_url must be http(s).",
     inputSchema: schema(
       {
         lead_id: str("Lead id"),
         company: str("Company name"),
         website: str("Website"),
         location: str("Location"),
-        stage: str("CRM stage"),
+        stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
+        substage: str("Conversation step; only valid when stage is in_conversation"),
+        conversation_step: str("Alias of substage"),
         status: str("Email workflow status"),
         notes: str("Notes"),
         emails: strArr("Replace the email list"),
         primary_email: str("Move this address to the primary (first) slot"),
         phones: strArr("Replace phone list"),
         contact_name: str("Contact name"),
+        company_type: str("Business category"),
+        about_blurb: str("About / company blurb"),
+        about: str("Alias of about_blurb"),
+        contact_methods: strArr("email | phone | contact_form | instagram | whatsapp | organic"),
+        tags: strArr("Replace tags"),
+        add_tags: strArr("Tags to add"),
+        remove_tags: strArr("Tags to remove"),
+        country: str("ISO country code or country name"),
+        source: str("web | becon | outreach | direct_email"),
+        owner: str("Alex | Ona"),
+        next_action: str("Next action / follow-up note; null marks the current one done"),
+        next_action_due: str("YYYY-MM-DD due date"),
+        email_thread_url: str("http(s) URL of the email thread"),
+        last_email_at: str("YYYY-MM-DD of the last email"),
+        last_email_summary: str("Short last-email summary"),
       },
       ["lead_id"],
     ),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("leads:write");
       const input = parseArgs(
-        z.object({
+        leadWriteZod.extend({
           lead_id: z.string().min(1),
-          company: z.string().min(1).max(200).optional(),
-          website: z.string().max(500).nullable().optional(),
-          location: z.string().max(400).nullable().optional(),
-          stage: z.enum(CRM_STAGES).optional(),
-          status: z.enum(LEAD_STATUSES).optional(),
-          notes: z.string().nullable().optional(),
-          emails: z.array(z.string()).max(MAX_LEAD_EMAILS).optional(),
           primary_email: z.string().min(3).max(200).optional(),
-          phones: z.array(z.string().max(40)).max(5).optional(),
-          contact_name: z.string().max(120).nullable().optional(),
         }),
         args,
       );
@@ -864,26 +1059,14 @@ const TOOLS: RegisteredTool[] = [
       if (input.primary_email) {
         emails = reorderPrimary(emails, input.primary_email);
       }
-      const updated = await updateLeadCrm(ctx, lead.id, {
-        company: input.company,
-        website: input.website,
-        location: input.location,
-        crmStage: input.stage as CrmStage | undefined,
-        notes: input.notes,
-        emails:
-          input.emails !== undefined || input.primary_email
-            ? emails
-            : undefined,
-        phones: input.phones,
-      });
+      const patch = crmPatchFromMcp(input, lead);
+      if (input.emails !== undefined || input.primary_email) {
+        patch.emails = emails;
+      }
+      const updated = await updateLeadCrm(ctx, lead.id, patch);
       if (!updated) throw new McpToolError("Lead not found");
       if (input.status && input.status !== updated.status) {
         await ctx.db.updateLead(lead.id, { status: input.status as LeadStatus });
-      }
-      if (input.contact_name !== undefined) {
-        await ctx.db.updateLead(lead.id, {
-          contactName: input.contact_name,
-        });
       }
       const fresh = await getLeadWithOutreach(ctx, lead.id);
       if (!fresh) throw new McpToolError("Lead not found");
@@ -892,54 +1075,56 @@ const TOOLS: RegisteredTool[] = [
   },
   {
     name: "bulk_update_leads",
-    description: "Batch-update CRM stage, status, and/or notes on many leads.",
+    description:
+      "Batch-update many leads with the same writable fields as update_lead (stage, substage, About, contact_methods, tags, next action, email-thread fields, source, owner, country).",
     inputSchema: schema(
       {
         lead_ids: strArr("Lead ids (max 200)"),
         stage: str("CRM stage"),
+        substage: str("Conversation step"),
+        conversation_step: str("Alias of substage"),
         status: str("Email workflow status"),
         notes: str("Notes to set on each lead"),
+        company_type: str("Business category"),
+        about_blurb: str("About"),
+        contact_methods: strArr("Contact methods"),
+        tags: strArr("Replace tags"),
+        add_tags: strArr("Tags to add"),
+        remove_tags: strArr("Tags to remove"),
+        country: str("Country"),
+        source: str("web | becon | outreach | direct_email"),
+        owner: str("Alex | Ona"),
+        next_action: str("Next action"),
+        next_action_due: str("YYYY-MM-DD"),
+        email_thread_url: str("http(s) email thread URL"),
+        last_email_at: str("YYYY-MM-DD"),
+        last_email_summary: str("Last email summary"),
       },
       ["lead_ids"],
     ),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("leads:write");
       const input = parseArgs(
-        z.object({
+        leadWriteZod.extend({
           lead_ids: z.array(z.string().min(1)).min(1).max(200),
-          stage: z.enum(CRM_STAGES).optional(),
-          status: z.enum(LEAD_STATUSES).optional(),
-          notes: z.string().nullable().optional(),
         }),
         args,
       );
-      const owned: string[] = [];
+      let updated = 0;
+      let matched = 0;
       for (const id of input.lead_ids) {
         const lead = await ctx.db.getLead(id);
-        if (lead && (!lead.workspaceId || lead.workspaceId === ctx.workspaceId)) {
-          owned.push(id);
+        if (!lead || (lead.workspaceId && lead.workspaceId !== ctx.workspaceId)) {
+          continue;
         }
-      }
-      let updated = 0;
-      if (input.stage) {
-        const bulk = await bulkUpdateLeads(ctx, {
-          ids: owned,
-          crmStage: input.stage,
-        });
-        updated = bulk.updated;
-      }
-      if (input.notes !== undefined || input.status) {
-        for (const id of owned) {
-          if (input.notes !== undefined) {
-            await updateLeadCrm(ctx, id, { notes: input.notes });
-          }
-          if (input.status) {
-            await ctx.db.updateLead(id, { status: input.status });
-          }
-          if (!input.stage) updated++;
+        matched++;
+        await updateLeadCrm(ctx, id, crmPatchFromMcp(input, lead));
+        if (input.status) {
+          await ctx.db.updateLead(id, { status: input.status });
         }
+        updated++;
       }
-      return { updated, requested: input.lead_ids.length, matched: owned.length };
+      return { updated, requested: input.lead_ids.length, matched };
     },
   },
   {
