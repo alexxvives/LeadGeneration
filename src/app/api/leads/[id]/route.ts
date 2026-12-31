@@ -63,6 +63,19 @@ const PatchSchema = z.object({
   phones: z.array(z.string().max(40)).max(5).optional(),
   location: z.string().max(400).nullable().optional(),
   aboutBlurb: z.string().max(2000).nullable().optional(),
+  contactName: z.string().max(120).nullable().optional(),
+  tags: z.array(z.string().max(40)).max(30).optional(),
+  country: z.string().max(80).nullable().optional(),
+  leadSource: z
+    .enum(["web", "becon", "outreach", "direct_email"])
+    .nullable()
+    .optional(),
+  ownerName: z.enum(["Alex", "Ona"]).nullable().optional(),
+  emailThreadUrl: z.string().max(2000).nullable().optional(),
+  lastEmailAt: z.string().max(10).nullable().optional(),
+  lastEmailSummary: z.string().max(280).nullable().optional(),
+  nextAction: z.string().max(500).nullable().optional(),
+  nextActionDue: z.string().max(10).nullable().optional(),
   followUps: z
     .array(
       z.object({
@@ -120,6 +133,12 @@ export async function PATCH(
         },
         { status: 409 },
       );
+    }
+    if (
+      err instanceof Error &&
+      /must be|Invalid |only valid|at most|characters or fewer/.test(err.message)
+    ) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
     }
     throw err;
   }

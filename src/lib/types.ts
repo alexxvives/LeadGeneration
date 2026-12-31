@@ -492,6 +492,18 @@ export interface Lead {
   aboutBlurb: string | null; // short summary used for personalization
   /** Business category (Pharmacy, Aesthetic Clinic, …) — Excel or suggested. */
   companyType: string | null;
+  /** ISO 3166-1 alpha-2 when known (ES, FR, …); otherwise a country name. */
+  country: string | null;
+  /** How the lead entered: web | becon | outreach | direct_email. */
+  leadSource: "web" | "becon" | "outreach" | "direct_email" | null;
+  /** Pipeline owner: Alex or Ona. */
+  ownerName: "Alex" | "Ona" | null;
+  /** Hostinger (or other) webmail URL for the email thread. */
+  emailThreadUrl: string | null;
+  /** Last email on the thread, YYYY-MM-DD. */
+  lastEmailAt: string | null;
+  /** Short last-email summary for the drawer / MCP. */
+  lastEmailSummary: string | null;
   tags: string[];
   fitScore: number; // 0-100 heuristic fit score
   fitReasons: string[]; // human-readable "why this scored" notes

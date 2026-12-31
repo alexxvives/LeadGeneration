@@ -153,6 +153,31 @@ export function mergeSlimIntoCached(
   const website = stale ? prev.website : incoming.website;
   const location = stale ? prev.location : incoming.location;
   const companyType = stale ? prev.companyType : incoming.companyType;
+  const country = stale ? prev.country : (incoming.country ?? prev.country);
+  const leadSource = stale
+    ? prev.leadSource
+    : (incoming.leadSource ?? prev.leadSource);
+  const ownerName = stale
+    ? prev.ownerName
+    : (incoming.ownerName ?? prev.ownerName);
+  const lastEmailAt = stale
+    ? prev.lastEmailAt
+    : (incoming.lastEmailAt ?? prev.lastEmailAt);
+  const emailThreadUrl = stale
+    ? prev.emailThreadUrl
+    : incomingSlim
+      ? (prev.emailThreadUrl ?? incoming.emailThreadUrl)
+      : (incoming.emailThreadUrl ?? prev.emailThreadUrl);
+  const lastEmailSummary = stale
+    ? prev.lastEmailSummary
+    : incomingSlim
+      ? (prev.lastEmailSummary ?? incoming.lastEmailSummary)
+      : (incoming.lastEmailSummary ?? prev.lastEmailSummary);
+  const tags = stale
+    ? prev.tags
+    : incomingSlim
+      ? ((incoming.tags?.length ? incoming.tags : prev.tags) ?? prev.tags)
+      : (incoming.tags ?? prev.tags);
   const customFields = stale
     ? prev.customFields
     : (incoming.customFields ?? prev.customFields);
@@ -194,6 +219,13 @@ export function mergeSlimIntoCached(
     website,
     location,
     companyType,
+    country,
+    leadSource,
+    ownerName,
+    lastEmailAt,
+    emailThreadUrl,
+    lastEmailSummary,
+    tags,
     customFields,
     leadTree,
     status,

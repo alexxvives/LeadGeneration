@@ -16,7 +16,7 @@ export type MergeConflict = { field: string; yours: unknown; theirs: unknown };
 
 type Rec = Record<string, unknown>;
 
-const SET_FIELDS = new Set(["phones", "contactMethods", "leadTree"]);
+const SET_FIELDS = new Set(["phones", "contactMethods", "leadTree", "tags"]);
 const ORDERED_SET_FIELDS = new Set(["emails"]);
 
 export function sameValue(a: unknown, b: unknown): boolean {
