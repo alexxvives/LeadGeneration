@@ -24,6 +24,8 @@ import {
 } from "@/lib/email-finder/batch";
 import { newId, nowIso } from "@/lib/id";
 import {
+  boardDeliverabilityStats,
+  boardEngagementStats,
   createBoard,
   createTask,
   deleteLead,
@@ -41,6 +43,7 @@ import {
   updateWorkspaceEmailSettings,
   type Ctx,
 } from "@/lib/service";
+import { applyInterestFilter } from "@/lib/outreach/interest";
 import {
   pitchForLang,
   profileFromWorkspaceJson,
@@ -203,6 +206,14 @@ function publicLead(lead: Lead, outreach: Outreach | null) {
     waitingOnUs: lead.waitingOnUs,
     contactedByName: lead.contactedByName,
     createdAt: lead.createdAt,
+    firstOpenedAt: outreach?.firstOpenedAt ?? null,
+    openCount: outreach?.openCount ?? 0,
+    open_count: outreach?.openCount ?? 0,
+    real_open_count: outreach?.realOpenCount ?? 0,
+    lastOpenedAt: outreach?.lastOpenedAt ?? outreach?.firstOpenedAt ?? null,
+    firstClickedAt: outreach?.firstClickedAt ?? null,
+    clickCount: outreach?.clickCount ?? 0,
+    bounceReason: outreach?.bounceReason ?? null,
     draft: outreach
       ? {
           id: outreach.id,
@@ -212,6 +223,14 @@ function publicLead(lead: Lead, outreach: Outreach | null) {
           status: outreach.status,
           deliveryStatus: outreach.deliveryStatus,
           sentAt: outreach.sentAt,
+          firstOpenedAt: outreach.firstOpenedAt ?? null,
+          openCount: outreach.openCount ?? 0,
+          open_count: outreach.openCount ?? 0,
+          real_open_count: outreach.realOpenCount ?? 0,
+          lastOpenedAt: outreach.lastOpenedAt ?? outreach.firstOpenedAt ?? null,
+          firstClickedAt: outreach.firstClickedAt ?? null,
+          clickCount: outreach.clickCount ?? 0,
+          bounceReason: outreach.bounceReason ?? null,
         }
       : null,
   };
@@ -615,6 +634,9 @@ const TOOLS: RegisteredTool[] = [
             name: b.name,
             outreachProfileId: b.outreachProfileId,
             emailVerifyEnabled: b.emailVerifyEnabled,
+            openTrackingEnabled: b.openTrackingEnabled,
+            signatureWebsiteUrl: b.signatureWebsiteUrl,
+            signatureUtmEnabled: b.signatureUtmEnabled,
             leadCount: c.total,
             contactedCount: c.contacted,
             sentCount: c.sent,
@@ -659,6 +681,9 @@ const TOOLS: RegisteredTool[] = [
           name: view.board.name,
           outreachProfileId: view.board.outreachProfileId,
           emailVerifyEnabled: view.board.emailVerifyEnabled,
+          openTrackingEnabled: view.board.openTrackingEnabled,
+          signatureWebsiteUrl: view.board.signatureWebsiteUrl,
+          signatureUtmEnabled: view.board.signatureUtmEnabled,
           leadCount: c.total,
           contactedCount: c.contacted,
           sentCount: c.sent,
@@ -715,6 +740,15 @@ const TOOLS: RegisteredTool[] = [
         name: str("New board name"),
         outreach_profile_id: str("Outreach profile id, or empty to clear"),
         email_verify_enabled: bool("Verify recipient emails before send"),
+        open_tracking_enabled: bool(
+          "Maileroo open/click tracking. Default on. Tracking pixels can hurt cold-email deliverability.",
+        ),
+        signature_website_url: str(
+          "Signature website URL used for per-lead UTM links",
+        ),
+        signature_utm_enabled: bool(
+          "Wrap the signature website host with per-lead UTMs on HTML sends",
+        ),
       },
       ["board_id"],
     ),
@@ -726,6 +760,9 @@ const TOOLS: RegisteredTool[] = [
           name: z.string().min(1).max(80).optional(),
           outreach_profile_id: z.string().max(80).nullable().optional(),
           email_verify_enabled: z.boolean().optional(),
+          open_tracking_enabled: z.boolean().optional(),
+          signature_website_url: z.string().max(300).nullable().optional(),
+          signature_utm_enabled: z.boolean().optional(),
         }),
         args,
       );
@@ -734,6 +771,9 @@ const TOOLS: RegisteredTool[] = [
         name: input.name,
         outreachProfileId: input.outreach_profile_id,
         emailVerifyEnabled: input.email_verify_enabled,
+        openTrackingEnabled: input.open_tracking_enabled,
+        signatureWebsiteUrl: input.signature_website_url,
+        signatureUtmEnabled: input.signature_utm_enabled,
       });
       return { board };
     },
@@ -741,13 +781,17 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "list_leads",
     description:
-      "List leads with optional board, CRM stage, status, email, and text filters. Search matches company, contact name, email, phone, and website; ignores accents and case; tolerates small typos; ranks stronger matches first. Each row includes stage, substage, About, contact methods, tags, country, source, owner, next action, and email-thread fields.",
+      "List leads with optional board, CRM stage, status, email, text, and interest filters. Search matches company, contact name, email, phone, and website; ignores accents and case; tolerates small typos; ranks stronger matches first. Each row includes stage, substage, About, contact methods, tags, country, source, owner, next action, email-thread fields, phones, firstOpenedAt, openCount, open_count, real_open_count, lastOpenedAt, firstClickedAt, clickCount, and bounceReason. Opens/clicks are Maileroo-only. min_opens / min_clicks / real_opens_only / sort=opens|clicks|last_opened filter the call list.",
     inputSchema: schema({
       board_id: str("Filter by board id"),
       stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
       status: str("Email workflow status"),
       has_email: bool("When true, only leads with at least one email"),
       search: str("Case-insensitive search across company, email, phone, location"),
+      min_opens: num("Minimum open count"),
+      min_clicks: num("Minimum click count"),
+      real_opens_only: bool("Only leads with at least one non-automatic open"),
+      sort: str("opens | clicks | last_opened"),
       limit: num("Page size (default 50, max 200)"),
       offset: num("Rows to skip"),
     }),
@@ -760,6 +804,10 @@ const TOOLS: RegisteredTool[] = [
           status: z.enum(LEAD_STATUSES).optional(),
           has_email: z.boolean().optional(),
           search: z.string().max(200).optional(),
+          min_opens: z.number().int().min(0).optional(),
+          min_clicks: z.number().int().min(0).optional(),
+          real_opens_only: z.boolean().optional(),
+          sort: z.enum(["opens", "clicks", "last_opened"]).optional(),
           limit: z.number().int().min(1).max(200).optional(),
           offset: z.number().int().min(0).optional(),
         }),
@@ -784,16 +832,34 @@ const TOOLS: RegisteredTool[] = [
       }
       const q = input.search?.trim();
       if (q) {
-        const ranked = rankLeadSearch(leads, q, leads.length);
-        leads = ranked.map((hit) => hit.lead);
+        const rankedSearch = rankLeadSearch(leads, q, leads.length);
+        leads = rankedSearch.map((hit) => hit.lead);
       }
-      const total = leads.length;
-      const page = leads.slice(offset, offset + limit);
+      const outreachRows = await ctx.db.listOutreachByLeadIds(
+        leads.map((l) => l.id),
+      );
+      const outreachByLead = new Map<string, Outreach>();
+      for (const o of outreachRows) {
+        if (!outreachByLead.has(o.leadId)) outreachByLead.set(o.leadId, o);
+      }
+      const interest = {
+        minOpens: input.min_opens,
+        minClicks: input.min_clicks,
+        realOpensOnly: input.real_opens_only,
+        sort: input.sort ?? null,
+      };
+      let ranked = leads.map((l) => ({
+        ...l,
+        outreach: outreachByLead.get(l.id) ?? null,
+      }));
+      ranked = applyInterestFilter(ranked, interest);
+      const total = ranked.length;
+      const page = ranked.slice(offset, offset + limit);
       return {
         total,
         limit,
         offset,
-        leads: page.map((l) => publicLead(l, null)),
+        leads: page.map((l) => publicLead(l, l.outreach)),
       };
     },
   },
@@ -839,7 +905,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "get_lead",
     description:
-      "Full lead record: company, emails with primary flag, phones, stage, substage, About, contact methods, tags, country, source, owner, next action + due date (YYYY-MM-DD), email-thread URL / last email date / summary, notes, draft, recent activity.",
+      "Full lead record: company, emails with primary flag, phones, stage, substage, About, contact methods, tags, country, source, owner, next action + due date (YYYY-MM-DD), email-thread URL / last email date / summary, notes, draft, recent activity, firstOpenedAt, openCount, open_count, real_open_count, lastOpenedAt, firstClickedAt, clickCount, bounceReason. Opens/clicks are Maileroo-only.",
     inputSchema: schema({ lead_id: str("Lead id") }, ["lead_id"]),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("leads:read");
@@ -1701,7 +1767,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "get_board_metrics",
     description:
-      "Board pipeline funnel and daily stats: leads, email, drafted, sent, replied, bounced, CRM stages.",
+      "Board pipeline funnel and daily stats: leads, email, drafted, sent, delivered, replied, bounced, deferred, complained, deliveryRate, opened, openRate, clicked, clickRate, CRM stages. deliveryRate is delivered divided by sent. openRate is unique opens divided by delivered when any delivery webhook exists, otherwise unique opens divided by sent (non-bounced). Same denominator for clickRate. trackingAvailable is false for Resend/SMTP — opened/openRate/clicked/clickRate are null (not tracked), never 0%.",
     inputSchema: schema({ board_id: str("Board id") }, ["board_id"]),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("metrics:read");
@@ -1740,21 +1806,31 @@ const TOOLS: RegisteredTool[] = [
       const leadIds = new Set(
         (await ctx.db.listLeads({ boardId: board_id })).map((l) => l.id),
       );
-      let bounced = 0;
       let replied = 0;
       for (const o of outreach) {
         if (!leadIds.has(o.leadId)) continue;
-        if (o.deliveryStatus === "bounced") bounced++;
         if (o.deliveryStatus === "replied") replied++;
       }
+      const engagement = await boardEngagementStats(ctx, board_id);
+      const deliverability = await boardDeliverabilityStats(ctx, board_id);
       return {
         boardId: board_id,
         totalLeads: leadSummary.total,
         withEmail: funnel.withEmail,
         drafted: outreachSummary.draftedCount,
         sent: outreachSummary.sentCount,
+        delivered: deliverability.delivered,
         replied,
-        bounced,
+        bounced: deliverability.bounced,
+        deferred: deliverability.deferred,
+        complained: deliverability.complained,
+        deliveryRate: deliverability.deliveryRate,
+        opened: engagement.opened,
+        openRate: engagement.openRate,
+        clicked: engagement.clicked,
+        clickRate: engagement.clickRate,
+        trackingAvailable: engagement.trackingAvailable,
+        openRateBasis: engagement.openRateBasis,
         sentToday,
         dailyCap,
         byCrmStage,

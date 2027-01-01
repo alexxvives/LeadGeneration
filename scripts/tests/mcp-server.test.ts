@@ -434,8 +434,29 @@ const metrics = await mcp(
   rpc("tools/call", { name: "get_board_metrics", arguments: { board_id: "board_a" } }),
   { key: fullKey.secret },
 );
-const metricData = toolPayload(metrics.json) as { totalLeads: number };
+const metricData = toolPayload(metrics.json) as {
+  totalLeads: number;
+  delivered: number;
+  bounced: number;
+  deferred: number;
+  complained: number;
+  deliveryRate: number | null;
+  trackingAvailable: boolean;
+  opened: number | null;
+  openRate: number | null;
+};
 assert.ok(metricData.totalLeads >= 1);
+assert.equal(typeof metricData.delivered, "number");
+assert.equal(typeof metricData.bounced, "number");
+assert.equal(typeof metricData.deferred, "number");
+assert.equal(typeof metricData.complained, "number");
+assert.ok(
+  metricData.deliveryRate === null || typeof metricData.deliveryRate === "number",
+);
+if (!metricData.trackingAvailable) {
+  assert.equal(metricData.opened, null);
+  assert.equal(metricData.openRate, null);
+}
 
 const sendDeniedLead = await mcp(
   rpc("tools/call", { name: "send_lead_email", arguments: { lead_id: "lead_a" } }),
@@ -733,6 +754,34 @@ assert.ok(listRow);
 assert.equal(listRow?.aboutBlurb, "Family clinic in Barcelona");
 assert.equal(listRow?.conversationStep, "waiting_on_demo");
 assert.equal(listRow?.emailThreadUrl, "https://mail.hostinger.com/mailboxes/inbox/1/thread/99");
+assert.equal(typeof listRow?.openCount, "number");
+assert.equal(listRow?.open_count, listRow?.openCount);
+assert.equal(typeof listRow?.real_open_count, "number");
+assert.ok(Array.isArray(listRow?.phones));
+
+const interestListed = await mcp(
+  rpc("tools/call", {
+    name: "list_leads",
+    arguments: {
+      board_id: "board_a",
+      min_opens: 1,
+      min_clicks: 0,
+      real_opens_only: true,
+      sort: "opens",
+    },
+  }),
+  { key: fullKey.secret },
+);
+const interestPayload = toolPayload(interestListed.json) as {
+  total: number;
+  leads: Array<Record<string, unknown>>;
+};
+assert.equal(typeof interestPayload.total, "number");
+assert.ok(interestPayload.total <= (toolPayload(listedLeads.json) as { total: number }).total);
+for (const row of interestPayload.leads) {
+  assert.ok(Number(row.real_open_count) >= 1);
+  assert.ok(Number(row.open_count) >= 1);
+}
 
 const createdLead = await mcp(
   rpc("tools/call", {

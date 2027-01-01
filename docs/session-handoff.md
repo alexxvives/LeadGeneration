@@ -9,32 +9,37 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2027-01-01 (Europe/Madrid)
+## ⏱️ Status — updated 2027-01-01 (UTC)
 
-**Feature:** PR #14 review fixes on `cursor/pipeline-zoom-dupes-search-dnd-3d6a`.
-PR stays open, not merged.
+**Feature:** Maileroo open/click tracking, per-lead signature UTMs, interest
+filters, and board deliverability.
+Branch `cursor/maileroo-open-tracking-84ce`. PR open; do not merge until Alex
+reviews.
 
-- Column zoom is a header click (~25% wider). Headers stay readable; the board
-  scrolls sideways. Conversation columns read Pre-demo / Post-demo.
-- Pipeline cards put the country flag inline after the title. Under the title,
-  the business-type chip is on the left and the days counter is on the right.
-  Days are days since the last inbound reply. With no reply the counter uses
-  the first outreach send, then the created date. It turns red after 10 days.
-- The amber “Contacted with no contact method” border and title dot are gone.
-  The rose unresponsive clock is also off the pipeline card. A rose dot means
-  an unseen note for this user (`lead_note_seen`). New MCP journal notes are
-  prefixed `AI:` and authored as `AI (<API key name>)`.
-- Search dropdown is wider, wraps long names, and drops stale hits while a new
-  query loads.
-- Leads table Type and Location columns no longer overlap.
-- Add lead opens a draft form. Save creates the lead; Cancel discards it.
-- `/app?view=pipeline&board=<id>` opens Pipeline even when the first-visit tour
-  would otherwise rewrite the URL.
+- Maileroo sends pass `tracking` from per-board `openTrackingEnabled`
+  (default on). Settings → Sending can turn it off.
+- Webhook maps delivered / opened / clicked / bounce / deferred / complaint
+  / reply, verifies HMAC `x-maileroo-signature`, and ignores duplicate
+  `event_id`s. Bounce SMTP reason is stored per send.
+- Per-board signature website + UTM switch. HTML wraps the visible host;
+  plain text stays unchanged.
+- Leads and Outreach can sort/filter by opens, clicks, last opened, and
+  real opens. Phone is shown on those rows. MCP `list_leads` accepts
+  `min_opens`, `min_clicks`, `real_opens_only`, `sort`.
+- Dashboard and MCP `get_board_metrics` show delivered, bounced, deferred,
+  complaints, and delivery rate.
+- Migration **0053** is additive. Runtime `ensureWave3Schema` adds columns
+  if production D1 lags. Rebased onto master `045a856` (PR #14).
+- **Prod blocker:** live Maileroo webhook returns 503 because
+  `MAILEROO_WEBHOOK_SECRET` is unset. Alex must set it and configure the
+  Maileroo dashboard — [`docs/maileroo-open-tracking.md`](maileroo-open-tracking.md).
+  Same doc covers Google Postmaster TXT verification for `itsrelify.com`.
+- Send / `email:send` unchanged. No live lead or send rows were rewritten.
+  No unsubscribe line. No reply classification or automatic follow-ups.
 
-**Previously shipped:** MCP lead fields, email-thread metadata, pipeline card
-tags (PR #13, master `4bccf0a`). Production Worker version
-`f3014d30-1983-493b-95c5-0564f60d5222` finished 2026-12-31 12:39 UTC. `/app`
-still requires sign-in, so live pipeline tags were not clicked in this session.
+**Previously shipped:** Pipeline zoom, duplicate warnings, ranked search, and
+mobile drag (PR #14, master `045a856`). MCP lead fields + pipeline tags (PR #13).
+Opt-in MCP email send (PR #12).
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

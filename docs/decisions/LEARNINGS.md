@@ -47,6 +47,23 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 - Ranked search must add a field boost only when that field actually matched.
   Adding the boost to a zero score made every lead a hit.
 
+### 2027-01-01 — Signature UTMs, automatic opens, Postmaster
+- Pitch HTML sanitizer strips `<a>` and hrefs. Per-lead UTM links must be
+  applied after `toEmailHtmlDocument`, not stored on the draft.
+- Apple owns `17.0.0.0/8`. Combined with `GoogleImageProxy` and a 10s
+  prefetch window, missing IP/UA stays a real open.
+- Google Postmaster verification for `itsrelify.com` is a DNS TXT
+  `google-site-verification=…` copied from postmaster.google.com.
+
+### 2027-01-01 — Relify stays at `sent` because Maileroo webhooks 503
+- Live `POST /api/webhooks/maileroo` returns 503
+  `MAILEROO_WEBHOOK_SECRET is required`. All 59 Relify sends are still
+  `deliveryStatus: sent`; Relify has no bounce/reply rows. LUMIA/AKADEMO
+  (Resend) do record bounces.
+- Maileroo signs webhooks with HMAC `x-maileroo-signature`, not
+  `x-maileroo-secret`. The send API tracking flag is the boolean `tracking`.
+- Open rate uses delivered when any delivery webhook exists, otherwise sent.
+
 ### 2026-12-31 — MCP lead writes must go through updateLeadCrm
 - `create_lead` / `update_lead` used to drop About, substages, and contact
   methods because the MCP handlers only forwarded a subset of drawer fields.

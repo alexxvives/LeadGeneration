@@ -5,6 +5,10 @@ import {
   richToPlain,
   toEmailHtmlDocument,
 } from "@/lib/outreach/rich-text";
+import {
+  applySignatureUtmToHtml,
+  type SignatureUtmOpts,
+} from "@/lib/outreach/signature-utm";
 import { formatMailbox } from "@/lib/email/address";
 import { SmtpError, smtpSend, type SmtpConnect } from "@/lib/email/smtp-client";
 import {
@@ -21,6 +25,16 @@ export interface SendInput {
   tags?: Array<{ name: string; value: string }>;
   /** Extra RFC 5322 headers (In-Reply-To / References for follow-ups). */
   headers?: Record<string, string>;
+  /**
+   * Maileroo open/click tracking. Ignored by Resend / SMTP.
+   * Default on when omitted.
+   */
+  tracking?: boolean;
+  /**
+   * Per-lead signature UTM. Applied to the HTML part after sanitization.
+   * Plain-text bodies are left unchanged.
+   */
+  signatureUtm?: SignatureUtmOpts | null;
 }
 
 /**
@@ -58,10 +72,15 @@ function finalizeBody(body: string, replyToOrFrom: string): string {
   return body.replace(/\{\{unsubscribe_url\}\}/g, mailto);
 }
 
-function bodyParts(body: string): { text: string; html?: string } {
+function bodyParts(
+  body: string,
+  utm?: SignatureUtmOpts | null,
+): { text: string; html?: string } {
   const text = richToPlain(body);
   if (!looksLikeHtml(body)) return { text };
-  return { text, html: toEmailHtmlDocument(body) };
+  let html = toEmailHtmlDocument(body);
+  if (utm && html) html = applySignatureUtmToHtml(html, utm);
+  return { text, html };
 }
 
 async function sendWithResendKey(
@@ -123,7 +142,7 @@ export async function sendEmail(
   const fromEmail = ws?.fromEmail || env.fromEmail();
   const replyTo = ws?.replyTo || env.replyTo();
   const body = finalizeBody(input.body, replyTo || fromEmail);
-  const { text, html } = bodyParts(body);
+  const { text, html } = bodyParts(body, input.signatureUtm);
   const from = formatMailbox(fromEmail, fromName);
   const replyToHeader = replyTo || undefined;
   const tags = input.tags?.length ? input.tags : undefined;
@@ -154,6 +173,7 @@ export async function sendEmail(
       html,
       replyTo: replyToHeader,
       tags: Object.keys(tagMap).length ? tagMap : undefined,
+      tracking: input.tracking !== false,
     });
     if (!result.ok) return { ok: false, provider: "maileroo", error: result.error };
     return { ok: true, provider: "maileroo", id: result.id };
@@ -326,7 +346,7 @@ export async function sendViaMailbox(
 ): Promise<SendResult & { maybeDelivered?: boolean }> {
   try {
     const body = finalizeBody(input.body, replyTo || mb.fromEmail);
-    const { text, html } = bodyParts(body);
+    const { text, html } = bodyParts(body, input.signatureUtm);
     const nodemailer = await import("nodemailer");
     const builder = nodemailer.createTransport({
       streamTransport: true,

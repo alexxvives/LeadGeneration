@@ -8,6 +8,8 @@ import {
 } from "@/components/studio/EmailSettingsForm";
 import { DomainHealthPanel } from "@/components/studio/DomainHealthChecklist";
 import { EmailVerifySettings } from "@/components/studio/EmailVerifySettings";
+import { OpenTrackingSettings } from "@/components/studio/OpenTrackingSettings";
+import { SignatureUtmSettings } from "@/components/studio/SignatureUtmSettings";
 import { MailboxPoolPanel } from "@/components/studio/MailboxPoolPanel";
 import { Spinner } from "@/components/ui";
 import {
@@ -210,6 +212,8 @@ export function SendSetupPanel({
             initialEnabled={emailVerifyEnabled}
             canEdit={canEdit}
           />
+          <OpenTrackingSettings canEdit={canEdit} />
+          <SignatureUtmSettings canEdit={canEdit} />
         </div>
       </div>
 

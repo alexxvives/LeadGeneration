@@ -23,7 +23,7 @@ Worker name (must match): `leadgeneration` (`wrangler.jsonc` → `"name"`).
 | `GEMINI_API_KEY` | Optional pitch/blurb fallback after Groq |
 | `MYEMAILVERIFIER_API_KEY` | Email verify at send (ADR 0024; ~100 free credits/day) |
 | `RESEND_WEBHOOK_SECRET` | **Required after deploy of audit hardening** — Svix secret for bounce/reply webhooks |
-| `MAILEROO_WEBHOOK_SECRET` | Required only if you use Maileroo delivery webhooks |
+| `MAILEROO_WEBHOOK_SECRET` | Required for Maileroo delivery / open / click webhooks. Production `/api/webhooks/maileroo` returns 503 when this is unset. Setup: [`maileroo-open-tracking.md`](maileroo-open-tracking.md) |
 | `CRON_DRAIN_TOKEN` | Optional. Bearer token for `POST /api/outreach/drain-scheduled` (queued first-touch sends). Follow-up drafts still need a human Send click. |
 
 **Removed:** `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Admin is a normal hashed user with

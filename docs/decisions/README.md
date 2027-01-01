@@ -84,5 +84,7 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0048 — MCP lead fields, email-thread metadata, and pipeline card tags](0048-mcp-lead-fields-and-pipeline-tags.md)
 - [0049 — Pipeline column zoom, duplicate warnings, ranked lead search, and mobile drag](0049-pipeline-zoom-duplicates-search-dnd.md)
 - [0050 — Unseen notes and AI-authored MCP journal lines](0050-unseen-notes-and-ai-journal.md)
+- [0051 — Maileroo open and click tracking](0051-maileroo-open-tracking.md)
+- [0052 — Per-lead signature UTMs, interest filters, and board deliverability](0052-utm-interest-deliverability.md)
 ### Research notes (not ADRs)
 - [Competitor features backlog (Smartlead / Instantly / Lemlist) — 2026-07](competitor-features-2026-07.md)

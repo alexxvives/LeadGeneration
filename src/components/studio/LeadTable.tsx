@@ -37,6 +37,7 @@ type SortKey = "company" | "location" | "contact" | "status" | "companyType" | "
 
 export function LeadTable({
   leads,
+  preserveOrder = false,
   statusFilter,
   onStatusFilterChange,
   onOpen,
@@ -47,6 +48,8 @@ export function LeadTable({
   onBulkUpdate,
 }: {
   leads: LeadWithOutreach[];
+  /** When true, keep the parent interest sort instead of column sort. */
+  preserveOrder?: boolean;
   /** Already filtered by Studio; used for header filter menu sync. */
   statusFilter: CrmStage | "all";
   onStatusFilterChange: (v: CrmStage | "all") => void;
@@ -91,6 +94,7 @@ export function LeadTable({
     (canDelete ? 1 : 0) + 6 + (showNotes ? 1 : 0) + visibleCustom.length;
 
   const sortedLeads = useMemo(() => {
+    if (preserveOrder) return leads;
     const dir = sort.dir === "asc" ? 1 : -1;
     return [...leads].sort((a, b) => {
       let cmp = 0;
@@ -124,7 +128,7 @@ export function LeadTable({
       }
       return cmp * dir;
     });
-  }, [leads, sort]);
+  }, [leads, sort, preserveOrder]);
 
   const rowVirtualizer = useVirtualizer({
     count: sortedLeads.length,
@@ -262,7 +266,11 @@ export function LeadTable({
                   </span>
                   <span className="flex min-w-0 items-center justify-between gap-2 text-xs text-mist-400">
                     <span className="min-w-0 truncate">
-                      {email || phone || "No contact yet"}
+                      {phone
+                        ? email
+                          ? `${phone} · ${email}`
+                          : phone
+                        : email || "No contact yet"}
                     </span>
                     <span className="shrink-0 tabular-nums text-mist-300">
                       Fit {l.fitScore}

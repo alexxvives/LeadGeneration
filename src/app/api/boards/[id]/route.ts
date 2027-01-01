@@ -12,12 +12,18 @@ const PatchSchema = z
     name: z.string().min(1).max(80).optional(),
     outreachProfileId: z.string().min(1).max(80).nullable().optional(),
     emailVerifyEnabled: z.boolean().optional(),
+    openTrackingEnabled: z.boolean().optional(),
+    signatureWebsiteUrl: z.string().max(300).nullable().optional(),
+    signatureUtmEnabled: z.boolean().optional(),
   })
   .refine(
     (v) =>
       v.name !== undefined ||
       v.outreachProfileId !== undefined ||
-      v.emailVerifyEnabled !== undefined,
+      v.emailVerifyEnabled !== undefined ||
+      v.openTrackingEnabled !== undefined ||
+      v.signatureWebsiteUrl !== undefined ||
+      v.signatureUtmEnabled !== undefined,
     { message: "Nothing to update" },
   );
 

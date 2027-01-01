@@ -104,6 +104,8 @@ interface DrawerProps {
   /** Returns true when the email was actually sent (drawer should close). */
   onSend: (outreachId: string) => Promise<boolean | void>;
   onSetDelivery: (outreachId: string, deliveryStatus: DeliveryStatus) => Promise<void>;
+  /** Maileroo boards can show opens; Resend/SMTP show "not tracked". */
+  openTrackingAvailable?: boolean;
   onUpdateCrm: (
     leadId: string,
     patch: {
@@ -1821,7 +1823,10 @@ export function LeadDrawer(props: DrawerProps) {
                             { id: "replied", label: "Replied" },
                           ] as const
                         ).map((opt) => {
-                          const active = (outreach.deliveryStatus ?? "unknown") === opt.id;
+                          const status = outreach.deliveryStatus ?? "unknown";
+                          const active =
+                            status === opt.id ||
+                            (opt.id === "sent" && status === "delivered");
                           return (
                               <button key={opt.id}
                                 type="button"
@@ -1844,6 +1849,60 @@ export function LeadDrawer(props: DrawerProps) {
                           );
                         })}
                       </div>
+                    </div>
+                    <div className="text-center text-xs text-mist-400">
+                      {props.openTrackingAvailable ? (
+                        <>
+                          <p>
+                            First opened{" "}
+                            <span className="text-mist-200">
+                              {outreach.firstOpenedAt
+                                ? new Date(outreach.firstOpenedAt).toLocaleString()
+                                : "—"}
+                            </span>
+                          </p>
+                          <p className="mt-1">
+                            Opens{" "}
+                            <span className="tabular-nums text-mist-200">
+                              {outreach.openCount ?? 0}
+                            </span>
+                            {" · "}
+                            Real{" "}
+                            <span className="tabular-nums text-mist-200">
+                              {outreach.realOpenCount ?? 0}
+                            </span>
+                          </p>
+                          <p className="mt-1">
+                            Last opened{" "}
+                            <span className="text-mist-200">
+                              {outreach.lastOpenedAt || outreach.firstOpenedAt
+                                ? new Date(
+                                    outreach.lastOpenedAt ??
+                                      outreach.firstOpenedAt ??
+                                      "",
+                                  ).toLocaleString()
+                                : "—"}
+                            </span>
+                          </p>
+                        </>
+                      ) : (
+                        <p>Opens not tracked</p>
+                      )}
+                      {outreach.deliveryStatus === "bounced" &&
+                      outreach.bounceReason ? (
+                        <p className="mt-2 text-rose-300">
+                          Bounce: {outreach.bounceReason}
+                        </p>
+                      ) : null}
+                      {outreach.deliveryStatus === "deferred" &&
+                      outreach.deferredReason ? (
+                        <p className="mt-2 text-amber-200">
+                          Deferred: {outreach.deferredReason}
+                        </p>
+                      ) : null}
+                      {outreach.complainedAt ? (
+                        <p className="mt-2 text-amber-200">Complaint recorded</p>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}

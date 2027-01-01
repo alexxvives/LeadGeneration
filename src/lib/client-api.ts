@@ -16,6 +16,7 @@ import type {
   AdminPlatformStats,
   AdminUserRow,
   DashboardStats,
+  DeliveryStatus,
   FollowUp,
   Lead,
   LeadDocument,
@@ -261,6 +262,9 @@ export const api = {
       name?: string;
       outreachProfileId?: string | null;
       emailVerifyEnabled?: boolean;
+      openTrackingEnabled?: boolean;
+      signatureWebsiteUrl?: string | null;
+      signatureUtmEnabled?: boolean;
     },
   ) =>
     jsonFetch<{ board: Board }>(`/api/boards/${id}`, {
@@ -421,7 +425,7 @@ export const api = {
       body?: string;
       toEmail?: string | null;
       decision?: "approved" | "rejected";
-      deliveryStatus?: "unknown" | "sent" | "bounced" | "replied";
+      deliveryStatus?: DeliveryStatus;
     },
   ) =>
     jsonFetch<{ outreach: Outreach }>(`/api/outreach/${id}`, {

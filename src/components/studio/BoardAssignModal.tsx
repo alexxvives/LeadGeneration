@@ -85,6 +85,7 @@ export function BoardAssignModal({
         access: "owner",
         shared: false,
         lock: null,
+        openTrackingAvailable: false,
       };
       setLocalBoards((prev) => {
         const next = [...prev, summary];

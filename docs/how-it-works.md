@@ -74,10 +74,12 @@ Search  →  Enrich  →  Draft  →  Send
   Views use `?view=`:
 
   - **Dashboard** (`?view=dashboard`) — conversion funnel (Imported → With
-    email → Drafted → Sent → Replied → Closed), mailbox health, and
-    pipeline stats for the board selected in the sidebar (same 1:1 scope as
-    Settings). There is no second board dropdown on this view. Admins see the
-    **platform** dashboard (`?view=admin`) instead.
+    email → Drafted → Sent → Replied → Closed), Maileroo open/click rates
+    (Resend/SMTP show not tracked), delivered / bounced / deferred /
+    complaints / delivery rate, mailbox health, and pipeline stats for
+    the board selected in the sidebar (same 1:1 scope as Settings). There is
+    no second board dropdown on this view. Admins see the **platform**
+    dashboard (`?view=admin`) instead.
 
   - **Search** (default / no `?view=`) — always-expanded search form + CSV/Excel
     import, both spanning the studio content width. Niche is required; location is optional (type free-text or pick a

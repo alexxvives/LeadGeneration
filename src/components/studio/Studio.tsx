@@ -26,7 +26,7 @@ import {
   isAmbiguousProviderSent,
   isStaleSending,
 } from "@/lib/outreach/subject-guard";
-import type { BoardPerson, Contact, ContactMethod, ConversationStep, CrmStage, FollowUp, Lead, LeadWithOutreach, PlanId, Task } from "@/lib/types";
+import type { BoardPerson, Contact, ContactMethod, ConversationStep, CrmStage, DeliveryStatus, FollowUp, Lead, LeadWithOutreach, PlanId, Task } from "@/lib/types";
 import {
   mergeFollowUpLists,
   markNewestPendingFollowUpDone,
@@ -48,6 +48,11 @@ import {
 import { SearchPanel, type SearchValues } from "./SearchPanel";
 import { LeadTable } from "./LeadTable";
 import { AddLeadForm } from "./AddLeadForm";
+import { InterestFilterBar } from "./InterestFilterBar";
+import {
+  applyInterestFilter,
+  type InterestFilter,
+} from "@/lib/outreach/interest";
 import { prefetchLeadGeocodes } from "@/lib/geocode-client";
 import { UpgradeModal } from "./UpgradeModal";
 import { VerifyLimitModal } from "./VerifyLimitModal";
@@ -343,6 +348,7 @@ export function Studio() {
     () => new Set(),
   );
   const [pipelineFilter, setPipelineFilter] = useState<CrmStage | "all">("all");
+  const [interestFilter, setInterestFilter] = useState<InterestFilter>({});
   const [leadSearch, setLeadSearch] = useState("");
   /** Outreach-only company-type filter (chrome next to search). */
   const [outreachTypeFilter, setOutreachTypeFilter] = useState("all");
@@ -1753,7 +1759,7 @@ export function Studio() {
 
   const onSetDelivery = async (
     outreachId: string,
-    deliveryStatus: "unknown" | "sent" | "bounced" | "replied",
+    deliveryStatus: DeliveryStatus,
   ) => {
     try {
       const { outreach } = await api.updateOutreach(outreachId, { deliveryStatus });
@@ -2335,11 +2341,14 @@ export function Studio() {
   }, [searchFilteredLeads, outreachTypeFilter]);
 
   const filteredLeads = useMemo(() => {
-    if (deferredPipelineFilter === "all") return searchFilteredLeads;
-    return searchFilteredLeads.filter(
-      (l) => (l.crmStage ?? "new") === deferredPipelineFilter,
-    );
-  }, [searchFilteredLeads, deferredPipelineFilter]);
+    const staged =
+      deferredPipelineFilter === "all"
+        ? searchFilteredLeads
+        : searchFilteredLeads.filter(
+            (l) => (l.crmStage ?? "new") === deferredPipelineFilter,
+          );
+    return applyInterestFilter(staged, interestFilter);
+  }, [searchFilteredLeads, deferredPipelineFilter, interestFilter]);
 
   const leadsFilterPending =
     leadSearch !== deferredLeadSearch ||
@@ -2963,6 +2972,12 @@ export function Studio() {
               </button>
             ) : null}
           </div>
+          <div className="lg:hidden">
+            <InterestFilterBar
+              value={interestFilter}
+              onChange={setInterestFilter}
+            />
+          </div>
           <div className="hidden shrink-0 items-center justify-between gap-2 lg:flex">
             <p className="text-sm text-mist-500">
               <span className="font-semibold tabular-nums text-mist-200">
@@ -2987,13 +3002,19 @@ export function Studio() {
               ) : null}{" "}
               leads
             </p>
-            <div className="inline-flex items-center rounded-lg border border-stroke bg-ink-900/60 p-1 text-sm">
-              <LayoutToggle active={shownLayoutTab === "table"} onClick={() => selectLayout("table")}>
-                Table
-              </LayoutToggle>
-              <LayoutToggle active={shownLayoutTab === "map"} onClick={() => selectLayout("map")}>
-                Map
-              </LayoutToggle>
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+              <InterestFilterBar
+                value={interestFilter}
+                onChange={setInterestFilter}
+              />
+              <div className="inline-flex items-center rounded-lg border border-stroke bg-ink-900/60 p-1 text-sm">
+                <LayoutToggle active={shownLayoutTab === "table"} onClick={() => selectLayout("table")}>
+                  Table
+                </LayoutToggle>
+                <LayoutToggle active={shownLayoutTab === "map"} onClick={() => selectLayout("map")}>
+                  Map
+                </LayoutToggle>
+              </div>
             </div>
           </div>
           <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -3034,6 +3055,7 @@ export function Studio() {
                   >
                     <LeadTable
                       leads={tableLeads}
+                      preserveOrder={Boolean(interestFilter.sort)}
                       statusFilter={pipelineFilter}
                       onStatusFilterChange={setPipelineFilter}
                       onOpen={openInfo}
@@ -3425,6 +3447,10 @@ export function Studio() {
           onSaveDraft={onSaveDraft}
           onSend={requestSend}
           onSetDelivery={onSetDelivery}
+          openTrackingAvailable={
+            board.boards.find((b) => b.id === (selected.boardId || board.activeBoardId))
+              ?.openTrackingAvailable === true
+          }
           onUpdateCrm={onUpdateLeadCrm}
           deletedNote={
             noteUndo && selected.id === noteUndo.leadId ? noteUndo.note : null

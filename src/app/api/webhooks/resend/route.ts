@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getDb, LOCAL_WORKSPACE_ID } from "@/lib/db";
 import { getD1Binding } from "@/lib/cf";
-import { setOutreachDeliveryStatus, type Ctx } from "@/lib/service";
+import {
+  markOutreachComplaint,
+  setOutreachDeliveryStatus,
+  type Ctx,
+} from "@/lib/service";
 import { collectResendWebhookSecrets } from "@/lib/email/profile-send-settings";
 import { verifySvixSignature } from "@/lib/email/svix";
 import { normalizeLookupEmail } from "@/lib/email/address";
@@ -144,7 +148,11 @@ async function handleResendEvent(
     };
     const existing = await ctx.db.getOutreach(tagOutreach);
     if (existing) {
-      await setOutreachDeliveryStatus(ctx, tagOutreach, delivery);
+      if (delivery === "complained") {
+        await markOutreachComplaint(ctx, tagOutreach);
+      } else {
+        await setOutreachDeliveryStatus(ctx, tagOutreach, delivery);
+      }
       return NextResponse.json({
         ok: true,
         matched: 1,
@@ -221,18 +229,22 @@ function normalizeResendTags(raw: unknown): Record<string, string> {
   return out;
 }
 
-function mapEvent(type: string): DeliveryStatus | null {
+function mapEvent(type: string): DeliveryStatus | "complained" | null {
   switch (type) {
     case "email.bounced":
-    case "email.complained":
     case "email.failed":
     case "email.suppressed":
       return "bounced";
+    case "email.complained":
+      return "complained";
     case "email.received":
       return "replied";
     case "email.delivered":
+      return "delivered";
     case "email.sent":
       return "sent";
+    case "email.delivery_delayed":
+      return "deferred";
     default:
       return null;
   }

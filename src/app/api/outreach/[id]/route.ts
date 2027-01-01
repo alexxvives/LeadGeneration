@@ -11,7 +11,9 @@ const PatchSchema = z.object({
   body: z.string().max(10000).optional(),
   toEmail: z.string().email().nullable().optional(),
   decision: z.enum(["approved", "rejected"]).optional(),
-  deliveryStatus: z.enum(["unknown", "sent", "bounced", "replied"]).optional(),
+  deliveryStatus: z
+    .enum(["unknown", "sent", "delivered", "bounced", "replied"])
+    .optional(),
 });
 
 export async function PATCH(

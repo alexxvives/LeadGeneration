@@ -328,6 +328,26 @@ export interface LeadRepository {
   ): Promise<Outreach | null>;
 
   /**
+   * Lookup a sent outreach by provider message / Maileroo reference id.
+   * Unscoped when `workspaceId` is omitted (platform webhook secret only).
+   */
+  findOutreachByMessageId(
+    messageId: string,
+    workspaceId?: string,
+  ): Promise<Outreach | null>;
+
+  /**
+   * Record a webhook event id. Returns false when this id was already applied
+   * (duplicate delivery / retry).
+   */
+  claimWebhookEvent(
+    eventId: string,
+    outreachId: string,
+    eventType: string,
+    receivedAt: string,
+  ): Promise<boolean>;
+
+  /**
    * Sends in the last minute (workspace-scoped) for rate limiting across
    * Worker isolates. Counts `sent` (by sent_at) and in-flight `sending`.
    * Pass `excludeId` so the current claim doesn’t count against itself.

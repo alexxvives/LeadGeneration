@@ -131,10 +131,16 @@ export type OutreachStatus =
   | "uncertain"; // maybe delivered (SMTP timeout after DATA) — never auto-retry
 
 /**
- * Post-send delivery outcome. Manual stub today; Resend/SMTP webhooks can write
- * the same field later without a schema change.
+ * Post-send delivery outcome. Maileroo webhooks write `delivered`; bounce /
+ * reply still win over a later delivered event.
  */
-export type DeliveryStatus = "unknown" | "sent" | "bounced" | "replied";
+export type DeliveryStatus =
+  | "unknown"
+  | "sent"
+  | "deferred"
+  | "delivered"
+  | "bounced"
+  | "replied";
 
 /** Saved search template (niche + location + offer). Client-local in demo. */
 export interface SavedIcp {
@@ -291,6 +297,18 @@ export interface Board {
    * Per-board — Settings toggle edits the active sidebar board.
    */
   emailVerifyEnabled: boolean;
+  /**
+   * Maileroo open/click tracking (pixel + wrapped links). Default on.
+   * Tracking pixels can hurt cold-email deliverability.
+   */
+  openTrackingEnabled: boolean;
+  /**
+   * Website shown in the board signature (e.g. https://www.itsrelify.com).
+   * Used with signatureUtmEnabled to wrap the host in a per-lead UTM link.
+   */
+  signatureWebsiteUrl: string | null;
+  /** When true, HTML sends wrap the signature host with per-lead UTMs. */
+  signatureUtmEnabled: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -365,6 +383,8 @@ export interface BoardSummary extends Board {
   shared: boolean;
   /** Active soft lock held by someone else (if any). */
   lock: BoardLock | null;
+  /** True when this board sends through Maileroo (opens/clicks available). */
+  openTrackingAvailable: boolean;
 }
 
 /** Per-board conversion funnel for the Dashboard. */
@@ -406,6 +426,20 @@ export interface DashboardStats {
   activeBoardId: string | null;
   funnel: ConversionFunnel;
   mailboxHealth: MailboxHealthRow[];
+  /** False for Resend / SMTP boards — UI shows "not tracked", not 0%. */
+  trackingAvailable: boolean;
+  opened: number | null;
+  openRate: number | null;
+  clicked: number | null;
+  clickRate: number | null;
+  delivered: number | null;
+  /** `delivered` when any delivery webhook exists; otherwise `sent`. */
+  openRateBasis: "delivered" | "sent" | null;
+  bounced: number;
+  deferred: number;
+  complained: number;
+  /** delivered ÷ sent. Null when nothing has been sent. */
+  deliveryRate: number | null;
 }
 
 /** Platform-wide admin overview (admin email only). */
@@ -653,6 +687,22 @@ export interface Outreach {
   /** Post-send outcome (stub until provider webhooks). */
   deliveryStatus: DeliveryStatus;
   sentAt: string | null;
+  /** First Maileroo open (ISO). Null when never opened or not tracked. */
+  firstOpenedAt?: string | null;
+  openCount?: number;
+  firstClickedAt?: string | null;
+  clickCount?: number;
+  lastOpenedAt?: string | null;
+  /** Opens that did not match the automatic-open heuristic. */
+  realOpenCount?: number;
+  lastOpenIp?: string | null;
+  lastOpenUserAgent?: string | null;
+  lastOpenAutomatic?: boolean | null;
+  deliveredAt?: string | null;
+  bounceReason?: string | null;
+  deferredAt?: string | null;
+  deferredReason?: string | null;
+  complainedAt?: string | null;
   error: string | null;
   /** SMTP pool mailbox that sent this email (follow-ups reuse it). */
   mailboxId?: string | null;

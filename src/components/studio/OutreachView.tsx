@@ -26,6 +26,11 @@ import { PitchEditor } from "./PitchEditor";
 import { BulkLockable, useBoardLockUi } from "./board-lock";
 import { VirtualColumnList } from "./virtual-list";
 import { TypeFilterMenu } from "./TypeFilterMenu";
+import { InterestFilterBar } from "./InterestFilterBar";
+import {
+  applyInterestFilter,
+  type InterestFilter,
+} from "@/lib/outreach/interest";
 import { Modal } from "@/components/ui/Modal";
 
 type OutreachBucket = "review" | "ready" | "contacted";
@@ -298,6 +303,7 @@ export function OutreachView({
   const { bulkLocked: editLocked, hint: lockHint } = useBoardLockUi();
   const busySet = useMemo(() => new Set(busyIds), [busyIds]);
   const [readyChannel, setReadyChannel] = useState<ReadyChannelFilter>("all");
+  const [interestFilter, setInterestFilter] = useState<InterestFilter>({});
   const [drafting, setDrafting] = useState<null | "remaining" | "redraft">(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [headerOpen, setHeaderOpen] = useState(false);
@@ -340,23 +346,45 @@ export function OutreachView({
     [leads],
   );
 
+  const interestActive =
+    Boolean(interestFilter.sort) ||
+    (interestFilter.minOpens ?? 0) > 0 ||
+    (interestFilter.minClicks ?? 0) > 0 ||
+    interestFilter.realOpensOnly === true;
+
   const groupedReady = useMemo(() => {
     const ready: LeadWithOutreach[] = [];
     for (const lead of leads) {
       const bucket = bucketOf(lead);
       // Undrafted emails stay visible. Phone-only and drafted emails are ready.
-      if (bucket === "ready" || bucket === "review") ready.push(lead);
+      // Interest filters also include contacted leads so the call list can
+      // sort people who already opened or clicked. Send stays per-lead.
+      if (
+        bucket === "ready" ||
+        bucket === "review" ||
+        (interestActive && bucket === "contacted")
+      ) {
+        ready.push(lead);
+      }
     }
     const byChannel =
       readyChannel === "email"
         ? ready.filter((l) => Boolean(leadEmail(l)))
         : readyChannel === "phone"
-          ? ready.filter((l) => !leadEmail(l) && Boolean(leadPhone(l)))
+          ? ready.filter((l) =>
+              interestActive
+                ? Boolean(leadPhone(l))
+                : !leadEmail(l) && Boolean(leadPhone(l)),
+            )
           : ready;
-    return byChannel;
-  }, [leads, readyChannel]);
+    return applyInterestFilter(byChannel, interestFilter);
+  }, [leads, readyChannel, interestFilter, interestActive]);
 
-  const rows = useStableDuringLoad(groupedReady, byQueue, backfilling);
+  const rows = useStableDuringLoad(
+    groupedReady,
+    interestFilter.sort ? () => 0 : byQueue,
+    backfilling,
+  );
 
   useEffect(() => {
     if (rows.length === 0) return;
@@ -642,6 +670,13 @@ export function OutreachView({
         </p>
       ) : null}
 
+      <div className="shrink-0">
+        <InterestFilterBar
+          value={interestFilter}
+          onChange={setInterestFilter}
+        />
+      </div>
+
       <section
         data-tour="outreach-queue"
         aria-label="Outreach review"
@@ -876,10 +911,6 @@ function LeadPager({
   );
 }
 
-function queueSubtitle(lead: LeadWithOutreach): string {
-  return leadEmail(lead) || leadPhone(lead) || "";
-}
-
 function LeadQueue({
   rows,
   langRouting,
@@ -917,7 +948,6 @@ function LeadQueue({
         renderItem={(row) => {
           const selected = row.id === focusId;
           const email = leadEmail(row);
-          const subtitle = queueSubtitle(row);
           const meta = leadLangMeta(row, langRouting);
           return (
             <div
@@ -965,9 +995,14 @@ function LeadQueue({
                     </span>
                   ) : null}
                 </span>
-                {subtitle ? (
+                {leadEmail(row) ? (
                   <span className="w-full truncate pl-5 text-xs text-mist-400">
-                    {subtitle}
+                    {leadEmail(row)}
+                  </span>
+                ) : null}
+                {leadPhone(row) ? (
+                  <span className="w-full truncate pl-5 text-xs text-mist-300">
+                    {leadPhone(row)}
                   </span>
                 ) : null}
               </button>
