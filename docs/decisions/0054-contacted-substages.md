@@ -20,7 +20,8 @@ and clicks. Alex asked for the same toggle, with sent, opened, and clicked.
   10-second prefetch opens do not count. The step never moves backwards.
 - A manual drag sets the step. Backfill on the first request after deploy
   fills only a null `contacted_step`, so that drag stays until a later
-  tracking event moves the lead forward.
+  tracking event moves the lead forward. A workspace with no tracking board
+  yet is left unmarked, so enabling Maileroo tracking later still backfills.
 - MCP `substage` accepts `sent | opened | clicked` when the stage is
   `contacted`, and the existing in-conversation steps otherwise.
 

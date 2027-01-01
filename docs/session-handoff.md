@@ -28,7 +28,8 @@ stays open. Do not merge until Alex reviews.
   opens do not. Steps never move backwards. Backfill fills only a null step.
 - Migration **0054**. Runtime `ensureWave3Schema` adds `contacted_step` if
   D1 lags. The backfill runs on the first request after deploy and has not
-  been run against production.
+  been run against production. A workspace with no tracking board yet is
+  left unmarked so enabling tracking later still backfills.
 
 **Previously shipped:** Pipeline zoom, duplicate warnings, ranked search, and
 mobile drag (PR #14, master `045a856`).

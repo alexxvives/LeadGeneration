@@ -3012,7 +3012,6 @@ export async function backfillContactedSteps(
   workspaceId: string,
 ): Promise<number> {
   if (contactedBackfillDone.has(workspaceId)) return 0;
-  contactedBackfillDone.add(workspaceId);
   const ctx: Ctx = {
     db,
     workspaceId,
@@ -3027,6 +3026,8 @@ export async function backfillContactedSteps(
   for (const board of boards) {
     if (await leadBoardUsesContactedSubstages(ctx, board.id)) tracking.add(board.id);
   }
+  // Leave the workspace unmarked when no board tracks yet, so turning
+  // Maileroo tracking on later still fills empty contacted steps.
   if (tracking.size === 0) return 0;
   const leads = (await db.listLeads()).filter(
     (lead) =>
@@ -3035,7 +3036,10 @@ export async function backfillContactedSteps(
       lead.boardId &&
       tracking.has(lead.boardId),
   );
-  if (leads.length === 0) return 0;
+  if (leads.length === 0) {
+    contactedBackfillDone.add(workspaceId);
+    return 0;
+  }
   const rows = await db.listOutreachByLeadIds(leads.map((lead) => lead.id));
   const byLead = new Map<string, typeof rows>();
   for (const row of rows) {
@@ -3049,6 +3053,7 @@ export async function backfillContactedSteps(
     await db.updateLead(lead.id, { contactedStep: step });
     updated += 1;
   }
+  contactedBackfillDone.add(workspaceId);
   return updated;
 }
 
