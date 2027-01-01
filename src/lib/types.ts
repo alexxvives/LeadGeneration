@@ -312,6 +312,19 @@ export interface Board {
   signatureWebsiteUrl: string | null;
   /** When true, HTML sends wrap the signature host with per-lead UTMs. */
   signatureUtmEnabled: boolean;
+  /** One follow-up per lead after the first send. Default off. */
+  followupEnabled: boolean;
+  /** Days after the first send before the follow-up is due (5–7). */
+  followupDelayDays: number;
+  /** 2–3 line body. {{company}} and {{contact}} are filled at draft time. */
+  followupTemplate: string;
+  /**
+   * Hard daily send cap when the board has no mailbox pool.
+   * Follow-ups and first-touch share this number.
+   */
+  dailySendCap: number;
+  /** Set when a validated inbound reply webhook matched this board. */
+  replyInboundSeenAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -388,6 +401,9 @@ export interface BoardSummary extends Board {
   lock: BoardLock | null;
   /** True when this board sends through Maileroo (opens/clicks available). */
   openTrackingAvailable: boolean;
+  /** False when follow-ups cannot turn on (no working reply detection). */
+  replyDetectionReady: boolean;
+  replyDetectionReason: string;
 }
 
 /** Per-board conversion funnel for the Dashboard. */
@@ -726,6 +742,8 @@ export interface Outreach {
   inReplyTo?: string | null;
   referencesHeader?: string | null;
   messageId?: string | null;
+  /** RFC 5322 Message-ID used for In-Reply-To / References. */
+  rfcMessageId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

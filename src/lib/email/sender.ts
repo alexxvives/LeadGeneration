@@ -35,6 +35,11 @@ export interface SendInput {
    * Plain-text bodies are left unchanged.
    */
   signatureUtm?: SignatureUtmOpts | null;
+  /**
+   * Follow-ups omit List-Unsubscribe, tracking, and HTML so they stay a
+   * plain reply in the original thread.
+   */
+  followUp?: boolean;
 }
 
 /**
@@ -94,6 +99,7 @@ async function sendWithResendKey(
     replyTo?: string;
     tags?: Array<{ name: string; value: string }>;
     headers?: Record<string, string>;
+    skipUnsubscribe?: boolean;
   },
 ): Promise<SendResult> {
   try {
@@ -112,7 +118,9 @@ async function sendWithResendKey(
       ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
       ...(opts.tags ? { tags: opts.tags } : {}),
       headers: {
-        "List-Unsubscribe": `<mailto:${unsubMailto}?subject=unsubscribe>`,
+        ...(opts.skipUnsubscribe
+          ? {}
+          : { "List-Unsubscribe": `<mailto:${unsubMailto}?subject=unsubscribe>` }),
         ...(opts.headers ?? {}),
       },
     });
@@ -142,7 +150,9 @@ export async function sendEmail(
   const fromEmail = ws?.fromEmail || env.fromEmail();
   const replyTo = ws?.replyTo || env.replyTo();
   const body = finalizeBody(input.body, replyTo || fromEmail);
-  const { text, html } = bodyParts(body, input.signatureUtm);
+  const { text, html } = input.followUp
+    ? { text: body, html: undefined }
+    : bodyParts(body, input.signatureUtm);
   const from = formatMailbox(fromEmail, fromName);
   const replyToHeader = replyTo || undefined;
   const tags = input.tags?.length ? input.tags : undefined;
@@ -173,7 +183,9 @@ export async function sendEmail(
       html,
       replyTo: replyToHeader,
       tags: Object.keys(tagMap).length ? tagMap : undefined,
-      tracking: input.tracking !== false,
+      tracking: input.followUp ? false : input.tracking !== false,
+      headers: input.headers,
+      skipUnsubscribe: input.followUp === true,
     });
     if (!result.ok) return { ok: false, provider: "maileroo", error: result.error };
     return { ok: true, provider: "maileroo", id: result.id };
@@ -190,6 +202,7 @@ export async function sendEmail(
       replyTo: replyToHeader,
       tags,
       headers: input.headers,
+      skipUnsubscribe: input.followUp === true,
     });
   };
 
@@ -209,6 +222,7 @@ export async function sendEmail(
       html,
       replyTo: replyToHeader,
       headers: input.headers,
+      skipUnsubscribe: input.followUp === true,
     });
   };
 
@@ -252,6 +266,7 @@ export async function sendEmail(
       replyTo: replyToHeader,
       tags,
       headers: input.headers,
+      skipUnsubscribe: input.followUp === true,
     });
   }
 
@@ -270,6 +285,7 @@ export async function sendEmail(
       html,
       replyTo: replyToHeader,
       headers: input.headers,
+      skipUnsubscribe: input.followUp === true,
     });
   }
 
@@ -292,6 +308,7 @@ async function sendWithSmtp(opts: {
   html?: string;
   replyTo?: string;
   headers?: Record<string, string>;
+  skipUnsubscribe?: boolean;
 }): Promise<SendResult> {
   try {
     const nodemailer = await import("nodemailer");
@@ -309,7 +326,11 @@ async function sendWithSmtp(opts: {
       ...(opts.html ? { html: opts.html } : {}),
       ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
       headers: {
-        "List-Unsubscribe": `<mailto:${opts.replyTo || opts.from.replace(/^.*<([^>]+)>.*$/, "$1")}?subject=unsubscribe>`,
+        ...(opts.skipUnsubscribe
+          ? {}
+          : {
+              "List-Unsubscribe": `<mailto:${opts.replyTo || opts.from.replace(/^.*<([^>]+)>.*$/, "$1")}?subject=unsubscribe>`,
+            }),
         ...(opts.headers ?? {}),
       },
     });
@@ -346,7 +367,9 @@ export async function sendViaMailbox(
 ): Promise<SendResult & { maybeDelivered?: boolean }> {
   try {
     const body = finalizeBody(input.body, replyTo || mb.fromEmail);
-    const { text, html } = bodyParts(body, input.signatureUtm);
+    const { text, html } = input.followUp
+      ? { text: body, html: undefined }
+      : bodyParts(body, input.signatureUtm);
     const nodemailer = await import("nodemailer");
     const builder = nodemailer.createTransport({
       streamTransport: true,
@@ -361,7 +384,10 @@ export async function sendViaMailbox(
       text,
       ...(html ? { html } : {}),
       ...(replyTo ? { replyTo } : {}),
-      headers: { "List-Unsubscribe": `<${unsub}>`, ...(input.headers ?? {}) },
+      headers: {
+        ...(input.followUp ? {} : { "List-Unsubscribe": `<${unsub}>` }),
+        ...(input.headers ?? {}),
+      },
     })) as unknown as { message: Buffer; messageId: string };
     await smtpSend({
       host: mb.host,

@@ -66,6 +66,27 @@ import {
   threadHeaders,
 } from "@/lib/outreach/follow-up-sequence";
 import {
+  boardDailyCap,
+  canSendFollowUpToday,
+  canSendNewLeadToday,
+  clampFollowupDelayDays,
+  dueAtForFirstSend,
+  followUpSkipMessage,
+  followUpSkipReason,
+  followUpSubject,
+  followUpThreadHeaders,
+  isBoardFollowUp,
+  madridDayStartIso,
+  normalizeFollowupTemplate,
+  remainingSlotsForNewLeads,
+  renderFollowupTemplate,
+  rfcMessageIdForSend,
+  followupTemplateIssue,
+  DEFAULT_FOLLOWUP_TEMPLATE,
+} from "@/lib/outreach/board-followup";
+import { replyDetectionStatus } from "@/lib/email/reply-detection";
+import { effectiveCap, madridDay } from "@/lib/email/mailbox-pool";
+import {
   companyKey as importCompanyKey,
   domainKey as importDomainKey,
   primaryEmailKey,
@@ -394,6 +415,8 @@ function summarizeBoard(
   shared: boolean,
   foreignLock: BoardLock | null,
   openTrackingAvailable: boolean,
+  replyDetectionReady: boolean,
+  replyDetectionReason: string,
 ): BoardSummary {
   return {
     ...b,
@@ -405,6 +428,8 @@ function summarizeBoard(
     shared,
     lock: foreignLock,
     openTrackingAvailable,
+    replyDetectionReady,
+    replyDetectionReason,
   };
 }
 
@@ -454,6 +479,7 @@ export async function listBoardSummaries(ctx: Ctx): Promise<BoardSummary[]> {
       ? resolveProfileSendSettings(ws, b.outreachProfileId).settings
           .easyEmailProvider
       : null;
+    const detection = replyDetectionStatus({ board: b, workspace: ws });
     summaries.push(
       summarizeBoard(
         b,
@@ -462,6 +488,8 @@ export async function listBoardSummaries(ctx: Ctx): Promise<BoardSummary[]> {
         false,
         foreignLock,
         outreachTracksOpens(provider),
+        detection.ready,
+        detection.reason,
       ),
     );
   }
@@ -483,6 +511,10 @@ export async function listBoardSummaries(ctx: Ctx): Promise<BoardSummary[]> {
         ? resolveProfileSendSettings(ownerWs, access.board.outreachProfileId)
             .settings.easyEmailProvider
         : null;
+      const sharedDetection = replyDetectionStatus({
+        board: access.board,
+        workspace: ownerWs,
+      });
       summaries.push(
         summarizeBoard(
           access.board,
@@ -491,6 +523,8 @@ export async function listBoardSummaries(ctx: Ctx): Promise<BoardSummary[]> {
           true,
           foreignLock,
           outreachTracksOpens(sharedProvider),
+          sharedDetection.ready,
+          sharedDetection.reason,
         ),
       );
     }
@@ -531,6 +565,11 @@ export async function createBoard(
     openTrackingEnabled: true,
     signatureWebsiteUrl: null,
     signatureUtmEnabled: false,
+    followupEnabled: false,
+    followupDelayDays: 6,
+    followupTemplate: DEFAULT_FOLLOWUP_TEMPLATE,
+    dailySendCap: 10,
+    replyInboundSeenAt: null,
     createdAt: now,
     updatedAt: now,
   });
@@ -546,6 +585,10 @@ export async function updateBoard(
     openTrackingEnabled?: boolean;
     signatureWebsiteUrl?: string | null;
     signatureUtmEnabled?: boolean;
+    followupEnabled?: boolean;
+    followupDelayDays?: number;
+    followupTemplate?: string;
+    dailySendCap?: number;
   },
 ): Promise<Board> {
   const access = await resolveBoardAccess(ctx, id);
@@ -585,6 +628,35 @@ export async function updateBoard(
   }
   if (patch.signatureUtmEnabled !== undefined) {
     next.signatureUtmEnabled = patch.signatureUtmEnabled;
+  }
+  if (patch.followupDelayDays !== undefined) {
+    next.followupDelayDays = clampFollowupDelayDays(patch.followupDelayDays);
+  }
+  if (patch.followupTemplate !== undefined) {
+    const template = normalizeFollowupTemplate(patch.followupTemplate);
+    const issue = followupTemplateIssue(template);
+    if (issue) throw new Error(issue);
+    next.followupTemplate = template;
+  }
+  if (patch.dailySendCap !== undefined) {
+    const cap = Math.floor(Number(patch.dailySendCap));
+    if (!Number.isFinite(cap) || cap < 1 || cap > 500) {
+      throw new Error("Daily send cap must be between 1 and 500");
+    }
+    next.dailySendCap = cap;
+  }
+  if (patch.followupEnabled !== undefined) {
+    if (patch.followupEnabled) {
+      const ws = await access.db.getWorkspace(access.board.workspaceId);
+      const detection = replyDetectionStatus({
+        board: { ...access.board, ...next },
+        workspace: ws,
+      });
+      if (!detection.ready) {
+        throw new Error(`${detection.reason} ${detection.setup}`);
+      }
+    }
+    next.followupEnabled = patch.followupEnabled;
   }
   const updated = await access.db.updateBoard(id, next);
   if (!updated) throw new NotFoundError("Board not found");
@@ -2340,11 +2412,52 @@ async function sendClaimedOutreach(
   const sendIdentity = wsForEmail
     ? resolveSendIdentity(wsForEmail, boardProfileId)
     : undefined;
+  const boardForSend = leadForProfile?.boardId
+    ? ((await db.getBoard(leadForProfile.boardId)) ??
+      (await ctx.db.getBoardAnywhere(leadForProfile.boardId)))
+    : null;
+  const followUpSend = isBoardFollowUp(outreach);
+  if (followUpSend) {
+    const skip = await followUpSkipForLead(ctx, outreach, leadForProfile, boardForSend);
+    if (skip) {
+      await cancelFollowUpSequence(ctx, outreach.leadId);
+      await releaseClaim(followUpSkipMessage(skip));
+      return { ok: false, error: followUpSkipMessage(skip) };
+    }
+  }
+  const capBlock = await dailyCapBlock(ctx, {
+    board: boardForSend,
+    profileId: boardProfileId,
+    followUpSend,
+  });
+  if (capBlock) {
+    await releaseClaim(capBlock);
+    return { ok: false, error: capBlock };
+  }
+  const parent = followUpSend
+    ? await firstSentOutreach(db, outreach.leadId)
+    : null;
+  const thread = parent
+    ? followUpThreadHeaders(parent)
+    : {
+        inReplyTo: outreach.inReplyTo ?? null,
+        references: outreach.referencesHeader ?? null,
+      };
+  const rfcId = rfcMessageIdForSend({
+    outreachId,
+    fromEmail: sendIdentity?.fromEmail ?? null,
+  });
+  const sendSubject =
+    followUpSend && parent
+      ? followUpSubject(parent.subject)
+      : outreach.subject;
   const sendInput = {
     to: toEmail,
-    subject: outreach.subject,
+    subject: sendSubject,
     body: cleanBody,
-    signatureUtm: await boardSignatureUtm(db, leadForProfile),
+    signatureUtm: followUpSend
+      ? null
+      : await boardSignatureUtm(db, leadForProfile),
     tags: [
       { name: "hermes_ws", value: ctx.workspaceId.slice(0, 256) },
       { name: "hermes_outreach", value: outreachId.slice(0, 256) },
@@ -2352,14 +2465,14 @@ async function sendClaimedOutreach(
       { name: "leadify_ws", value: ctx.workspaceId.slice(0, 256) },
       { name: "leadify_outreach", value: outreachId.slice(0, 256) },
     ],
-    tracking: await boardOpenTrackingEnabled(db, leadForProfile),
+    tracking: followUpSend
+      ? false
+      : await boardOpenTrackingEnabled(db, leadForProfile),
+    followUp: followUpSend,
     headers: {
-      ...(outreach.inReplyTo
-        ? { "In-Reply-To": outreach.inReplyTo }
-        : {}),
-      ...(outreach.referencesHeader
-        ? { References: outreach.referencesHeader }
-        : {}),
+      "Message-ID": rfcId,
+      ...(thread.inReplyTo ? { "In-Reply-To": thread.inReplyTo } : {}),
+      ...(thread.references ? { References: thread.references } : {}),
     },
   };
 
@@ -2470,6 +2583,13 @@ async function sendClaimedOutreach(
         : {}),
       scheduledFor: null,
       messageId: result.id ?? outreach.messageId ?? null,
+      rfcMessageId:
+        result.provider === "smtp" && result.id
+          ? result.id
+          : rfcId,
+      subject: sendSubject,
+      inReplyTo: thread.inReplyTo,
+      referencesHeader: thread.references,
       updatedAt: nowIso(),
     });
     const lead = leadForProfile ?? (await db.getLead(outreach.leadId));
@@ -2515,6 +2635,9 @@ async function sendClaimedOutreach(
       await db.incrementWorkspaceUsage(ctx.workspaceId, { sends: 1 });
     }
     if ((outreach.sequenceStep ?? 0) === 0) {
+      await enqueueBoardFollowUp(ctx, updated ?? outreach, lead).catch((err) =>
+        console.error("[board-follow-up] enqueue failed", err),
+      );
       await enqueueFollowUpDrafts(ctx, updated ?? outreach, lead).catch((err) =>
         console.error("[follow-up-sequence] enqueue failed", err),
       );
@@ -2851,6 +2974,7 @@ export async function setOutreachDeliveryStatus(
 
   // Reply webhook / manual: park lead in In Conversation (Pipeline highlights these).
   if (deliveryStatus === "replied") {
+    await markBoardReplyInbound(ctx, outreachId);
     const lead = await ctx.db.getLead(outreach.leadId);
     if (
       lead &&
@@ -3109,10 +3233,31 @@ export async function applyMailerooOutreachEvent(
     ip?: string | null;
     userAgent?: string | null;
     reason?: string | null;
+    rfcMessageId?: string | null;
   },
 ): Promise<{ outreach: Outreach | null; duplicate: boolean }> {
   const existing = await ctx.db.getOutreach(outreachId);
   if (!existing) return { outreach: null, duplicate: false };
+  const rfc = opts.rfcMessageId?.trim();
+  if (rfc && rfc.includes("@") && existing.rfcMessageId !== rfc) {
+    await ctx.db.updateOutreach(outreachId, {
+      rfcMessageId: rfc.startsWith("<") ? rfc : `<${rfc}>`,
+      updatedAt: opts.at,
+    });
+    const drafts = await ctx.db.listOpenSequenceDrafts(existing.leadId);
+    const thread = followUpThreadHeaders({
+      rfcMessageId: rfc,
+      messageId: existing.messageId,
+      referencesHeader: existing.referencesHeader,
+    });
+    for (const draft of drafts) {
+      await ctx.db.updateOutreach(draft.id, {
+        inReplyTo: thread.inReplyTo,
+        referencesHeader: thread.references,
+        updatedAt: opts.at,
+      });
+    }
+  }
 
   const claimed = await ctx.db.claimWebhookEvent(
     opts.eventId,
@@ -3218,6 +3363,7 @@ export async function markOutreachComplaint(
       at: when,
     });
   }
+  await cancelFollowUpSequence(ctx, existing.leadId);
   return updated;
 }
 
@@ -5519,6 +5665,12 @@ async function enqueueFollowUpDrafts(
   lead: Lead | null,
 ): Promise<void> {
   if (!lead) return;
+  const board = lead.boardId
+    ? ((await ctx.db.getBoard(lead.boardId)) ??
+      (await ctx.db.getBoardAnywhere(lead.boardId)))
+    : null;
+  // Board one-shot follow-ups replace profile sequences while the toggle is on.
+  if (board?.followupEnabled) return;
   const already = await ctx.db.listOpenSequenceDrafts(lead.id);
   if (already.length > 0) return;
   const ws = await ctx.db.getWorkspace(lead.workspaceId ?? ctx.workspaceId);
@@ -5648,6 +5800,229 @@ export async function bulkUpdateLeads(
     }
   }
   return { updated, redrafted };
+}
+
+async function firstSentOutreach(
+  db: LeadRepository,
+  leadId: string,
+): Promise<Outreach | null> {
+  const rows = await db.listOutreachByLeadIds([leadId]);
+  const sent = rows
+    .filter((o) => o.status === "sent" && (o.sequenceStep ?? 0) === 0)
+    .sort((a, b) => (a.sentAt ?? "").localeCompare(b.sentAt ?? ""));
+  return sent[0] ?? null;
+}
+
+async function followUpSkipForLead(
+  ctx: Ctx,
+  outreach: Outreach,
+  lead: Lead | null,
+  board: Board | null,
+): Promise<ReturnType<typeof followUpSkipReason>> {
+  const parent = await firstSentOutreach(ctx.db, outreach.leadId);
+  const rows = await ctx.db.listOutreachByLeadIds([outreach.leadId]);
+  const alreadyFollowedUp = rows.some(
+    (o) =>
+      o.id !== outreach.id &&
+      (o.sequenceStep ?? 0) > 0 &&
+      o.status === "sent",
+  );
+  return followUpSkipReason({
+    followupEnabled: board?.followupEnabled === true,
+    deliveryStatus: parent?.deliveryStatus ?? outreach.deliveryStatus,
+    complainedAt: parent?.complainedAt ?? outreach.complainedAt,
+    crmStage: lead?.crmStage,
+    alreadyFollowedUp,
+    dueAt: outreach.scheduledFor,
+  });
+}
+
+async function poolCapForProfile(
+  ctx: Ctx,
+  profileId: string | null,
+): Promise<number | null> {
+  if (!profileId) return null;
+  const mailboxes = await ctx.db.listMailboxes(profileId);
+  if (mailboxes.length === 0) return null;
+  const day = madridDay();
+  return mailboxes
+    .filter((m) => m.enabled)
+    .reduce((sum, m) => sum + effectiveCap(m, day).cap, 0);
+}
+
+async function dailyCapBlock(
+  ctx: Ctx,
+  opts: {
+    board: Board | null;
+    profileId: string | null;
+    followUpSend: boolean;
+  },
+): Promise<string | null> {
+  if (!opts.board?.followupEnabled) return null;
+  const poolCap = await poolCapForProfile(ctx, opts.profileId);
+  const cap = boardDailyCap({
+    poolCap,
+    boardDailySendCap: opts.board.dailySendCap,
+  });
+  const sentToday = await ctx.db.countSentSince(madridDayStartIso(), {
+    boardId: opts.board.id,
+  });
+  if (opts.followUpSend) {
+    if (!canSendFollowUpToday({ cap, sentToday })) {
+      return `Daily send cap reached (${cap}/day). Follow-ups share this limit with new leads.`;
+    }
+    return null;
+  }
+  const due = await listDueFollowUps(ctx, opts.board.id);
+  if (
+    !canSendNewLeadToday({
+      cap,
+      sentToday,
+      dueFollowUps: due.length,
+    })
+  ) {
+    const reserved = remainingSlotsForNewLeads({
+      cap,
+      sentToday,
+      dueFollowUps: due.length,
+    });
+    return `Daily send cap reached (${cap}/day). ${due.length} follow-up${due.length === 1 ? "" : "s"} due today go first; ${reserved} slot${reserved === 1 ? "" : "s"} left for new leads.`;
+  }
+  return null;
+}
+
+async function enqueueBoardFollowUp(
+  ctx: Ctx,
+  sent: Outreach,
+  lead: Lead | null,
+): Promise<void> {
+  if (!lead?.boardId) return;
+  const board =
+    (await ctx.db.getBoard(lead.boardId)) ??
+    (await ctx.db.getBoardAnywhere(lead.boardId));
+  if (!board?.followupEnabled) return;
+  const already = await ctx.db.listOpenSequenceDrafts(lead.id);
+  if (already.length > 0) return;
+  const rows = await ctx.db.listOutreachByLeadIds([lead.id]);
+  if (rows.some((o) => (o.sequenceStep ?? 0) > 0 && o.status === "sent")) {
+    return;
+  }
+  const thread = followUpThreadHeaders(sent);
+  const now = nowIso();
+  await ctx.db.upsertOutreach({
+    id: newId("out"),
+    workspaceId: lead.workspaceId ?? ctx.workspaceId,
+    leadId: lead.id,
+    runId: lead.runId,
+    toEmail: sent.toEmail,
+    subject: followUpSubject(sent.subject),
+    body: renderFollowupTemplate(board.followupTemplate, {
+      company: lead.company,
+      contact: lead.contactName,
+    }),
+    status: "draft",
+    deliveryStatus: "unknown",
+    sentAt: null,
+    error: null,
+    mailboxId: sent.mailboxId ?? null,
+    mailboxEmail: sent.mailboxEmail ?? null,
+    scheduledFor: dueAtForFirstSend(
+      sent.sentAt ?? now,
+      board.followupDelayDays,
+    ),
+    sequenceStep: 1,
+    inReplyTo: thread.inReplyTo,
+    referencesHeader: thread.references,
+    messageId: null,
+    rfcMessageId: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
+export interface DueFollowUp {
+  leadId: string;
+  outreachId: string;
+  company: string;
+  contactName: string | null;
+  toEmail: string | null;
+  subject: string;
+  body: string;
+  dueAt: string | null;
+  boardId: string;
+}
+
+export async function listDueFollowUps(
+  ctx: Ctx,
+  boardId: string,
+): Promise<DueFollowUp[]> {
+  const access = await resolveBoardAccess(ctx, boardId);
+  if (!access) throw new NotFoundError("Board not found");
+  if (!access.board.followupEnabled) return [];
+  const leads = await access.db.listLeads({ boardId });
+  const rows = await access.db.listOutreachByLeadIds(leads.map((l) => l.id));
+  const byLead = new Map<string, Outreach[]>();
+  for (const row of rows) {
+    const list = byLead.get(row.leadId) ?? [];
+    list.push(row);
+    byLead.set(row.leadId, list);
+  }
+  const now = nowIso();
+  const due: DueFollowUp[] = [];
+  for (const lead of leads) {
+    const list = byLead.get(lead.id) ?? [];
+    const draft = list.find(
+      (o) =>
+        (o.sequenceStep ?? 0) > 0 &&
+        (o.status === "draft" || o.status === "approved" || o.status === "failed"),
+    );
+    if (!draft) continue;
+    const parent = list.find(
+      (o) => o.status === "sent" && (o.sequenceStep ?? 0) === 0,
+    );
+    const skip = followUpSkipReason({
+      followupEnabled: true,
+      deliveryStatus: parent?.deliveryStatus,
+      complainedAt: parent?.complainedAt,
+      crmStage: lead.crmStage,
+      alreadyFollowedUp: list.some(
+        (o) => (o.sequenceStep ?? 0) > 0 && o.status === "sent",
+      ),
+      dueAt: draft.scheduledFor,
+      nowIso: now,
+    });
+    if (skip) continue;
+    due.push({
+      leadId: lead.id,
+      outreachId: draft.id,
+      company: lead.company,
+      contactName: lead.contactName,
+      toEmail: draft.toEmail,
+      subject: draft.subject,
+      body: draft.body,
+      dueAt: draft.scheduledFor ?? null,
+      boardId,
+    });
+  }
+  return due.sort((a, b) => (a.dueAt ?? "").localeCompare(b.dueAt ?? ""));
+}
+
+export async function markBoardReplyInbound(
+  ctx: Ctx,
+  outreachId: string,
+): Promise<void> {
+  const outreach = await ctx.db.getOutreach(outreachId);
+  if (!outreach) return;
+  const lead = await ctx.db.getLead(outreach.leadId);
+  if (!lead?.boardId) return;
+  const board =
+    (await ctx.db.getBoard(lead.boardId)) ??
+    (await ctx.db.getBoardAnywhere(lead.boardId));
+  if (!board || board.replyInboundSeenAt) return;
+  await ctx.db.updateBoard(board.id, {
+    replyInboundSeenAt: nowIso(),
+    updatedAt: nowIso(),
+  });
 }
 
 export async function drainScheduledOutreach(

@@ -20,6 +20,7 @@ export async function sendViaMaileroo(opts: {
    * Omit to inherit the domain default; Hermes always sends an explicit value.
    */
   tracking?: boolean;
+  skipUnsubscribe?: boolean;
 }): Promise<{ ok: true; id?: string } | { ok: false; error: string }> {
   try {
     const payload: Record<string, unknown> = {
@@ -38,7 +39,9 @@ export async function sendViaMaileroo(opts: {
     }
     const unsub = opts.replyTo || opts.fromEmail;
     payload.headers = {
-      "List-Unsubscribe": `<mailto:${unsub}?subject=unsubscribe>`,
+      ...(opts.skipUnsubscribe
+        ? {}
+        : { "List-Unsubscribe": `<mailto:${unsub}?subject=unsubscribe>` }),
       ...(opts.headers ?? {}),
     };
 

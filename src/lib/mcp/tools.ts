@@ -34,6 +34,7 @@ import {
   findDuplicateLeads,
   getLeadWithOutreach,
   importLeads,
+  listDueFollowUps,
   listTasks,
   sendApprovedOutreach,
   sendTestEmail,
@@ -652,6 +653,10 @@ const TOOLS: RegisteredTool[] = [
             openTrackingEnabled: b.openTrackingEnabled,
             signatureWebsiteUrl: b.signatureWebsiteUrl,
             signatureUtmEnabled: b.signatureUtmEnabled,
+            followupEnabled: b.followupEnabled,
+            followupDelayDays: b.followupDelayDays,
+            followupTemplate: b.followupTemplate,
+            dailySendCap: b.dailySendCap,
             leadCount: c.total,
             contactedCount: c.contacted,
             sentCount: c.sent,
@@ -699,6 +704,10 @@ const TOOLS: RegisteredTool[] = [
           openTrackingEnabled: view.board.openTrackingEnabled,
           signatureWebsiteUrl: view.board.signatureWebsiteUrl,
           signatureUtmEnabled: view.board.signatureUtmEnabled,
+          followupEnabled: view.board.followupEnabled,
+          followupDelayDays: view.board.followupDelayDays,
+          followupTemplate: view.board.followupTemplate,
+          dailySendCap: view.board.dailySendCap,
           leadCount: c.total,
           contactedCount: c.contacted,
           sentCount: c.sent,
@@ -764,6 +773,16 @@ const TOOLS: RegisteredTool[] = [
         signature_utm_enabled: bool(
           "Wrap the signature website host with per-lead UTMs on HTML sends",
         ),
+        followup_enabled: bool(
+          "One follow-up per lead after the first send. Off by default. Refuses to turn on without working reply detection.",
+        ),
+        followup_delay_days: num("Days after the first send (5–7, default 6)"),
+        followup_template: str(
+          "2–3 line follow-up body. {{company}} and {{contact}} allowed. No links.",
+        ),
+        daily_send_cap: num(
+          "Hard daily send cap when the board has no mailbox pool. Follow-ups share this cap.",
+        ),
       },
       ["board_id"],
     ),
@@ -778,6 +797,10 @@ const TOOLS: RegisteredTool[] = [
           open_tracking_enabled: z.boolean().optional(),
           signature_website_url: z.string().max(300).nullable().optional(),
           signature_utm_enabled: z.boolean().optional(),
+          followup_enabled: z.boolean().optional(),
+          followup_delay_days: z.number().int().min(5).max(7).optional(),
+          followup_template: z.string().max(800).optional(),
+          daily_send_cap: z.number().int().min(1).max(500).optional(),
         }),
         args,
       );
@@ -789,6 +812,10 @@ const TOOLS: RegisteredTool[] = [
         openTrackingEnabled: input.open_tracking_enabled,
         signatureWebsiteUrl: input.signature_website_url,
         signatureUtmEnabled: input.signature_utm_enabled,
+        followupEnabled: input.followup_enabled,
+        followupDelayDays: input.followup_delay_days,
+        followupTemplate: input.followup_template,
+        dailySendCap: input.daily_send_cap,
       });
       return { board };
     },
@@ -1403,6 +1430,22 @@ const TOOLS: RegisteredTool[] = [
         if (queue.length >= limit) break;
       }
       return { boardId: input.board_id, filter, leads: queue };
+    },
+  },
+  {
+    name: "list_due_followups",
+    description:
+      "List follow-ups due today on a board. Does not send. Sending still needs send_lead_email with email:send.",
+    inputSchema: schema({ board_id: str("Board id") }, ["board_id"]),
+    handler: async (args, { ctx, requireScope }) => {
+      requireScope("leads:read");
+      const { board_id } = parseArgs(
+        z.object({ board_id: z.string().min(1) }),
+        args,
+      );
+      await ownedBoard(ctx, board_id);
+      const followUps = await listDueFollowUps(ctx, board_id);
+      return { boardId: board_id, followUps };
     },
   },
   {

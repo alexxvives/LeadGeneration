@@ -213,6 +213,37 @@ async function runEnsure(db: D1Database): Promise<void> {
        ON outreach_webhook_events (outreach_id)`,
     )
     .run();
+  await addColumnIfMissing(
+    db,
+    "boards",
+    "followup_enabled",
+    "followup_enabled INTEGER NOT NULL DEFAULT 0",
+  );
+  await addColumnIfMissing(
+    db,
+    "boards",
+    "followup_delay_days",
+    "followup_delay_days INTEGER NOT NULL DEFAULT 6",
+  );
+  await addColumnIfMissing(db, "boards", "followup_template", "followup_template TEXT");
+  await addColumnIfMissing(
+    db,
+    "boards",
+    "daily_send_cap",
+    "daily_send_cap INTEGER NOT NULL DEFAULT 10",
+  );
+  await addColumnIfMissing(
+    db,
+    "boards",
+    "reply_inbound_seen_at",
+    "reply_inbound_seen_at TEXT",
+  );
+  await addColumnIfMissing(
+    db,
+    "outreach",
+    "rfc_message_id",
+    "rfc_message_id TEXT",
+  );
 }
 
 /** Apply Wave 3 columns/tables once per D1 binding per isolate. */

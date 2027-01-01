@@ -42,6 +42,7 @@ repository interface, provider-agnostic search (Firecrawl) and email
 | [`docs/email-providers.md`](docs/email-providers.md) | Change email sending or pick/justify a provider. |
 | [`docs/maileroo-open-tracking.md`](docs/maileroo-open-tracking.md) | Maileroo webhook URL, events, secret, Relify open-rate setup. |
 | [`docs/email-thread.md`](docs/email-thread.md) | Automatic lead email-thread fields and the idempotent backfill. |
+| [`docs/reply-detection.md`](docs/reply-detection.md) | Per-domain reply detection setup required before follow-ups. |
 | [`docs/commercialization.md`](docs/commercialization.md) | Work on pricing, plans, auth, or the go-to-market build. |
 | [`docs/business-plan.md`](docs/business-plan.md) | Understand the business model / market / strategy. |
 | [`docs/financial-plan.md`](docs/financial-plan.md) | Quotas, COGS, recommended prices (why behind `plans.ts`). |
@@ -154,7 +155,7 @@ src/lib/
   api-keys.ts        Hashed `hm_…` agent keys + scopes (`email:send` is opt-in).
 docs/                All long-form docs (see index above).
 scripts/             seed + smoke.
-migrations/          D1 SQL 0001–**0054** (init … Contacted substages).
+migrations/          D1 SQL 0001–**0055** (init … board follow-ups).
 wrangler.jsonc, open-next.config.ts   Cloudflare Workers deploy config.
 data/                Local JSON DB (git-ignored).
 ```

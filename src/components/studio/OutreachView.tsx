@@ -259,6 +259,8 @@ export function OutreachView({
   onDraftAll,
   onMarkContacted,
   onLogCall,
+  dueFollowUps = [],
+  onSendFollowUp,
 }: {
   leads: LeadWithOutreach[];
   /** Board profile geography → language mapping (AKADEMO vs default). */
@@ -295,6 +297,14 @@ export function OutreachView({
   ) => Promise<void>;
   /** Phone-only: open the call log without leaving the queue yet. */
   onLogCall?: (leadId: string) => void;
+  dueFollowUps?: Array<{
+    leadId: string;
+    outreachId: string;
+    company: string;
+    subject: string;
+    toEmail: string | null;
+  }>;
+  onSendFollowUp?: (outreachId: string, leadId: string) => void;
 }) {
   const { bulkLocked: editLocked, hint: lockHint } = useBoardLockUi();
   const busySet = useMemo(() => new Set(busyIds), [busyIds]);
@@ -643,6 +653,55 @@ export function OutreachView({
           ) : null}
           … top of the list first
         </p>
+      ) : null}
+
+      {false && dueFollowUps.length > 0 ? (
+        <section
+          aria-label="Follow-ups due today"
+          className="shrink-0 rounded-xl border border-stroke bg-ink-900/60 px-3 py-2.5"
+        >
+          <h2 className="text-sm font-semibold text-mist-100">
+            Follow-ups due today
+            <span className="ml-1.5 font-normal tabular-nums text-mist-500">
+              {dueFollowUps.length}
+            </span>
+          </h2>
+          <ul className="mt-2 divide-y divide-stroke">
+            {dueFollowUps.map((row) => (
+              <li
+                key={row.outreachId}
+                className="flex items-center justify-between gap-3 py-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => onOpenInfo(row.leadId)}
+                  className="min-w-0 text-left"
+                >
+                  <span className="block truncate text-sm text-mist-100">
+                    {row.company}
+                  </span>
+                  <span className="block truncate text-xs text-mist-500">
+                    {row.subject}
+                    {row.toEmail ? ` · ${row.toEmail}` : ""}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary min-h-8 shrink-0 px-3 text-xs"
+                  disabled={busySet.has(row.outreachId)}
+                  title={canSendEmail ? "Send" : "Send (simulate)"}
+                  onClick={() =>
+                    onSendFollowUp
+                      ? onSendFollowUp(row.outreachId, row.leadId)
+                      : void onSend(row.outreachId)
+                  }
+                >
+                  Send
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <section

@@ -9,6 +9,14 @@ import {
   mapMailerooEvent,
   verifyMailerooWebhookAuth,
 } from "@/lib/email/maileroo-webhook";
+import {
+  confirmMailerooInbound,
+  inboundSenderEmail,
+  inboundThreadIds,
+  isMailerooInboundPayload,
+  type MailerooInboundPayload,
+} from "@/lib/email/maileroo-inbound";
+import { ensureWave3Schema } from "@/lib/db/ensure-schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,37 +24,16 @@ export const dynamic = "force-dynamic";
 /**
  * Maileroo → HERMES mail delivery + inbound webhooks.
  *
- * Matching: tags first (`hermes_*`, then `leadify_*` / `lodestar_*`);
- * then Maileroo `message_reference_id` against `outreach.message_id`;
- * email fallback only for inbound replies when the request is authenticated
- * (secret) or local demo. Production requires MAILEROO_WEBHOOK_SECRET.
+ * Event webhooks: HMAC `x-maileroo-signature`. Production requires
+ * MAILEROO_WEBHOOK_SECRET.
  *
- * Auth: HMAC-SHA256 `x-maileroo-signature` (current Maileroo docs), plus the
- * legacy shared-secret headers the original handler already accepted.
+ * Inbound routing: separate payload (`envelope_sender` + `validation_url`).
+ * Hermes confirms the one-time validation URL, then matches In-Reply-To /
+ * References to the stored RFC Message-ID, then the sender email.
  */
 export async function POST(req: Request) {
-  const secret = env.mailerooWebhookSecret();
-
-  if (authRequired() && !secret) {
-    return NextResponse.json(
-      { error: "MAILEROO_WEBHOOK_SECRET is required" },
-      { status: 503 },
-    );
-  }
-
   const raw = await req.text();
-  if (secret) {
-    const ok = await verifyMailerooWebhookAuth({
-      secret,
-      rawBody: raw,
-      headers: req.headers,
-    });
-    if (!ok) {
-      return NextResponse.json({ error: "Invalid secret" }, { status: 401 });
-    }
-  }
-
-  let body: {
+  let body: MailerooInboundPayload & {
     event_type?: string;
     event_id?: string;
     event_time?: number | string;
@@ -59,14 +46,37 @@ export async function POST(req: Request) {
     };
     tags?: Record<string, string> | null;
     message_reference_id?: string;
-    envelope_sender?: string;
     message_id?: string;
-    recipients?: string[];
   };
   try {
     body = (raw ? JSON.parse(raw) : {}) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const binding = await getD1Binding();
+  if (binding) await ensureWave3Schema(binding).catch(() => undefined);
+
+  if (isMailerooInboundPayload(body)) {
+    return handleInbound(body, binding);
+  }
+
+  const secret = env.mailerooWebhookSecret();
+  if (authRequired() && !secret) {
+    return NextResponse.json(
+      { error: "MAILEROO_WEBHOOK_SECRET is required" },
+      { status: 503 },
+    );
+  }
+  if (secret) {
+    const ok = await verifyMailerooWebhookAuth({
+      secret,
+      rawBody: raw,
+      headers: req.headers,
+    });
+    if (!ok) {
+      return NextResponse.json({ error: "Invalid secret" }, { status: 401 });
+    }
   }
 
   const inboundFrom = body.envelope_sender?.trim().toLowerCase() || null;
@@ -78,6 +88,128 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, ignored: body.event_type ?? null });
   }
 
+  return applyMatchedEvent({
+    binding,
+    body,
+    mapped,
+    isInbound,
+    inboundFrom,
+    req,
+    rfcMessageId: body.message_id ?? null,
+  });
+}
+
+async function handleInbound(
+  body: MailerooInboundPayload,
+  binding: Awaited<ReturnType<typeof getD1Binding>>,
+) {
+  const validationUrl = body.validation_url?.trim() ?? "";
+  if (authRequired()) {
+    const ok = await confirmMailerooInbound(validationUrl);
+    if (!ok) {
+      return NextResponse.json(
+        { error: "Inbound validation failed" },
+        { status: 401 },
+      );
+    }
+  } else if (validationUrl) {
+    await confirmMailerooInbound(validationUrl).catch(() => false);
+  }
+
+  const probe = getDb(binding, LOCAL_WORKSPACE_ID);
+  for (const threadId of inboundThreadIds(body)) {
+    const byRef = await probe.findOutreachByMessageId(threadId);
+    if (byRef) {
+      return applyToOutreach(
+        binding,
+        byRef.workspaceId,
+        byRef.id,
+        "thread",
+        body._id ?? body.message_id ?? threadId,
+      );
+    }
+  }
+
+  const matchEmail = inboundSenderEmail(body);
+  if (!matchEmail) {
+    return NextResponse.json({ ok: true, matched: 0 });
+  }
+  const target = await probe.findLatestSentByEmail(matchEmail);
+  if (!target) {
+    return NextResponse.json({ ok: true, matched: 0 });
+  }
+  return applyToOutreach(
+    binding,
+    target.workspaceId,
+    target.id,
+    "inbound",
+    body._id ?? body.message_id ?? matchEmail,
+  );
+}
+
+async function applyToOutreach(
+  binding: Awaited<ReturnType<typeof getD1Binding>>,
+  workspaceId: string,
+  outreachId: string,
+  via: string,
+  eventKey: string,
+) {
+  const ctx: Ctx = {
+    db: getDb(binding, workspaceId),
+    workspaceId,
+    metered: !!binding,
+    userId: null,
+    userEmail: null,
+    userName: null,
+    scopeToWorkspace: (wsId) => getDb(binding, wsId),
+  };
+  const result = await applyMailerooOutreachEvent(
+    ctx,
+    outreachId,
+    { kind: "delivery", delivery: "replied" },
+    {
+      eventId: `inbound:${eventKey}`,
+      eventType: "inbound",
+      at: new Date().toISOString(),
+    },
+  );
+  return NextResponse.json({
+    ok: true,
+    matched: result.outreach ? 1 : 0,
+    duplicate: result.duplicate,
+    via,
+    outreachId,
+    event: "replied",
+  });
+}
+
+async function applyMatchedEvent(opts: {
+  binding: Awaited<ReturnType<typeof getD1Binding>>;
+  body: {
+    event_type?: string;
+    event_id?: string;
+    event_time?: number | string;
+    inserted_at?: string;
+    event_data?: {
+      to?: string | string[];
+      reason?: string;
+      ip?: string;
+      user_agent?: string;
+    };
+    tags?: Record<string, string> | null;
+    message_reference_id?: string;
+    message_id?: string;
+  };
+  mapped: NonNullable<ReturnType<typeof mapMailerooEvent>> | {
+    kind: "delivery";
+    delivery: "replied";
+  };
+  isInbound: boolean;
+  inboundFrom: string | null;
+  req: Request;
+  rfcMessageId: string | null;
+}) {
+  const { binding, body, mapped, isInbound, inboundFrom, req } = opts;
   const eventType = isInbound ? "inbound" : (body.event_type ?? "");
   const eventId = mailerooEventId({
     eventId: body.event_id,
@@ -104,8 +236,6 @@ export async function POST(req: Request) {
       ""
     ).trim() || null;
 
-  const binding = await getD1Binding();
-
   const applyTo = async (
     workspaceId: string,
     outreachId: string,
@@ -127,6 +257,7 @@ export async function POST(req: Request) {
       ip: body.event_data?.ip ?? null,
       userAgent: body.event_data?.user_agent ?? null,
       reason: body.event_data?.reason ?? null,
+      rfcMessageId: opts.rfcMessageId,
     });
     return NextResponse.json({
       ok: true,
@@ -158,6 +289,7 @@ export async function POST(req: Request) {
 
   const deliveryStatus =
     mapped.kind === "delivery" ? mapped.delivery : null;
+  const secret = env.mailerooWebhookSecret();
   const allowEmailFallback =
     (deliveryStatus === "replied" || isInbound) &&
     (!!secret || !authRequired());

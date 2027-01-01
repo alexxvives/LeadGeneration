@@ -11,6 +11,17 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 - The email row now uses the same padding as the other fields. The add
   control is a plus button on the right of the email field.
 
+### 2027-01-01 — Follow-ups need inbound mail, not just send webhooks
+- Relify / LUMIA MX is Hostinger; AKADEMO MX is Zoho. Maileroo inbound
+  routing cannot share apex MX with an existing mailbox host. Use a
+  subdomain plus a Hostinger/Zoho forward. Hermes has no IMAP.
+- Maileroo inbound posts use a one-time `validation_url`, not
+  `x-maileroo-signature`. Event webhooks still need HMAC.
+- Maileroo send returns `reference_id`. Threading needs the RFC
+  `message_id` from the delivery webhook, stored as `rfcMessageId`.
+- Relify has no mailbox pool. While follow-ups are on, the board daily
+  cap (default 10) is the hard shared limit.
+
 ### 2027-01-01 — Contacted substages only on Maileroo boards with tracking on
 - Resend and SMTP boards keep one Contacted column. A tracking board uses
   the same Stages / In conversation toggle, plus Contacted, to show Sent,
