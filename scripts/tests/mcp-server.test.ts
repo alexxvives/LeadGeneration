@@ -309,6 +309,14 @@ const initResult = (init.json as { result: { protocolVersion: string; serverInfo
 assert.equal(initResult.protocolVersion, "2025-03-26");
 assert.equal(initResult.serverInfo.name, "hermes-mcp");
 assert.deepEqual(initResult.capabilities.tools, {});
+assert.match(
+  String((init.json as { result: { instructions?: string } }).result.instructions ?? ""),
+  /list_outreach_queue/,
+);
+assert.match(
+  String((init.json as { result: { instructions?: string } }).result.instructions ?? ""),
+  /email:send/,
+);
 
 const initOld = await mcp(
   rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "t", version: "0" } }),

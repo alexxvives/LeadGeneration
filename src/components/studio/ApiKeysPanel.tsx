@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { API_KEY_SCOPES, type ApiKeyScope, type PublicApiKey } from "@/lib/api-keys";
 import { useToast } from "@/components/ui/Toaster";
 
 const MCP_ENDPOINT = "https://leadgeneration.alexxvives.workers.dev/api/mcp";
 const MCP_AUTH_HEADER = "Authorization: Bearer <your-api-key>";
+const MCP_UA_HEADER = "User-Agent: HermesAgent/1.0";
 
 export function ApiKeysPanel() {
   const { toast } = useToast();
@@ -111,7 +113,30 @@ export function ApiKeysPanel() {
               Copy header
             </button>
           </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <code className="min-w-0 flex-1 break-all rounded-lg border border-stroke bg-ink-950/40 px-3 py-2 text-xs text-mist-100">
+              {MCP_UA_HEADER}
+            </code>
+            <button
+              type="button"
+              onClick={() =>
+                void copy(MCP_UA_HEADER, "User-Agent header copied.")
+              }
+              className="inline-flex min-h-11 items-center rounded-lg border border-stroke px-3 py-2 text-xs text-mist-300 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 lg:min-h-10"
+            >
+              Copy header
+            </button>
+          </div>
         </div>
+        <p className="mt-3 text-sm text-mist-300">
+          Agents run outreach over MCP, not the browser.{" "}
+          <Link
+            href="/docs/mcp"
+            className="text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+          >
+            MCP docs
+          </Link>
+        </p>
       </div>
 
       <div className="rounded-xl2 border border-stroke p-5">
@@ -150,7 +175,8 @@ export function ApiKeysPanel() {
         </fieldset>
         <p className="mt-2 text-xs text-mist-500">
           email:send is opt-in and unchecked by default. Tokens without it
-          cannot send, even with leads:write or outreach:write.
+          cannot send, even with leads:write or outreach:write. Keys stay
+          inside this workspace.
         </p>
         {secret ? (
           <p className="mt-3 break-all rounded-lg border border-aurora-400/30 bg-aurora-400/10 px-3 py-2 text-xs text-mist-100">

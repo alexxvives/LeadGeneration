@@ -327,8 +327,13 @@ Search  →  Enrich  →  Draft  →  Send
   health + mailbox pool), **Team** (invite collaborators to the active
   board), and **MCP** (access tokens; `email:send` is opt-in and unchecked
   by default). The same tab shows the
-  MCP endpoint `https://leadgeneration.alexxvives.workers.dev/api/mcp` and
-  the `Authorization: Bearer <your-api-key>` header. MCP can list boards,
+  MCP endpoint `https://leadgeneration.alexxvives.workers.dev/api/mcp`,
+  the `Authorization: Bearer <your-api-key>` header, and a required
+  non-default `User-Agent`. Full agent guide: `/docs/mcp` and
+  [`docs/mcp.md`](mcp.md). Agents run the daily flow over MCP
+  (`list_due_followups` → `list_outreach_queue` → `get_lead` +
+  `find_duplicate_leads` → `save_lead_draft` → `send_lead_email` →
+  `get_board_metrics`), not the browser UI. MCP can list boards,
   edit every studio lead field (stage, substage, About, contact methods,
   tags, next action, country, source, owner, email-thread URL / last email),
   save drafts, and run the email finder. Hermes fills the email-thread
@@ -336,7 +341,8 @@ Search  →  Enrich  →  Draft  →  Send
   values. `find_duplicate_leads` is read-only. `create_lead`,
   `bulk_create_leads`, and `update_lead` return `duplicateWarnings`.
   Sending one lead or a
-  test email requires a token with `email:send`.
+  test email requires a token with `email:send`. MCP notes are stored
+  with an `AI:` prefix.
   Easy **From + provider
   keys are per outreach profile**. Settings → Sending can turn on one
   follow-up per lead (off by default) after reply detection works.

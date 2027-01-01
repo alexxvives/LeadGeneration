@@ -38,6 +38,7 @@ repository interface, provider-agnostic search (Firecrawl) and email
 | [`docs/cloudflare-secrets.md`](docs/cloudflare-secrets.md) | Which Wrangler secrets must exist (Gmail / Groq / Gemini…). |
 | [`docs/constitution.md`](docs/constitution.md) | **Always first (before coding).** Principles + rules all code must follow. |
 | [`docs/how-it-works.md`](docs/how-it-works.md) | Understand the product, the user flow, and the architecture. |
+| [`docs/mcp.md`](docs/mcp.md) | Operate Hermes over MCP (scopes, send, locks, recipes). Live page: `/docs/mcp`. |
 | [`docs/search-and-enrichment.md`](docs/search-and-enrichment.md) | Touch search, scraping, enrichment, or fit scoring. |
 | [`docs/email-providers.md`](docs/email-providers.md) | Change email sending or pick/justify a provider. |
 | [`docs/maileroo-open-tracking.md`](docs/maileroo-open-tracking.md) | Maileroo webhook URL, events, secret, Relify open-rate setup. |
@@ -133,6 +134,7 @@ src/app/             Routes. Pages + thin API handlers (api/*/route.ts).
   pricing/ login/    Public marketing + sign-in pages.
   api/{auth,billing,webhooks/stripe,turnstile}   Commercial endpoints.
   api/mcp              Stateless Streamable HTTP MCP (MCP tokens; send needs email:send).
+  docs/mcp             Public MCP agent guide.
 src/components/      UI. studio/* is the app (sidebar at lg+, overlay below);
                      BrandMark / icons / ui are primitives.
 src/lib/

@@ -25,6 +25,7 @@ const PUBLIC_PREFIXES = [
   "/how-it-works",
   "/ethics",
   "/deliverability",
+  "/docs/mcp",
   "/api/auth",
   "/api/password-login",
   "/api/webhooks/stripe",
