@@ -139,13 +139,13 @@ export function JournalEntries({
                         : "Mark task done"
                       : undefined
                   }
-                  className={`mt-0.5 inline-flex w-[5.25rem] shrink-0 justify-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium disabled:opacity-50 ${tagClass}`}
+                  className={`mt-0.5 inline-flex min-h-11 w-[5.25rem] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-[12px] font-medium disabled:opacity-50 md:min-h-0 md:py-0.5 md:text-[10px] ${tagClass}`}
                 >
                   {tagText}
                 </button>
             ) : (
               <span
-                className={`mt-0.5 inline-flex w-[5.25rem] shrink-0 justify-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium ${tagClass}`}
+                className={`mt-0.5 inline-flex min-h-11 w-[5.25rem] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-[12px] font-medium md:min-h-0 md:py-0.5 md:text-[10px] ${tagClass}`}
               >
                 {tagText}
               </span>
@@ -161,28 +161,28 @@ export function JournalEntries({
                   value={editText}
                   onChange={(e) => onEditText(e.target.value)}
                   rows={3}
-                  className="w-full resize-y rounded-lg border border-white/10 bg-ink-950/60 px-3 py-1.5 text-sm text-mist-100 outline-none focus:border-aurora-400/60"
+                  className="w-full resize-y rounded-lg border border-white/10 bg-ink-950/60 px-3 py-2 text-base text-mist-100 outline-none focus:border-aurora-400/60 md:text-sm"
                 />
                 <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={onSaveEdit}
                       disabled={disabled || !editDate}
-                      className="rounded-full bg-aurora-400 px-3 py-1 text-xs font-medium text-on-accent disabled:opacity-40"
+                      className="inline-flex min-h-11 items-center rounded-full bg-aurora-400 px-4 text-sm font-medium text-on-accent disabled:opacity-40 md:min-h-0 md:px-3 md:py-1 md:text-xs"
                     >
                       Save
                     </button>
                   <button
                     type="button"
                     onClick={onCancelEdit}
-                    className="rounded-full border border-white/10 px-3 py-1 text-xs text-mist-500 hover:text-mist-300"
+                    className="inline-flex min-h-11 items-center rounded-full border border-white/10 px-4 text-sm text-mist-500 hover:text-mist-300 md:min-h-0 md:px-3 md:py-1 md:text-xs"
                   >
                     Cancel
                   </button>
                 </div>
               </div>
             ) : (
-              <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm leading-relaxed text-mist-300">
+              <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-base leading-relaxed text-mist-300 md:text-sm">
                 <span className="font-semibold text-mist-100">
                   {formatNoteDate(canon.date)}
                 </span>
@@ -193,26 +193,26 @@ export function JournalEntries({
               </p>
             )}
             {editingId === fu.id ? null : (
-              <div className="mt-0.5 flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center">
                   <button
                     type="button"
                     disabled={disabled}
                     onClick={() => onStartEdit(canon)}
-                    className="text-mist-600 hover:text-mist-200 disabled:opacity-50"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-mist-500 hover:bg-white/5 hover:text-mist-200 disabled:opacity-50 md:h-8 md:w-8"
                     aria-label="Edit note"
                     title="Edit note"
                   >
-                    <PencilIcon className="h-3 w-3" />
+                    <PencilIcon className="h-4 w-4 md:h-3 md:w-3" />
                   </button>
                   <button
                     type="button"
                     disabled={disabled}
                     onClick={() => onDelete(fu.id)}
-                    className="text-mist-600 hover:text-rose-400 disabled:opacity-50"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-mist-500 hover:bg-rose-400/10 hover:text-rose-400 disabled:opacity-50 md:h-8 md:w-8"
                     aria-label="Delete note"
                     title="Delete note"
                   >
-                    <XIcon className="h-3 w-3" />
+                    <XIcon className="h-4 w-4 md:h-3 md:w-3" />
                   </button>
               </div>
             )}

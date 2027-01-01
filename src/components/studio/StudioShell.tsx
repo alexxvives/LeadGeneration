@@ -230,8 +230,9 @@ function StudioNavSheet({
       />
       <div
         ref={panelRef}
-        className="absolute inset-y-0 left-0 flex w-[min(20rem,100%)] flex-col border-r border-stroke bg-ink-950 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] shadow-2xl"
+        className="absolute inset-x-0 bottom-0 flex max-h-[min(44rem,94dvh)] flex-col rounded-t-2xl border-t border-stroke bg-ink-950 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl"
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-mist-500/40" aria-hidden />
         {children}
       </div>
     </div>
@@ -659,8 +660,23 @@ export function StudioShell({
   const showBoardChrome =
     displayView !== "admin" && displayView !== "admin-users";
 
+  const TAB_VIEWS = new Set(["", "leads", "pipeline", "outreach"]);
   const renderNavItems = (variant: "rail" | "sheet") =>
-    navSections.map((section) => (
+    navSections.map((section) => {
+      const items =
+        variant === "sheet"
+          ? section.items.filter((item) => {
+              const q = item.href.indexOf("?");
+              const viewKey =
+                q < 0
+                  ? ""
+                  : (new URLSearchParams(item.href.slice(q + 1)).get("view") ??
+                    "");
+              return !TAB_VIEWS.has(viewKey);
+            })
+          : section.items;
+      if (items.length === 0) return null;
+      return (
       <div
         key={section.label}
         className={`flex flex-col ${variant === "sheet" ? "gap-0.5" : "gap-1"}`}
@@ -672,7 +688,7 @@ export function StudioShell({
         >
           {section.label}
         </p>
-        {section.items.map((item) => {
+        {items.map((item) => {
           const viewKey = (() => {
             const q = item.href.indexOf("?");
             if (q < 0) return "";
@@ -695,47 +711,32 @@ export function StudioShell({
           );
         })}
       </div>
-    ));
+      );
+    });
 
   return (
     <div className="studio-root relative flex h-dvh flex-col overflow-hidden lg:flex-row">
       <div className="pointer-events-none fixed inset-0 -z-10 aurora-glow opacity-40" />
 
-      <header className="sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-stroke bg-ink-950/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
-        <button
-          type="button"
-          aria-expanded={navOpen}
-          aria-controls="studio-nav-sheet"
-          aria-label={navOpen ? "Close menu" : "Open menu"}
-          onClick={() => setNavOpen((v) => !v)}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stroke text-mist-100 transition-colors hover:border-stroke-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-        >
-          {navOpen ? (
-            <XIcon className="h-4 w-4" />
-          ) : (
-            <span className="flex flex-col gap-1" aria-hidden>
-              <span className="block h-0.5 w-4 rounded-full bg-mist-100" />
-              <span className="block h-0.5 w-4 rounded-full bg-mist-100" />
-              <span className="block h-0.5 w-3 rounded-full bg-mist-100" />
-            </span>
-          )}
-        </button>
+      <header className="studio-phone-header sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 overflow-hidden border-b border-stroke bg-ink-950/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <p className="flex min-w-0 flex-1 items-center gap-0.5 font-display text-lg font-semibold tracking-tight text-mist-100">
+          <p className="studio-phone-title flex min-w-0 flex-1 items-center gap-1 font-display text-xl font-semibold tracking-tight text-mist-100">
             <span className="truncate">{viewTitle}</span>
             <span id="studio-phone-live" className="inline-flex shrink-0" />
           </p>
           {showBoardChrome ? (
-            <MobileBoardButton
-              boards={boards}
-              activeBoardId={activeBoardId}
-              onChange={setBoardFilter}
-              variant="bar"
-            />
+            <div className="studio-phone-board min-w-0 shrink">
+              <MobileBoardButton
+                boards={boards}
+                activeBoardId={activeBoardId}
+                onChange={setBoardFilter}
+                variant="bar"
+              />
+            </div>
           ) : null}
           <div
             id="studio-phone-search"
-            className="flex shrink-0 items-center justify-end"
+            className="flex min-w-0 shrink-0 items-center justify-end"
           />
         </div>
       </header>
@@ -896,7 +897,104 @@ export function StudioShell({
         </div>
       </aside>
 
-      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
+        <div
+          className="h-[calc(3.75rem+env(safe-area-inset-bottom))] shrink-0 lg:hidden"
+          aria-hidden
+        />
+      </div>
+
+      <nav
+        data-testid="studio-tab-bar"
+        aria-label="Studio"
+        className="studio-tabbar fixed inset-x-0 bottom-0 z-40 border-t border-stroke bg-ink-950/95 backdrop-blur-xl lg:hidden"
+      >
+        <div className="grid h-[3.75rem] grid-cols-5">
+          {(
+            [
+              {
+                href: "/app",
+                label: "Search",
+                icon: SearchIcon,
+                active: onApp && displayView === "",
+                viewKey: "",
+              },
+              {
+                href: "/app?view=leads",
+                label: "Leads",
+                icon: UsersIcon,
+                active: onApp && displayView === "leads",
+                viewKey: "leads",
+              },
+              {
+                href: "/app?view=pipeline",
+                label: "Pipeline",
+                icon: FolderKanbanIcon,
+                active: onApp && displayView === "pipeline",
+                viewKey: "pipeline",
+              },
+              {
+                href: "/app?view=outreach",
+                label: "Outreach",
+                icon: MailboxIcon,
+                active: onApp && displayView === "outreach",
+                viewKey: "outreach",
+              },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={boardHref(item.href)}
+                onClick={() => {
+                  setPendingNavView(item.viewKey);
+                  closeNav();
+                }}
+                className={`flex min-h-11 flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition-colors ${
+                  item.active ? "text-aurora-300" : "text-mist-500"
+                }`}
+              >
+                <Icon size={20} className="flex" aria-hidden />
+                {item.label}
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            aria-expanded={navOpen}
+            aria-controls="studio-nav-sheet"
+            aria-label="More"
+            onClick={() => setNavOpen((v) => !v)}
+            className={`flex min-h-11 flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition-colors ${
+              navOpen ||
+              settingsActive ||
+              (onApp &&
+                displayView !== "" &&
+                displayView !== "leads" &&
+                displayView !== "pipeline" &&
+                displayView !== "outreach")
+                ? "text-aurora-300"
+                : "text-mist-500"
+            }`}
+          >
+            <span className="flex h-5 items-center gap-0.5" aria-hidden>
+              <span className="h-1 w-1 rounded-full bg-current" />
+              <span className="h-1 w-1 rounded-full bg-current" />
+              <span className="h-1 w-1 rounded-full bg-current" />
+            </span>
+            More
+            {quotaWarn ? (
+              <span
+                data-testid="settings-quota-badge"
+                className="absolute mt-[-2.4rem] ml-5 h-2 w-2 rounded-full bg-amber-400"
+                aria-label="Usage near plan limit"
+              />
+            ) : null}
+          </button>
+        </div>
+      </nav>
 
       <StudioNavSheet
         open={navOpen}
@@ -911,10 +1009,10 @@ export function StudioShell({
             <button
               type="button"
               onClick={closeNav}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100"
+              className="studio-icon-btn text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100"
               aria-label="Close menu"
             >
-              <XIcon className="h-4 w-4" />
+              <XIcon className="h-5 w-5" />
             </button>
           </div>
           <h2 id={navTitleId} className="sr-only">

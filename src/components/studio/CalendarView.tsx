@@ -604,7 +604,15 @@ export function CalendarView({
       <section className="studio-surface flex w-full min-w-0 shrink-0 flex-col p-3 sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-hidden">
         <div className="mb-2 flex shrink-0 flex-col gap-2 sm:mb-3">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
-            <span />
+            <div className="flex justify-start">
+              <button
+                type="button"
+                onClick={goToday}
+                className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-stroke px-3 py-1.5 text-xs font-medium text-mist-300 transition-colors hover:border-aurora-400/40 hover:text-mist-100 sm:hidden"
+              >
+                Today
+              </button>
+            </div>
             <div className="flex min-w-0 items-center justify-center gap-0.5 sm:gap-1">
               <MonthChevron dir="prev" onClick={() => shiftMonth(-1)} />
               <div className="flex min-w-0 items-center gap-0.5">
@@ -628,7 +636,7 @@ export function CalendarView({
               </div>
               <MonthChevron dir="next" onClick={() => shiftMonth(1)} />
             </div>
-            <div className="flex justify-end">
+            <div className="hidden justify-end sm:flex">
               <button
                 type="button"
                 onClick={goToday}

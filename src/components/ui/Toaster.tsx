@@ -109,7 +109,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {host
         ? createPortal(
             <div
-              className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[2000] flex flex-col items-stretch gap-2 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:items-end"
+              className="pointer-events-none fixed inset-x-4 top-[calc(3.75rem+env(safe-area-inset-top))] z-[2000] flex flex-col items-stretch gap-2 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:top-auto lg:items-end"
               role="status"
               aria-live="polite"
               aria-relevant="additions"
@@ -146,7 +146,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <button
                     type="button"
                     aria-label="Dismiss notification"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-mist-400 hover:bg-white/10 hover:text-mist-100"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-mist-400 hover:bg-white/10 hover:text-mist-100"
                     onClick={() => dismissToast(t.id)}
                   >
                     <XIcon className="h-3.5 w-3.5" />

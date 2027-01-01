@@ -69,14 +69,10 @@ export default async function SettingsPage() {
     activeSend?.easyEmailProvider ?? ws?.easyEmailProvider ?? "resend";
 
   return (
-    <main className="studio-root relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-8">
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="hidden font-display text-[1.75rem] font-semibold tracking-tight lg:block lg:text-[2rem]">Settings</h1>
-        </div>
-        <div className="shrink-0">
-          <ThemeToggle />
-        </div>
+    <main className="studio-root relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-3 pb-4 pt-3 sm:px-5 sm:pt-8">
+      <div className="hidden min-w-0 items-center justify-between gap-3 lg:flex">
+        <h1 className="font-display text-[1.75rem] font-semibold tracking-tight lg:text-[2rem]">Settings</h1>
+        <ThemeToggle />
       </div>
 
       <SettingsBoardScope>

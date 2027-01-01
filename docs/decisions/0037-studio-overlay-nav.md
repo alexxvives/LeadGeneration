@@ -1,6 +1,6 @@
 # 0037. Studio overlay nav below `lg`
 
-- Status: accepted (board chrome amended by 0043)
+- Status: superseded for phone nav by 0056 (board chrome amended by 0043)
 - Date: 2026-09-13
 
 ## Context

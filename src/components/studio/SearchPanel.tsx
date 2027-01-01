@@ -360,7 +360,6 @@ export function SearchPanel({
     });
   };
 
-  const active = STRATEGIES.find((s) => s.id === searchStrategy) ?? STRATEGIES[0]!;
 
   const applyIcp = (icp: SavedIcp) => {
     setNiche(icp.niche);
@@ -534,7 +533,7 @@ export function SearchPanel({
                   aria-checked={isActive}
                   title={s.summary}
                   onClick={() => setSearchStrategy(s.id)}
-                  className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+                  className={`min-h-11 rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
                     isActive
                       ? "bg-aurora-400 text-on-accent"
                       : "text-mist-300 hover:text-mist-100"
@@ -575,7 +574,7 @@ export function SearchPanel({
                         : `Find ${n} leads`
                   }
                   onClick={() => !disabled && setMaxLeads(n)}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
+                  className={`min-h-11 min-w-11 rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
                     isActive
                       ? "bg-aurora-400 text-on-accent"
                       : disabled
@@ -591,10 +590,6 @@ export function SearchPanel({
               );
             })}
           </div>
-        </div>
-        <div className="mt-3 rounded-xl border border-white/10 bg-ink-950/40 px-4 py-3">
-          <p className="text-sm font-medium text-mist-100">{active.summary}</p>
-          <p className="mt-1.5 text-xs leading-relaxed text-mist-400">{active.detail}</p>
         </div>
       </div>
       <div className="mt-5 flex items-center justify-center gap-4">

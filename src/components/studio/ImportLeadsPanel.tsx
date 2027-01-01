@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Spinner } from "@/components/ui";
+import { useToast } from "@/components/ui/Toaster";
 import { BulkLockable, useBoardLockUi } from "@/components/studio/board-lock";
 import { api } from "@/lib/client-api";
 import type { ImportLeadRow } from "@/lib/types";
@@ -379,8 +380,8 @@ export function ImportLeadsPanel({
   onPickFile: (leads: ImportLeadRow[], fileName: string) => void | Promise<void>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [preview, setPreview] = useState<{
     fileName: string;
@@ -394,7 +395,6 @@ export function ImportLeadsPanel({
   async function handleFile(file: File | null) {
     if (!file) return;
     setBusy(true);
-    setErr(null);
     try {
       const matrix = await parseMatrix(file);
       if (matrix.length < 2) {
@@ -414,7 +414,7 @@ export function ImportLeadsPanel({
         leads,
       });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Import failed");
+      toast("err", e instanceof Error ? e.message : "Import failed");
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -428,7 +428,7 @@ export function ImportLeadsPanel({
       await onPickFile(preview.leads, preview.fileName);
       setPreview(null);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Import failed");
+      toast("err", e instanceof Error ? e.message : "Import failed");
     } finally {
       setBusy(false);
     }
@@ -462,11 +462,7 @@ export function ImportLeadsPanel({
     >
       <div className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-mist-100">Already have a list?</p>
-          <p className="mt-1 text-xs leading-relaxed text-mist-500">
-            Drop a CSV or Excel file, or choose one. We map columns (any language),
-            then you confirm a 5-row preview before import.
-          </p>
+          <p className="text-base font-medium text-mist-100">Already have a list?</p>
         </div>
         <BulkLockable>
           <button
@@ -541,7 +537,6 @@ export function ImportLeadsPanel({
           </div>
         </div>
       ) : null}
-      {err && <p className="mt-3 text-sm text-rose-300">{err}</p>}
     </div>
   );
 }

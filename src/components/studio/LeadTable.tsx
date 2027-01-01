@@ -250,7 +250,7 @@ export function LeadTable({
                       checked={selected.has(l.id)}
                       onChange={() => toggleOne(l.id)}
                       aria-label={`Select ${l.company}`}
-                      className="h-4 w-4 accent-aurora-400"
+                      className="h-5 w-5 accent-aurora-400"
                     />
                   </label>
                 <button
@@ -259,18 +259,19 @@ export function LeadTable({
                   className="flex min-h-11 min-w-0 flex-1 flex-col gap-1.5 py-0 pb-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
                 >
                   <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 truncate font-medium text-mist-100">
+                    <span className="min-w-0 truncate text-base font-medium text-mist-100">
                       {l.company}
                     </span>
                     <CrmStagePill stage={stage} />
                   </span>
-                  <span className="flex min-w-0 items-center justify-between gap-2 text-xs text-mist-400">
-                    <span className="min-w-0 truncate">
-                      {phone
-                        ? email
-                          ? `${phone} · ${email}`
-                          : phone
-                        : email || "No contact yet"}
+                  <span className="flex min-w-0 items-start justify-between gap-2 text-sm text-mist-400">
+                    <span className="min-w-0">
+                      {phone ? <span className="block truncate">{phone}</span> : null}
+                      {email ? (
+                        <span className="block truncate">{email}</span>
+                      ) : !phone ? (
+                        <span className="block">No contact yet</span>
+                      ) : null}
                     </span>
                     <span className="shrink-0 tabular-nums text-mist-300">
                       Fit {l.fitScore}

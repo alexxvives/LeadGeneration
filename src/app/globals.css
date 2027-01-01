@@ -391,6 +391,18 @@ html[data-theme="light"] {
     font-variant-numeric: tabular-nums;
   }
 
+  @media (max-width: 1023px) {
+    html,
+    body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+    .studio-root {
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+  }
+
   .studio-surface {
     border-radius: var(--radius-card);
     border: 1px solid var(--border-subtle);
@@ -453,7 +465,7 @@ html[data-theme="light"] {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--aurora-400) 70%, transparent);
   }
 
-  @media (max-width: 767px) {
+  @media (max-width: 1023px) {
     .studio-root input,
     .studio-root select,
     .studio-root textarea {
@@ -464,6 +476,34 @@ html[data-theme="light"] {
     .btn-ghost {
       min-height: 2.75rem;
     }
+  }
+
+  .studio-tabbar {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Expanded lead search takes the phone header; title and board would overflow. */
+  .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) .studio-phone-title,
+  .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) .studio-phone-board {
+    display: none;
+  }
+  .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) #studio-phone-search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  /* Results hang below the 56px header; overflow:hidden would clip them. */
+  .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) {
+    overflow: visible;
+  }
+
+  .studio-icon-btn {
+    display: inline-flex;
+    height: 2.75rem;
+    width: 2.75rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
   }
 
   .glass {

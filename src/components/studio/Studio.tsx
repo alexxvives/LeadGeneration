@@ -2517,7 +2517,6 @@ export function Studio() {
   const leadsPending = loading || leadsHydrating || !board || boardLite;
   const retryBoard = () => setBoardReloadKey((k) => k + 1);
   const searchHref = `/app${queryForView("board", filterBoardId)}`;
-  const canSearchLive = board?.capabilities.canSearchLive ?? false;
   /** Pipeline / outreach / leads fill the shell; other views scroll inside it. */
   const fillViewport =
     view === "pipeline" ||
@@ -2659,7 +2658,7 @@ export function Studio() {
 
   return (
     <BoardLockUiProvider locked={editLocked} holder={lockHolder} kind={lockKind}>
-    <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pt-8 lg:px-6 lg:pt-8">
+    <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-3 pb-3 pt-3 sm:px-4 sm:pt-8 lg:px-6 lg:pb-[max(1rem,env(safe-area-inset-bottom))] lg:pt-8">
       <div
         className={`flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:gap-3 ${
           phoneHeader ? "mb-2 lg:mb-6" : "mb-0 lg:mb-6"
@@ -2932,12 +2931,6 @@ export function Studio() {
             }
           />
           {running && <SearchProgress running={running} />}
-          {!canSearchLive && !running && (
-            <p className="mt-3 text-xs text-mist-500">
-              Live search is unavailable right now. Import leads below, or add a
-              search connection in Settings.
-            </p>
-          )}
           {!running && (
             <ImportLeadsPanel
               onPickFile={async (leads) => {
@@ -3015,8 +3008,8 @@ export function Studio() {
           }
           aria-hidden={view !== "leads"}
         >
-          <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
-            <p className="min-w-0 flex-1 truncate text-xs text-mist-500">
+          <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-1.5 lg:hidden">
+            <p className="min-w-0 flex-1 truncate text-sm text-mist-500">
               <span className="font-semibold tabular-nums text-mist-200">
                 {loading ||
                 leadsHydrating ||
@@ -3039,6 +3032,11 @@ export function Studio() {
               ) : null}{" "}
               leads
             </p>
+            <InterestFilterBar
+              phone
+              value={interestFilter}
+              onChange={setInterestFilter}
+            />
             <LeadsFilterMenu
               layout={shownLayoutTab}
               onLayout={selectLayout}
@@ -3057,12 +3055,6 @@ export function Studio() {
                 <PlusIcon className="h-4 w-4" />
               </button>
             ) : null}
-          </div>
-          <div className="lg:hidden">
-            <InterestFilterBar
-              value={interestFilter}
-              onChange={setInterestFilter}
-            />
           </div>
           <div className="hidden shrink-0 items-center justify-between gap-2 lg:flex">
             <p className="text-sm text-mist-500">
@@ -3110,6 +3102,25 @@ export function Studio() {
               <LeadsLayoutSkeleton layout={shownLayoutTab} />
             ) : !hasLeads ? (
               <EmptyState actionHref={searchHref} />
+            ) : filteredLeads.length === 0 ? (
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4">
+                <EmptyState
+                  title="No matching leads"
+                  body="Clear search or filters to see the rest of this board."
+                  showAction={false}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLeadSearch("");
+                    setPipelineFilter("all");
+                    setInterestFilter({});
+                  }}
+                  className="btn-secondary"
+                >
+                  Clear filters
+                </button>
+              </div>
             ) : (
               <>
                 {/* Mount heavy panes only after Leads chrome has painted. */}

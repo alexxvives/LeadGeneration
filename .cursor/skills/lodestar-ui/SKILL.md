@@ -97,14 +97,14 @@ token becomes the page color in light mode).
 - **`lg+` (1024px):** expandable left sidebar with labels. Studio main is
   capped at `max-w-[1600px]` and centered. Cap forms (`max-w-5xl`), not
   kanban/tables.
-- **Below `lg`:** no in-flow rail. Top bar (hamburger, view name, board pill)
-  + labeled overlay sheet. Settings lives in the overlay (Account row +
-  profile card), not the top bar. Sign out is the logout icon on the
-  profile card (same as desktop). Overlay: `role="dialog"`, focus trap,
-  Escape / backdrop / link close, focus return. Top-bar targets ≥ 44px.
-  Overlay nav is a fade-scroller; Settings stays pinned under it (no
-  bottom tabs). Quota pressure (≥80% leads/verifies, or a 402) is a
-  Settings badge + toast — not a header UsageBar. Demo/unmetered stays quiet.
+- **Below `lg`:** no in-flow rail. Top bar (view name, board pill, search)
+  + bottom tab bar (Search, Leads, Pipeline, Outreach, More). More opens a
+  labeled sheet with the remaining destinations, board picker, Settings,
+  and the account card. Sign out is the logout icon on the profile card
+  (same as desktop). Sheet: `role="dialog"`, focus trap, Escape / backdrop
+  / link close, focus return. Tab and top-bar targets ≥ 44px. Quota
+  pressure (≥80% leads/verifies, or a 402) is a More/Settings badge + toast
+  — not a header UsageBar. Demo/unmetered stays quiet.
   Studio page titles have no subtitle under them. Board lock is `BoardLiveChip`: compact
   pill beside the desktop title; below `lg` a pulsating dot next to the
   phone top-bar title (tap for who + Take). Search lives in the phone top
@@ -113,9 +113,10 @@ token becomes the page color in light mode).
   Add collaborator / Create board / Add lead / Export Excel sit on the title
   row (desktop) or a `self-start` phone action — not a second toolbar that
   justify-betweens against an empty count.
-- **Phone Leads toolbar:** one row — count, layout+stage menu, Export, Add.
-  Search is the top-bar icon. Import stays on Search. Do not stack those
-  actions as full-width rows. Desktop Leads header holds Add lead and
+- **Phone Leads toolbar:** one row — count, Filters, layout+stage menu, Export, Add.
+  Interest sort/opens/clicks open under that row. Search is the top-bar icon
+  and takes the header while it is open. Import stays on Search. Do not stack
+  those actions as full-width rows. Desktop Leads header holds Add lead and
   Export Excel beside the title; All stages sits immediately left of Search.
 - **Kanban / multi-column queues** (Pipeline, Tasks): keep columns at `lg+`.
   Below `lg`, use stage/bucket **tabs** + a single list. Outreach lists
@@ -125,11 +126,11 @@ token becomes the page color in light mode).
   `lg+`. Below `lg` a sticky pager and Queue sheet replace the rail so the
   composer stays full height. **?** sits left and **Send and next** is
   centered under the draft.
-  Phone Pipeline tabs stay on one row and scroll
-  (`flex-nowrap overflow-x-auto`) so Closed / Not interested stay reachable.
+  Phone Pipeline tabs wrap onto a second row so Closed / Not interested stay
+  reachable without horizontal page overflow. Swipe the list to change stage.
   Do not put `@dnd-kit` `useDraggable` on cards that render outside
   `DndContext`. No on-card stage `<select>`.
-- **Lead drawer:** edge-to-edge `h-dvh` sheet below `md`; centered modal at `md+`.
+- **Lead drawer:** edge-to-edge `h-dvh` sheet below `md`; centered modal at `md+`. Phone header is a clean action bar; the name sits on the next row.
 - Fill-viewport views live in a `h-dvh` shell; page content is `h-full`, not a
   second `h-dvh`.
 
@@ -157,8 +158,9 @@ Reuse these. Do not invent a second version.
 - **Section label:** `.kicker` (uppercase, mist-500). Kanban column titles are sentence case: colored dot, `text-sm font-semibold`, display count in `text-aurora-300`. Pipeline and Tasks share that header. Outreach uses the same header on the **To contact** list. The open lead is facts + draft, not a kanban.
 - **Page empty:** `EmptyState` (dashed `rounded-xl2`, spark, display title). Filter empties use the same dashed frame without the spark. Load failures use `ErrorBanner`.
 - **Stage color:** `CRM_STAGE_DOT` / `.pill-*` — new mist, contacted amber, in conversation sky, closed aurora, not interested rose. Conversation steps use amber, sky, aurora, and mist. Violet is the follow-up reminder only. Rose clock is unresponsive.
-- **Chips:** one `flex-nowrap overflow-x-auto` row. Do not wrap lead-info, stage, or note-action chips. Card titles use `MarqueeText` or `truncate`.
-- **Icon buttons:** `rounded-lg p-2`, `aria-label`, and `focus-visible:outline-aurora-400/70` (rose outline on delete).
+- **Chips:** wrap on phones (`flex-wrap`, `min-h-11`, `text-sm`). Desktop may stay compact. Card titles use `MarqueeText` or `truncate`.
+- **Icon buttons:** `rounded-lg`, `min-h-11 min-w-11` on phones, `aria-label`, and `focus-visible:outline-aurora-400/70` (rose outline on delete).
+- **Lead drawer (phone):** full-screen sheet, sticky top bar with close X on the left and delete / conversation / tree on the right, company name on its own row, labels above fields.
 
 ## Icons
 Dense UI (pipeline cards, drawer chips) uses inline SVGs in `src/components/icons.tsx`.

@@ -184,8 +184,8 @@ export function SendSetupPanel({
             ) : null}
           </h3>
           <p className="mb-4 text-xs text-mist-500">
-            From address and keys for this board&apos;s outreach profile. Select a
-            board in the sidebar to switch brands.
+            From address and keys for this board&apos;s outreach profile. Switch
+            boards from the board picker to change brands.
           </p>
           {loadingSend ? (
             <div className="flex items-center gap-2 py-6 text-sm text-mist-500">

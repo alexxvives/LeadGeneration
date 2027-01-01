@@ -134,10 +134,14 @@ async function runPhone(page) {
     (await countVisible(page.locator('input[placeholder="Search leads…"]'))) === 0,
   );
 
-  await page.getByRole("button", { name: /open menu/i }).click();
+  await page.getByRole("button", { name: /^more$/i }).click();
   const overlay = page.locator("#studio-nav-sheet");
   await overlay.waitFor({ state: "visible", timeout: 5000 }).catch(() => null);
-  check("Overlay opens", await visible(overlay));
+  check("More sheet opens", await visible(overlay));
+  check(
+    "Tab bar is visible",
+    await visible(page.locator('[data-testid="studio-tab-bar"]')),
+  );
   const settings = overlay.getByRole("link", { name: /^settings$/i });
   check("Overlay: Settings visible without scrolling past profile", await visible(settings));
   const logout = overlay.getByRole("button", { name: /sign out/i });

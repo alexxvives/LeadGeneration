@@ -63,8 +63,27 @@ function StatCard({
   return (
     <div className="studio-surface min-w-0 p-4 sm:p-5" title={title}>
       <p className="kicker">{label}</p>
-      <p className="mt-2 font-display text-3xl font-semibold tabular-nums tracking-tight text-mist-100">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-mist-500">{hint}</p> : null}
+      <p className="mt-2 font-display text-2xl font-semibold tabular-nums tracking-tight text-mist-100 sm:text-3xl">{value}</p>
+      {hint ? (
+        <p className="mt-1 hidden text-xs text-mist-500 lg:block">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function MetricRow({
+  label,
+  value,
+  title,
+}: {
+  label: string;
+  value: string | number;
+  title?: string;
+}) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3 px-4 py-2" title={title}>
+      <span className="text-sm text-mist-400">{label}</span>
+      <span className="font-display text-lg font-semibold tabular-nums text-mist-100">{value}</span>
     </div>
   );
 }
@@ -192,7 +211,63 @@ function DashboardLoaded({
         />
       </div>
 
-      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="studio-surface divide-y divide-stroke lg:hidden">
+        <MetricRow
+          label="Opened"
+          value={data.trackingAvailable ? (data.opened ?? 0) : "—"}
+          title={
+            data.trackingAvailable
+              ? "Sends with at least one open"
+              : "Opens are tracked on Maileroo boards only"
+          }
+        />
+        <MetricRow
+          label="Open rate"
+          value={data.trackingAvailable ? formatRate(data.openRate) : "—"}
+          title={
+            data.trackingAvailable
+              ? openRateHint(data.openRateBasis)
+              : "Opens are tracked on Maileroo boards only"
+          }
+        />
+        <MetricRow
+          label="Clicked"
+          value={data.trackingAvailable ? (data.clicked ?? 0) : "—"}
+          title={
+            data.trackingAvailable
+              ? "Sends with at least one click"
+              : "Clicks are tracked on Maileroo boards only"
+          }
+        />
+        <MetricRow
+          label="Click rate"
+          value={data.trackingAvailable ? formatRate(data.clickRate) : "—"}
+          title={
+            data.trackingAvailable
+              ? clickRateHint(data.openRateBasis)
+              : "Clicks are tracked on Maileroo boards only"
+          }
+        />
+        <MetricRow label="Delivered" value={data.delivered ?? 0} title="Delivery webhooks" />
+        <MetricRow
+          label="Bounced"
+          value={data.bounced ?? 0}
+          title="Includes SMTP reason on the lead"
+        />
+        <MetricRow
+          label="Deferred"
+          value={data.deferred ?? 0}
+          title="Delayed, not yet delivered"
+        />
+        <MetricRow label="Complaints" value={data.complained ?? 0} title="Spam complaints" />
+        <MetricRow
+          label="Delivery rate"
+          value={formatRate(data.deliveryRate)}
+          title="Delivered ÷ sent"
+        />
+      </div>
+
+      <div className="hidden min-w-0 grid-cols-2 gap-3 lg:grid lg:grid-cols-4 lg:gap-4">
         <StatCard
           label="Opened"
           value={data.trackingAvailable ? (data.opened ?? 0) : "—"}
@@ -243,7 +318,7 @@ function DashboardLoaded({
         />
       </div>
 
-      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+      <div className="hidden min-w-0 grid-cols-2 gap-3 lg:grid lg:grid-cols-5 lg:gap-4">
         <StatCard
           label="Delivered"
           value={data.delivered ?? 0}
@@ -275,10 +350,7 @@ function DashboardLoaded({
         <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
           Conversion funnel
         </h2>
-        <p className="mt-1 text-xs text-mist-500">
-          Imported → With email → Drafted → Sent → Replied → Closed · {scopeLabel}
-        </p>
-        <ol className="mt-5 grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <ol className="mt-4 grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {(
             [
               ["Imported", data.funnel?.imported ?? data.totalLeads],
@@ -304,9 +376,6 @@ function DashboardLoaded({
           <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
             Mailbox health
           </h2>
-          <p className="mt-1 text-xs text-mist-500">
-            Daily cap, pause state, and last send
-          </p>
           <table className="mt-4 w-full min-w-0 text-left text-sm">
             <thead className="text-xs text-mist-500">
               <tr>
@@ -358,10 +427,7 @@ function DashboardLoaded({
           <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
             Pipeline stages
           </h2>
-          <p className="mt-1 text-xs text-mist-500">
-            CRM stage · {scopeLabel}
-          </p>
-          <div className="mt-5">
+          <div className="mt-4">
             <BarChart items={stageItems} />
           </div>
         </div>
@@ -370,11 +436,10 @@ function DashboardLoaded({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">Boards</h2>
-              <p className="mt-1 text-xs text-mist-500">Leads and closes per board</p>
             </div>
             <Link
               href="/app?view=boards"
-              className="text-xs font-medium text-aurora-300 hover:underline"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-aurora-300 hover:underline lg:min-h-0 lg:text-xs"
             >
               Manage
             </Link>

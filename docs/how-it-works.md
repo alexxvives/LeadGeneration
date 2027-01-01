@@ -59,13 +59,14 @@ Search  →  Enrich  →  Draft  →  Send
 - **`/app` Studio** — the core app (behind login when auth is enforced). Nav
   destinations: **Dashboard · Search · Leads · Pipeline · Conversations · Outreach · Tasks · Calendar · Collaborators · Boards · Runs**.
   At **`lg+`** these live in the left sidebar; the board filter sits above the
-  account card. **Below `lg`** the sidebar is hidden — a top bar opens a
-  labeled overlay (ADR 0037) and the board pill sits in that bar. Settings
-  is a labeled overlay row above the account card (logout icon on that
-  card, same as `lg+`) — not a top-bar gear. Settings follows the board
+  account card. **Below `lg`** the sidebar is hidden — a top bar shows the
+  view name, board pill, and search, and a bottom tab bar holds Search,
+  Leads, Pipeline, Outreach, and More (ADR 0056). More opens the remaining
+  destinations plus Settings and the account card (logout icon on that
+  card, same as `lg+`). Settings follows the board
   selected in the sidebar (pitch, From/keys, mailbox pool, Test Send).
-  Settings uses four wrapping tabs: **Pitch & Test Send**, **Sending &
-  Mailboxes**, **Team**, and **MCP**. Plan, resources, and
+  Settings uses four tabs: **Pitch**, **Sending**, **Team**, and **MCP**
+  on phones, with the longer labels from `sm`. Plan, resources, and
   Danger zone stay below the tabs.
   **Platform admins** get a slim
   ops nav (**Dashboard · Users**) in the sidebar.
@@ -103,8 +104,8 @@ Search  →  Enrich  →  Draft  →  Send
     to widen that column by about 25%; click it again to restore. Other
     columns keep a readable minimum width, and the board scrolls sideways
     instead of clipping headers. Below `lg` it is one stage at a time
-    (a single scrolling row of tabs — no on-card stage select). Hold a card,
-    then drop it on a stage or conversation-step tab to move it.
+    (wrapping stage tabs, swipe to change stage — no on-card stage select).
+    Hold a card, then drop it on a stage or conversation-step tab to move it.
     A **Stages / In conversation** toggle beside the title switches the board
     to in-conversation steps only. On a Maileroo board with tracking on, the
     same toggle also offers **Contacted**, which splits that stage into
@@ -312,10 +313,10 @@ Search  →  Enrich  →  Draft  →  Send
     Opening the drawer marks it seen and accents those notes. New MCP notes
     are stored as `AI: …` with author `AI (<key name>)`. Empty values are
     omitted. Closed leads also get a **Documents** drop zone (PDF / Office /
-    images, 4 MB — ADR 0038). Sales-stage chips scroll sideways on phone
-    instead of wrapping. The header no longer repeats the CRM stage pill.
+    images, 4 MB — ADR 0038). Sales-stage chips wrap on phone. The header
+    no longer repeats the CRM stage pill.
 
-- **`/app/settings`** — four wrapping tabs for the board selected in the
+- **`/app/settings`** — four tabs for the board selected in the
   sidebar: **Pitch & Test Send** (sender profile; language flag persists as
   `templateLang` and only changes the **preview** — template editors stay as
   written; preview may translate for display; Test Send uses `TEST` as the

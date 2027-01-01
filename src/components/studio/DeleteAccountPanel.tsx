@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { signOut } from "next-auth/react";
 import { api } from "@/lib/client-api";
+import { useToast } from "@/components/ui/Toaster";
 
 /**
  * Danger zone: permanently delete the signed-in account + workspace data.
@@ -17,8 +18,8 @@ export function DeleteAccountPanel({
 }) {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const { toast } = useToast();
 
   const expected = "DELETE";
   const canSubmit = confirm.trim().toUpperCase() === expected && !busy && liveApp;
@@ -26,12 +27,11 @@ export function DeleteAccountPanel({
   async function onDelete() {
     if (!canSubmit) return;
     setBusy(true);
-    setErr(null);
     try {
       await api.deleteAccount();
       await signOut({ callbackUrl: "/" });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not delete account");
+      toast("err", e instanceof Error ? e.message : "Could not delete account");
       setBusy(false);
     }
   }
@@ -50,14 +50,20 @@ export function DeleteAccountPanel({
         . This cannot be undone.
       </p>
       {!liveApp ? (
-        <p className="mt-3 text-xs text-amber-200/80">
-          Account deletion is only available on the live app (not local demo).
-        </p>
+        <button
+          type="button"
+          onClick={() =>
+            toast("err", "Account deletion is only available on the live app.")
+          }
+          className="mt-4 inline-flex min-h-11 items-center rounded-full border border-rose-400/40 px-4 text-sm font-medium text-rose-200 transition-colors hover:bg-rose-400/10"
+        >
+          Delete my account…
+        </button>
       ) : !open ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="mt-4 rounded-full border border-rose-400/40 px-4 py-2 text-sm font-medium text-rose-200 transition-colors hover:bg-rose-400/10"
+          className="mt-4 inline-flex min-h-11 items-center rounded-full border border-rose-400/40 px-4 text-sm font-medium text-rose-200 transition-colors hover:bg-rose-400/10"
         >
           Delete my account…
         </button>
@@ -73,7 +79,6 @@ export function DeleteAccountPanel({
               spellCheck={false}
             />
           </label>
-          {err ? <p className="text-sm text-rose-300">{err}</p> : null}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -89,7 +94,6 @@ export function DeleteAccountPanel({
               onClick={() => {
                 setOpen(false);
                 setConfirm("");
-                setErr(null);
               }}
               className="rounded-full px-4 py-2 text-sm text-mist-400 hover:text-mist-200"
             >

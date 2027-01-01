@@ -135,7 +135,7 @@ export function CollapsibleLeadSearch({
       aria-label="Matching leads"
       aria-busy={pending}
       data-testid="lead-search-results"
-      className="absolute right-0 top-[calc(100%+0.25rem)] z-40 max-h-80 w-[min(28rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-stroke bg-ink-900 py-1 shadow-xl"
+      className="absolute left-0 right-0 top-[calc(100%+0.25rem)] z-40 max-h-80 w-auto overflow-y-auto rounded-xl border border-stroke bg-ink-900 py-1 shadow-xl lg:left-auto lg:w-[min(28rem,calc(100vw-1.5rem))]"
     >
       {pending ? (
         <li
@@ -217,7 +217,7 @@ export function CollapsibleLeadSearch({
           onKeyDown={onKeyDown}
           placeholder="Search"
           data-testid="lead-search-input"
-          className="h-11 w-full rounded-xl border border-white/10 bg-ink-900/60 py-0 pl-3 pr-10 text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-600 focus:border-aurora-400/50"
+          className="h-11 w-full min-w-0 rounded-xl border border-white/10 bg-ink-900/60 py-0 pl-3 pr-10 text-base text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-600 focus:border-aurora-400/50"
         />
         {resultList}
       </label>

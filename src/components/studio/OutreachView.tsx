@@ -535,7 +535,7 @@ export function OutreachView({
                   type="button"
                   onClick={() => setReadyChannel(id)}
                   aria-pressed={active}
-                  className={`min-h-8 rounded-md px-2.5 py-1 text-sm font-medium transition-colors sm:px-3 ${
+                  className={`min-h-11 rounded-md px-3 py-1 text-sm font-medium transition-colors ${
                     active
                       ? "bg-aurora-400 text-on-accent"
                       : "text-mist-300 hover:text-mist-100"
@@ -669,7 +669,7 @@ export function OutreachView({
         className="flex min-h-0 flex-1 flex-col"
       >
         {rows.length === 0 || !lead ? (
-          <div className="m-0 flex flex-1 items-center justify-center rounded-xl border border-dashed border-stroke px-6 py-10 text-center">
+          <div className="m-0 flex flex-1 items-center justify-center rounded-xl2 border border-dashed border-stroke px-6 py-10 text-center">
             {draftRemainingCount > 0 && readyChannel !== "phone" && !backfilling ? (
               <DraftAllPrompt
                 count={draftRemainingCount}
@@ -677,11 +677,16 @@ export function OutreachView({
                 onDraft={() => void runDraft("remaining")}
               />
             ) : (
-              <p className="text-sm text-mist-300">
-                {backfilling
-                  ? "Loading the queue…"
-                  : emptyCopy(leads, readyChannel)}
-              </p>
+              <div>
+                <p className="font-display text-xl font-semibold text-mist-100">
+                  {backfilling ? "Loading the queue" : "Queue is clear"}
+                </p>
+                <p className="mt-2 text-sm text-mist-300">
+                  {backfilling
+                    ? "Loading the queue…"
+                    : emptyCopy(leads, readyChannel)}
+                </p>
+              </div>
             )}
           </div>
         ) : (
@@ -722,7 +727,7 @@ export function OutreachView({
                           ? lockHint
                           : "Rewrite queued drafts and draft anything still remaining"
                       }
-                      className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-mist-100 disabled:opacity-50"
+                      className="ml-auto inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium text-mist-100 disabled:opacity-50"
                     >
                       {drafting === "redraft" ? (
                         <Spinner className="h-3.5 w-3.5" />
@@ -741,9 +746,8 @@ export function OutreachView({
                   onClick={() => setHeaderOpen((v) => !v)}
                   aria-expanded={headerOpen}
                 >
-                  <span className="min-w-0 truncate text-sm font-medium text-mist-100">
+                  <span className="min-w-0 truncate text-base font-medium text-mist-100">
                     {lead.company}
-                    {leadEmail(lead) ? ` · ${leadEmail(lead)}` : ""}
                   </span>
                   <span className="ml-2 shrink-0 text-xs text-mist-500">
                     {headerOpen ? "Hide" : "Details"}
@@ -837,7 +841,7 @@ function ShortcutHintButton({
         onClick={onToggle}
         aria-expanded={open}
         aria-label="Keyboard shortcuts"
-        className="inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-stroke px-2 text-[11px] text-mist-500 hover:text-mist-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+        className="inline-flex h-11 min-w-11 items-center justify-center rounded-lg border border-stroke px-2 text-sm text-mist-500 hover:text-mist-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 lg:h-8 lg:min-w-8 lg:text-[11px]"
       >
         ?
       </button>
@@ -1272,7 +1276,7 @@ function EmailComposer({
   const send = async () => {
     if (busy) return;
     if (!addressOk) {
-      toast("err", "Needs a real address (name@example.com).");
+      toast("err", "Needs a real email address.");
       return;
     }
     if (subjectIssue) {
@@ -1311,10 +1315,8 @@ function EmailComposer({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 space-y-3 p-4 pb-3 sm:p-5 sm:pb-3">
         <p className="kicker hidden sm:block">Draft</p>
-        <label className={`flex min-w-0 items-center gap-2 rounded-lg border bg-ink-900/60 px-3 py-1.5 focus-within:border-aurora-400/60 focus-within:ring-2 focus-within:ring-aurora-400/70 ${
-          toEmail.trim() && !addressOk ? "border-rose-400/70" : "border-stroke"
-        }`}>
-          <span className="shrink-0 text-xs font-medium text-mist-500">To</span>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium text-mist-100">To</span>
           <input
             value={toEmail}
             onChange={(e) => {
@@ -1324,12 +1326,12 @@ function EmailComposer({
               const next = parseRecipientEmail(toEmail);
               if (next && next !== toEmail.trim()) setToEmail(next);
               else if (toEmail.trim() && !next) {
-                toast("err", "Needs a real address (name@example.com).");
+                toast("err", "Needs a real email address.");
               }
             }}
             placeholder="name@company.com"
             aria-invalid={toEmail.trim() && !addressOk ? true : undefined}
-            className="min-h-9 min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none placeholder:text-mist-500 disabled:opacity-60"
+            className="min-h-11 w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-base text-mist-100 outline-none placeholder:text-mist-500 focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60 lg:min-h-9 lg:text-sm"
           />
         </label>
         <label className="block">
@@ -1344,9 +1346,7 @@ function EmailComposer({
               else if (langIssue) toast("err", langIssue);
             }}
             aria-invalid={subjectIssue || langIssue ? true : undefined}
-            className={`w-full rounded-lg border bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60 ${
-              subjectIssue || langIssue ? "border-rose-400/70" : "border-stroke"
-            }`}
+            className="min-h-11 w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-base text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60 lg:min-h-0 lg:text-sm"
           />
         </label>
       </div>
@@ -1380,7 +1380,7 @@ function EmailComposer({
         <button
           type="button"
           data-outreach-send
-          disabled={busy || saving || !addressOk || outreach.status === "uncertain"}
+          disabled={busy || saving || outreach.status === "uncertain"}
           onClick={() => void send()}
           title={
             canSendEmail

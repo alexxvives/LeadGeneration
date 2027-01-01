@@ -572,7 +572,7 @@ export function SenderProfileForm() {
                   setGenError(null);
                   setWebsiteDraft(profile.website || "");
                 }}
-                className="inline-flex items-center gap-1 text-[11px] text-aurora-300 hover:underline disabled:opacity-40"
+                className="inline-flex min-h-11 items-center gap-1 text-sm text-aurora-300 hover:underline disabled:opacity-40 md:min-h-0 md:text-[11px]"
               >
                 {generating ? (
                   <Spinner className="h-3 w-3" />
@@ -712,7 +712,7 @@ export function SenderProfileForm() {
                 <button
                   type="button"
                   onClick={() => setLangMenuOpen((o) => !o)}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-ink-950/50 transition-colors hover:border-aurora-400/40 hover:bg-ink-900"
+                  className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-ink-950/50 transition-colors hover:border-aurora-400/40 hover:bg-ink-900 md:h-8 md:w-8"
                   aria-label={`Preview language: ${langLabel(previewLang)}`}
                   aria-expanded={langMenuOpen}
                   aria-haspopup="listbox"
