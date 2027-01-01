@@ -1,6 +1,7 @@
 "use client";
 
 import type { FollowUp } from "@/lib/types";
+import { isUnseenNote, type NoteViewer } from "@/lib/note-seen";
 import {
   authorInitials,
   canonicalizeFollowUp,
@@ -51,6 +52,8 @@ export function JournalEntries({
   onDelete,
   onToggleDone,
   disabled,
+  notesLastSeenAt,
+  viewer,
 }: {
   followUps: FollowUp[];
   editingId: string | null;
@@ -64,11 +67,16 @@ export function JournalEntries({
   onDelete: (id: string) => void;
   onToggleDone: (fu: FollowUp) => void;
   disabled?: boolean;
+  notesLastSeenAt?: string | null;
+  viewer?: NoteViewer;
 }) {
   return (
     <ul className="space-y-2">
       {sortFollowUpsNewestFirst(followUps).map((fu) => {
         const canon = canonicalizeFollowUp(fu);
+        const unseen = viewer
+          ? isUnseenNote(canon, notesLastSeenAt, viewer)
+          : false;
         const kind = resolveFollowUpKind(canon);
         const isFollow = kind === "follow_up";
         const isTask = kind === "task";
@@ -104,7 +112,11 @@ export function JournalEntries({
             : "";
         const canToggle = isFollow || isTask;
         return (
-          <li key={fu.id} className="flex items-start gap-2">
+          <li
+            key={fu.id}
+            className={`flex items-start gap-2 ${unseen ? "border-l-2 border-rose-400 pl-2" : ""}`}
+            data-unseen-note={unseen ? "true" : undefined}
+          >
             {canToggle ? (
                 <button
                   type="button"

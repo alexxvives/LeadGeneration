@@ -300,8 +300,13 @@ Search  →  Enrich  →  Draft  →  Send
     Direct email), owner (Alex / Ona), tags, and the email-thread URL
     (opens in a new tab), last-email date, and last-email summary.
     Pipeline cards show the country flag beside the title, a business-type
-    chip under the title, and days since the last note on the right of that
-    row. Empty values are omitted. Closed leads also get a **Documents** drop zone (PDF / Office /
+    chip under the title, and days since the last inbound reply on the right
+    of that row. The counter turns red after 10 days. With no reply it counts
+    from the first outreach send, then from the created date. A rose dot at
+    the card’s top-right means a journal note this user has not opened.
+    Opening the drawer marks it seen and accents those notes. New MCP notes
+    are stored as `AI: …` with author `AI (<key name>)`. Empty values are
+    omitted. Closed leads also get a **Documents** drop zone (PDF / Office /
     images, 4 MB — ADR 0038). Sales-stage chips scroll sideways on phone
     instead of wrapping. The header no longer repeats the CRM stage pill.
 

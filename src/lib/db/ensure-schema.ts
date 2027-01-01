@@ -110,6 +110,24 @@ async function runEnsure(db: D1Database): Promise<void> {
     "last_email_summary",
     "last_email_summary TEXT",
   );
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS lead_note_seen (
+         workspace_id TEXT NOT NULL,
+         user_id      TEXT NOT NULL,
+         lead_id      TEXT NOT NULL,
+         last_seen_at TEXT NOT NULL,
+         PRIMARY KEY (user_id, lead_id)
+       )`,
+    )
+    .run();
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS lead_note_seen_lead_idx
+         ON lead_note_seen (workspace_id, lead_id)`,
+    )
+    .run();
 }
 
 /** Apply Wave 3 columns/tables once per D1 binding per isolate. */

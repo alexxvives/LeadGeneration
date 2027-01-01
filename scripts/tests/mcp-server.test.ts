@@ -389,7 +389,7 @@ const updatedLead = toolPayload(updated.json) as {
 };
 assert.equal(updatedLead.lead.emails[0]?.email, "info@clinicasol.es");
 assert.equal(updatedLead.lead.emails[0]?.primary, true);
-assert.equal(updatedLead.lead.notes, "mcp note");
+assert.equal(updatedLead.lead.notes, "AI: mcp note");
 
 const draft = await mcp(
   rpc("tools/call", {
@@ -638,7 +638,39 @@ assert.deepEqual(patchedLead.tags, ["vip", "barcelona"]);
 assert.equal(patchedLead.country, "ES");
 assert.equal(patchedLead.leadSource, "direct_email");
 assert.equal(patchedLead.ownerName, "Ona");
-assert.equal(patchedLead.nextAction, "Send demo invite");
+assert.equal(patchedLead.nextAction, "AI: Send demo invite");
+const nextActionLine = (patchedLead.followUps as Array<{ note: string; authorName?: string; kind?: string }>).find(
+  (f) => f.note === "AI: Send demo invite",
+);
+assert.equal(nextActionLine?.authorName, "AI (full)");
+
+const noted = await mcp(
+  rpc("tools/call", {
+    name: "update_lead",
+    arguments: { lead_id: "lead_a", notes: "Called back about pricing" },
+  }),
+  { key: fullKey.secret },
+);
+const notedLead = (toolPayload(noted.json) as { lead: { notes: string; followUps: Array<{ note: string; kind?: string; authorName?: string; authorUserId?: string }> } }).lead;
+assert.equal(notedLead.notes, "AI: Called back about pricing");
+const journalNote = notedLead.followUps.find((f) => f.note.startsWith("AI: Called back"));
+assert.equal(journalNote?.kind, "note");
+assert.equal(journalNote?.authorName, "AI (full)");
+assert.ok(journalNote?.authorUserId?.startsWith("apikey_"));
+
+const already = await mcp(
+  rpc("tools/call", {
+    name: "update_lead",
+    arguments: { lead_id: "lead_a", notes: "AI: already labeled" },
+  }),
+  { key: fullKey.secret },
+);
+const alreadyLead = (toolPayload(already.json) as { lead: { notes: string; followUps: Array<{ note: string }> } }).lead;
+assert.equal(alreadyLead.notes, "AI: already labeled");
+assert.equal(
+  alreadyLead.followUps.filter((f) => f.note.startsWith("AI: AI:")).length,
+  0,
+);
 assert.equal(patchedLead.nextActionDue, "2026-12-15");
 assert.equal(
   patchedLead.emailThreadUrl,
@@ -767,7 +799,7 @@ assert.equal(bulkRow?.aboutBlurb, "Bulk created");
 assert.equal(bulkRow?.leadSource, "outreach");
 assert.equal(bulkRow?.ownerName, "Ona");
 assert.equal(bulkRow?.country, "IT");
-assert.equal(bulkRow?.nextAction, "Intro call");
+assert.equal(bulkRow?.nextAction, "AI: Intro call");
 assert.equal(
   bulkRow?.emailThreadUrl,
   "https://mail.hostinger.com/mailboxes/inbox/1/thread/bulk",
@@ -794,7 +826,7 @@ const afterBulk = await mcp(
 );
 const afterBulkLead = (toolPayload(afterBulk.json) as { lead: { tags: string[]; nextAction: string; nextActionDue: string } }).lead;
 assert.ok(afterBulkLead.tags.includes("priority"));
-assert.equal(afterBulkLead.nextAction, "Call back");
+assert.equal(afterBulkLead.nextAction, "AI: Call back");
 assert.equal(afterBulkLead.nextActionDue, "2026-12-28");
 
 const dupFind = await mcp(

@@ -18,8 +18,12 @@ PR stays open, not merged.
   scrolls sideways. Conversation columns read Pre-demo / Post-demo.
 - Pipeline cards put the country flag inline after the title. Under the title,
   the business-type chip is on the left and the days counter is on the right.
-  Days are days since the newest journal `note`; with no note, the counter
-  falls back to the lead created date.
+  Days are days since the last inbound reply. With no reply the counter uses
+  the first outreach send, then the created date. It turns red after 10 days.
+- The amber “Contacted with no contact method” border and title dot are gone.
+  The rose unresponsive clock is also off the pipeline card. A rose dot means
+  an unseen note for this user (`lead_note_seen`). New MCP journal notes are
+  prefixed `AI:` and authored as `AI (<API key name>)`.
 - Search dropdown is wider, wraps long names, and drops stale hits while a new
   query loads.
 - Leads table Type and Location columns no longer overlap.

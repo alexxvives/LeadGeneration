@@ -21,6 +21,8 @@ const PatchSchema = z.object({
         done: z.boolean(),
         kind: z.enum(["follow_up", "note", "email", "phone", "task"]).optional(),
         authorName: z.string().max(120).nullable().optional(),
+        authorUserId: z.string().max(80).nullable().optional(),
+        createdAt: z.string().max(40).nullable().optional(),
       }),
     )
     .optional(),

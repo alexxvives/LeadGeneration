@@ -380,6 +380,55 @@ export function daysSinceLastNote(
   return Math.max(0, Math.round(ms / 86_400_000));
 }
 
+function isoDay(value: string | null | undefined): string | null {
+  const day = value?.slice(0, 10) ?? "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+}
+
+/** Journal lines that record an inbound reply from the lead. */
+export function isInboundReplyNote(note: string): boolean {
+  const text = note.trim();
+  return /^reply received\b/i.test(text) || /^re:\s/i.test(text);
+}
+
+/**
+ * Days since the lead last replied. With no reply, days since the first
+ * outreach send. With no send either, days since the lead was created.
+ */
+export function daysSinceLastResponse(
+  lead: Pick<Lead, "followUps" | "createdAt"> &
+    Partial<Pick<Lead, "lastEmailAt" | "lastReplyAt" | "firstOutreachSentAt">> & {
+    outreach?: {
+      sentAt?: string | null;
+      deliveryStatus?: string | null;
+      updatedAt?: string | null;
+    } | null;
+  },
+  today = todayIsoDate(),
+): number | null {
+  let reply = isoDay(lead.lastReplyAt);
+  for (const fu of lead.followUps ?? []) {
+    if (!isInboundReplyNote(fu.note ?? "")) continue;
+    const day = isoDay(fu.date);
+    if (!day || day > today) continue;
+    if (!reply || day > reply) reply = day;
+  }
+  if (!reply && lead.outreach?.deliveryStatus === "replied") {
+    reply =
+      isoDay(lead.lastEmailAt) ||
+      isoDay(lead.outreach.updatedAt) ||
+      null;
+    if (reply && reply > today) reply = null;
+  }
+  const sent = isoDay(lead.firstOutreachSentAt) || isoDay(lead.outreach?.sentAt);
+  const created = isoDay(lead.createdAt);
+  const day = reply || (sent && sent <= today ? sent : null) || created;
+  if (!day || day > today) return null;
+  const ms =
+    Date.parse(`${today}T12:00:00Z`) - Date.parse(`${day}T12:00:00Z`);
+  return Math.max(0, Math.round(ms / 86_400_000));
+}
+
 export function daysSinceLastContact(
   lead: Pick<Lead, "followUps" | "conversationStepAt" | "lastEmailAt"> & {
     outreach?: { sentAt?: string | null } | null;

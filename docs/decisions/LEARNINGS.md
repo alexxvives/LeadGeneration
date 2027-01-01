@@ -4,6 +4,24 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Pipeline card days are days since the last reply
+- The rose clock on the card’s top right was the unresponsive marker: no
+  note, call, send, or task in 14 days. It is removed from pipeline cards.
+- The days counter now uses the newest `Reply received` journal date. With
+  no reply it falls back to the first outreach `sentAt`, then `createdAt`.
+  The number turns red when it is more than 10 days.
+
+### 2027-01-01 — Contacted cards used an amber “no method” highlight
+- The orange border and the amber dot before the title meant the lead was
+  Contacted and had no contact method. They were not selection or staleness.
+  Both are removed. A replied lead still uses the sky border and sky dot.
+
+### 2027-01-01 — Unseen notes are per user; MCP journal lines start with AI:
+- `lead_note_seen` stores `last_seen_at` per user and lead. A note is unseen
+  when its `createdAt` is newer and `authorUserId` is not the viewer.
+- Opening the drawer writes that timestamp. MCP `notes` now also appends a
+  journal note, prefixed `AI:` with author `AI (<key name>)`.
+
 ### 2027-01-01 — Pipeline card days are days since the last note
 - Alex asked for days since the last note, not last contact. The card counts
   the newest journal entry with kind `note`. Calls, sends, tasks, and

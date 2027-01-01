@@ -86,6 +86,10 @@ interface DrawerProps {
   promptNote?: false | "call" | "missed";
   /** Display name of the signed-in user — stamped as journal authorName. */
   actorName?: string | null;
+  /** Current user, for the unseen-note accent. Demo uses the local identity. */
+  viewer?: { userId: string | null; userName: string | null };
+  /** Last-seen time captured when the drawer opened, before it is marked seen. */
+  notesLastSeenAt?: string | null;
   /** Undo a mistaken Ready→Contacted mark (phone / form log). */
   onUndoMarkContacted?: () => Promise<void>;
   /** Clear the post-call prompt chrome after the user saves a note. */
@@ -1627,6 +1631,8 @@ export function LeadDrawer(props: DrawerProps) {
                   onEditText={setEditText}
                   onStartEdit={startEditFollowUp}
                   onSaveEdit={() => void saveEditFollowUp()}
+                  notesLastSeenAt={props.notesLastSeenAt}
+                  viewer={props.viewer}
                   onCancelEdit={() => setEditingId(null)}
                   onDelete={(id) => void deleteFollowUp(id)}
                   onToggleDone={(fu) => void toggleFollowUpDone(fu)}

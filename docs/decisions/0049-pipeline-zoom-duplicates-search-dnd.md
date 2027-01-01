@@ -20,10 +20,11 @@ Agents also need the same duplicate check so they do not create copies.
   (*Pre-demo*, *Post-demo*) so the two evaluating steps stay distinct.
 - Pipeline cards put the country flag inline, directly after the title.
   Under the title, a small business-type chip sits on the left and a
-  days-since-last-note counter sits on the right. The counter uses the newest
-  journal entry whose kind is `note`. With no note, it falls back to the lead
-  created date. The card does not show source, owner, next action, follow-up,
-  task, or contact-method chips. MCP fields from ADR 0048 are unchanged.
+  days counter sits on the right. The counter is days since the last inbound
+  reply (`Reply received`). With no reply it falls back to the first outreach
+  send, then the lead created date. It turns red after 10 days. The card does
+  not show source, owner, next action, follow-up, task, or contact-method
+  chips. MCP fields from ADR 0048 are unchanged.
 - **Add lead** opens a draft form. The row is created only on Save. Cancel
   discards it. The duplicate warning runs on that form.
 - Opening the first-visit tour does not rewrite a deep link, so

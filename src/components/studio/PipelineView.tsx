@@ -21,9 +21,8 @@ import {
   CONVERSATION_STEPS,
   conversationBucket,
   isConversationStep,
-  isConversationUnresponsive,
 } from "@/lib/conversation-steps";
-import { UnresponsiveIcon, WaitingIcon } from "@/components/icons";
+import { WaitingIcon } from "@/components/icons";
 import { CRM_STAGE_DOT } from "@/components/ui";
 import { hasPendingTask } from "@/lib/follow-ups";
 import { Bone, useStableDuringLoad } from "./skeletons";
@@ -31,7 +30,7 @@ import { VirtualColumnList } from "./virtual-list";
 import {
   countryFlagEmoji,
   countryIso,
-  daysSinceLastNote,
+  daysSinceLastResponse,
 } from "@/lib/lead-fields";
 
 // ─── CRM Pipeline columns ────────────────────────────────────────────────────
@@ -972,13 +971,7 @@ function pipelineCardChrome(
     tasksByLeadId?.get(lead.id),
   );
   const replied = lead.outreach?.deliveryStatus === "replied";
-  const methods = lead.contactMethods ?? [];
-  const unresponsive = isConversationUnresponsive(
-    lead,
-    tasksByLeadId?.get(lead.id),
-  );
-  const needsMethod = lead.crmStage === "contacted" && methods.length === 0;
-  return { waitingOnUs, replied, needsMethod, unresponsive };
+  return { waitingOnUs, replied };
 }
 
 function PipelineCardFace({
@@ -991,12 +984,13 @@ function PipelineCardFace({
   className?: string;
 }) {
   const { tasksByLeadId } = usePipelineCardActions();
-  const { waitingOnUs, replied, needsMethod, unresponsive } =
+  const { waitingOnUs, replied } =
     pipelineCardChrome(lead, tasksByLeadId);
   const flag = countryFlagEmoji(countryIso(lead.country, lead.location));
   const country = countryIso(lead.country, lead.location);
   const type = lead.companyType?.trim() || null;
-  const days = daysSinceLastNote(lead);
+  const days = daysSinceLastResponse(lead);
+  const daysStale = days != null && days > 10;
 
   return (
     <div
@@ -1005,33 +999,22 @@ function PipelineCardFace({
       className={`group relative flex h-auto cursor-pointer items-start gap-1 rounded-xl px-3 py-2.5 transition-all ${
         replied
           ? "border border-sky-400/50 bg-sky-400/10 shadow-[0_0_0_1px_rgba(56,189,248,0.25)] ring-1 ring-sky-400/30 hover:bg-sky-400/15"
-          : needsMethod
-            ? "border border-amber-400/50 bg-amber-400/10 ring-1 ring-amber-400/30 hover:bg-amber-400/15"
-            : "border border-white/5 bg-ink-900/60 hover:bg-white/[0.03]"
+          : "border border-white/5 bg-ink-900/60 hover:bg-white/[0.03]"
       } ${className}`}
     >
-      {unresponsive ? (
+      {lead.unseenNote ? (
         <span
-          className="absolute right-1.5 top-1.5 text-rose-400"
-          title="Unresponsive"
-        >
-          <UnresponsiveIcon
-            className="h-3.5 w-3.5"
-            aria-label="Unresponsive"
-            role="img"
-          />
-        </span>
+          className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-ink-950"
+          title="Unseen note"
+          aria-label="Unseen note"
+          data-testid="pipeline-unseen-note"
+        />
       ) : null}
-      <div className={`min-w-0 flex-1 ${unresponsive ? "pr-4" : ""}`}>
+      <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-start gap-1.5">
           {replied ? (
             <span
               className="pulse-ring relative mt-1.5 inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400"
-              aria-hidden
-            />
-          ) : needsMethod ? (
-            <span
-              className="pulse-ring relative mt-1.5 inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
               aria-hidden
             />
           ) : null}
@@ -1071,12 +1054,15 @@ function PipelineCardFace({
             )}
             {days != null ? (
               <span
-                className="ml-auto shrink-0 tabular-nums text-[10px] font-medium text-mist-500"
+                className={`ml-auto shrink-0 tabular-nums text-[10px] font-medium ${
+                  daysStale ? "text-rose-500" : "text-mist-500"
+                }`}
                 title={
                   days === 0
-                    ? "Last note today"
-                    : `${days} day${days === 1 ? "" : "s"} since last note`
+                    ? "Last response today"
+                    : `${days} day${days === 1 ? "" : "s"} since last response`
                 }
+                data-testid="pipeline-days-counter"
               >
                 {days === 0 ? "0d" : `${days}d`}
               </span>

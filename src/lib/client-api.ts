@@ -526,6 +526,11 @@ export const api = {
   getLead: (id: string) =>
     jsonFetch<{ lead: LeadWithOutreach }>(`/api/leads/${id}`),
 
+  markLeadNotesSeen: (id: string) =>
+    jsonFetch<{ lead: LeadWithOutreach }>(`/api/leads/${id}/notes-seen`, {
+      method: "POST",
+    }),
+
   updateLead: (
     id: string,
     patch: {

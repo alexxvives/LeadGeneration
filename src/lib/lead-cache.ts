@@ -248,6 +248,14 @@ export function mergeSlimIntoCached(
       prev.detailLoaded === true || incoming.detailLoaded === true
         ? true
         : incoming.detailLoaded,
+    firstOutreachSentAt:
+      incoming.firstOutreachSentAt !== undefined
+        ? incoming.firstOutreachSentAt
+        : prev.firstOutreachSentAt,
+    lastReplyAt:
+      incoming.lastReplyAt !== undefined ? incoming.lastReplyAt : prev.lastReplyAt,
+    unseenNote:
+      incoming.unseenNote !== undefined ? incoming.unseenNote : prev.unseenNote,
   };
 }
 

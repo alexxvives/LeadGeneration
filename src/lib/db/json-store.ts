@@ -52,6 +52,12 @@ interface DbShape {
   boardLocks: BoardLock[];
   deletions: Deletion[];
   apiKeys: import("@/lib/api-keys").WorkspaceApiKey[];
+  leadNoteSeen: Array<{
+    workspaceId: string;
+    userId: string;
+    leadId: string;
+    lastSeenAt: string;
+  }>;
 }
 
 function sealWorkspaceRow(w: Workspace): Workspace {
@@ -279,6 +285,7 @@ const EMPTY: DbShape = {
   boardLocks: [],
   deletions: [],
   apiKeys: [],
+  leadNoteSeen: [],
 };
 
 // A single, process-wide write chain shared by ALL JsonStore instances. Stores
@@ -320,6 +327,7 @@ export class JsonStore implements LeadRepository {
         boardLocks: parsed.boardLocks ?? [],
         deletions: parsed.deletions ?? [],
         apiKeys: parsed.apiKeys ?? [],
+        leadNoteSeen: parsed.leadNoteSeen ?? [],
       };
     } catch {
       return structuredClone(EMPTY);
@@ -673,6 +681,42 @@ export class JsonStore implements LeadRepository {
         ...data.deletions.filter((d) => d.deletedAt > pruneBeforeIso && !fresh.has(key(d))),
         ...rows,
       ];
+      return { data, result: undefined };
+    });
+  }
+
+  async listLeadNoteSeen(
+    userId: string,
+    leadIds: string[],
+  ): Promise<Record<string, string>> {
+    const want = new Set(leadIds);
+    const data = await this.read();
+    const out: Record<string, string> = {};
+    for (const row of data.leadNoteSeen ?? []) {
+      if (row.workspaceId !== this.workspaceId || row.userId !== userId) continue;
+      if (!want.has(row.leadId)) continue;
+      out[row.leadId] = row.lastSeenAt;
+    }
+    return out;
+  }
+
+  setLeadNoteSeen(userId: string, leadId: string, seenAt: string): Promise<void> {
+    return this.mutate((data) => {
+      data.leadNoteSeen = data.leadNoteSeen ?? [];
+      const idx = data.leadNoteSeen.findIndex(
+        (row) =>
+          row.workspaceId === this.workspaceId &&
+          row.userId === userId &&
+          row.leadId === leadId,
+      );
+      const next = {
+        workspaceId: this.workspaceId,
+        userId,
+        leadId,
+        lastSeenAt: seenAt,
+      };
+      if (idx === -1) data.leadNoteSeen.push(next);
+      else data.leadNoteSeen[idx] = next;
       return { data, result: undefined };
     });
   }
@@ -1258,6 +1302,9 @@ export class JsonStore implements LeadRepository {
       data.tasks = data.tasks.filter(
         (t) => !(this.inScope(t) && t.leadId === id),
       );
+      data.leadNoteSeen = (data.leadNoteSeen ?? []).filter(
+        (row) => !(row.workspaceId === this.workspaceId && row.leadId === id),
+      );
       return { data, result: removed };
     });
     if (!docs) return false;
@@ -1286,6 +1333,10 @@ export class JsonStore implements LeadRepository {
         );
         data.tasks = data.tasks.filter(
           (t) => !(this.inScope(t) && t.leadId && idSet.has(t.leadId)),
+        );
+        data.leadNoteSeen = (data.leadNoteSeen ?? []).filter(
+          (row) =>
+            !(row.workspaceId === this.workspaceId && idSet.has(row.leadId)),
         );
       }
       return { data, result: { deleted: deletedCount, docs: removed } };
@@ -1335,6 +1386,10 @@ export class JsonStore implements LeadRepository {
       );
       data.tasks = data.tasks.filter(
         (t) => !(this.inScope(t) && t.boardId === boardId),
+      );
+      data.leadNoteSeen = (data.leadNoteSeen ?? []).filter(
+        (row) =>
+          !(row.workspaceId === this.workspaceId && remove.has(row.leadId)),
       );
       return { data, result: { deleted: before - data.leads.length, docs: removed } };
     });
@@ -1617,6 +1672,9 @@ export class JsonStore implements LeadRepository {
       data.boards = data.boards.filter((b) => b.workspaceId !== this.workspaceId);
       data.runs = data.runs.filter((r) => (r.workspaceId ?? this.workspaceId) !== this.workspaceId);
       data.leads = data.leads.filter((l) => (l.workspaceId ?? this.workspaceId) !== this.workspaceId);
+      data.leadNoteSeen = (data.leadNoteSeen ?? []).filter(
+        (row) => row.workspaceId !== this.workspaceId,
+      );
       data.outreach = data.outreach.filter(
         (o) => (o.workspaceId ?? this.workspaceId) !== this.workspaceId,
       );

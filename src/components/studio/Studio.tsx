@@ -2192,12 +2192,47 @@ export function Studio() {
     [toast],
   );
 
+  const [noteSeenBaseline, setNoteSeenBaseline] = useState<{
+    id: string;
+    at: string | null;
+  } | null>(null);
+  const noteSeenMarked = useRef<string | null>(null);
+
   const openInfo = (id: string) => {
     setDrawerPromptNote(false);
     setDrawerMode("info");
     setSelectedId(id);
     void ensureLeadDetail(id);
   };
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const lead = boardRef.current?.leads.find((l) => l.id === selectedId);
+    if (!lead || lead.detailLoaded !== true) return;
+    if (noteSeenBaseline?.id !== selectedId) {
+      setNoteSeenBaseline({
+        id: selectedId,
+        at: lead.notesLastSeenAt ?? null,
+      });
+    }
+    if (noteSeenMarked.current === selectedId) return;
+    noteSeenMarked.current = selectedId;
+    void api.markLeadNotesSeen(selectedId).then(({ lead: fresh }) => {
+      setBoard((b) => {
+        if (!b) return b;
+        return {
+          ...b,
+          leads: b.leads.map((l) =>
+            l.id === selectedId
+              ? { ...l, unseenNote: false, notesLastSeenAt: fresh.notesLastSeenAt }
+              : l,
+          ),
+        };
+      });
+    }).catch(() => {
+      noteSeenMarked.current = null;
+    });
+  }, [selectedId, board?.leads, noteSeenBaseline?.id]);
   const onAddLead = () => {
     // Draft only. The lead is created when the form is saved.
     if (!board) return;
@@ -3367,6 +3402,13 @@ export function Studio() {
           mode={drawerMode}
           promptNote={drawerPromptNote}
           actorName={actorName}
+          viewer={{
+            userId: sessionUserId ?? "local",
+            userName: actorName ?? "Local",
+          }}
+          notesLastSeenAt={
+            noteSeenBaseline?.id === selected.id ? noteSeenBaseline.at : selected.notesLastSeenAt
+          }
           capabilities={board.capabilities}
           profileId={
             board.boards.find((b) => b.id === board.activeBoardId)

@@ -162,7 +162,13 @@ import {
   contactMethodsEqual,
   contactMethodAddedNote,
 } from "@/lib/contact-methods";
-import { collapseEmailSentFollowUps, isBounceNote, isContactRegisteredNote, resolveFollowUpKind, slimFollowUpsForList, withFollowUpAuthor, canonicalizeFollowUp } from "@/lib/follow-ups";
+import { collapseEmailSentFollowUps, isBounceNote, isContactRegisteredNote, resolveFollowUpKind, slimFollowUpsForList, todayIsoDate, withFollowUpAuthor, canonicalizeFollowUp } from "@/lib/follow-ups";
+import {
+  aiNoteAuthor,
+  isMcpActor,
+  leadHasUnseenNote,
+  withAiNotePrefix,
+} from "@/lib/note-seen";
 import { conversationStepPatch } from "@/lib/conversation-steps";
 import { CREATED_BY_FIELD, preserveCreatorStamp } from "@/lib/lead-ownership";
 import {
@@ -1194,7 +1200,7 @@ export async function getRunWithLeads(
     ctx.db,
     await ctx.db.listLeads({ runId, columns: "card" }),
   );
-  const withOutreach = await attachOutreach(ctx.db, leads, { slim: true });
+  const withOutreach = await attachOutreach(ctx.db, leads, { slim: true, ctx });
   return { run, leads: withOutreach };
 }
 
@@ -1218,7 +1224,7 @@ export async function listLeadsInSteps(
     conversationSteps: clean,
     columns: "card",
   });
-  return attachOutreach(db, leads, { slim: true });
+  return attachOutreach(db, leads, { slim: true, ctx });
 }
 
 /**
@@ -1334,7 +1340,7 @@ export async function getLatestBoard(
           : false;
     return {
       run: null,
-      leads: await attachOutreach(leadDb, listed.raw, { slim: true }),
+      leads: await attachOutreach(leadDb, listed.raw, { slim: true, ctx }),
       leadsTotal,
       leadsHasMore,
       crmStageCounts: emptyStageCounts(),
@@ -1420,7 +1426,7 @@ export async function getLatestBoard(
   const listedWithOutreachP = listPagedLeads(leadDb, filter).then(
     async (listed) => ({
       listed,
-      leads: await attachOutreach(leadDb, listed.raw, { slim: true }),
+      leads: await attachOutreach(leadDb, listed.raw, { slim: true, ctx }),
     }),
   );
 
@@ -1524,14 +1530,65 @@ export async function getDashboardStats(
 async function attachOutreach(
   db: LeadRepository,
   leads: Lead[],
-  opts?: { slim?: boolean },
+  opts?: { slim?: boolean; ctx?: Ctx },
 ): Promise<LeadWithOutreach[]> {
   const rows = await db.listOutreachByLeadIds(
     leads.map((l) => l.id),
     opts?.slim ? { omitBody: true } : undefined,
   );
   const byLead = pickCurrentOutreachFromMap(rows);
-  return leads.map((l) => {
+  const firstSent = new Map<string, string>();
+  const repliedOutreach = new Map<string, string>();
+  for (const row of rows) {
+    const sent = row.sentAt?.trim();
+    if (sent && (row.status === "sent" || row.status === "sending")) {
+      const prev = firstSent.get(row.leadId);
+      if (!prev || sent < prev) firstSent.set(row.leadId, sent);
+    }
+    if (row.deliveryStatus === "replied") {
+      const stamp = row.updatedAt || row.sentAt || "";
+      const prev = repliedOutreach.get(row.leadId);
+      if (stamp && (!prev || stamp > prev)) repliedOutreach.set(row.leadId, stamp);
+    }
+  }
+  const seen =
+    opts?.ctx?.userId && leads.length > 0
+      ? await db.listLeadNoteSeen(
+          opts.ctx.userId,
+          leads.map((l) => l.id),
+        )
+      : {};
+  const viewer = {
+    userId: opts?.ctx?.userId ?? null,
+    userName: opts?.ctx?.userName ?? null,
+  };
+  const withSeen = (raw: Lead): Lead => {
+    let reply = raw.lastReplyAt?.slice(0, 10) || null;
+    for (const fu of raw.followUps ?? []) {
+      if (!/^reply received\b/i.test(fu.note ?? "") && !/^re:\s/i.test(fu.note ?? "")) {
+        continue;
+      }
+      const day = fu.date?.slice(0, 10);
+      if (day && (!reply || day > reply)) reply = day;
+    }
+    if (!reply && repliedOutreach.has(raw.id)) {
+      reply = raw.lastEmailAt?.slice(0, 10) || repliedOutreach.get(raw.id)?.slice(0, 10) || null;
+    }
+    const l: Lead = {
+      ...raw,
+      firstOutreachSentAt: firstSent.get(raw.id) ?? raw.firstOutreachSentAt ?? null,
+      lastReplyAt: reply,
+    };
+    if (!opts?.ctx?.userId) return l;
+    const lastSeenAt = seen[l.id] ?? null;
+    return {
+      ...l,
+      notesLastSeenAt: lastSeenAt,
+      unseenNote: leadHasUnseenNote(l.followUps, lastSeenAt, viewer),
+    };
+  };
+  return leads.map((raw) => {
+    const l = withSeen(raw);
     const outreach = byLead.get(l.id) ?? null;
     if (!opts?.slim) {
       return { ...l, outreach, detailLoaded: true };
@@ -1606,8 +1663,24 @@ export async function getLeadWithOutreach(
   if (!found) return null;
   const { lead, db } = found;
   const [cleaned] = await persistCleanedLeadNames(db, [lead]);
-  const [row] = await attachOutreach(db, [cleaned ?? lead], { slim: false });
+  const [row] = await attachOutreach(db, [cleaned ?? lead], {
+    slim: false,
+    ctx,
+  });
   return row ?? null;
+}
+
+/** Record that this user has opened the lead and seen its notes. */
+export async function markLeadNotesSeen(
+  ctx: Ctx,
+  leadId: string,
+): Promise<LeadWithOutreach | null> {
+  const found = await findLeadAccess(ctx, leadId);
+  if (!found) return null;
+  if (ctx.userId) {
+    await found.db.setLeadNoteSeen(ctx.userId, leadId, nowIso());
+  }
+  return getLeadWithOutreach(ctx, leadId);
 }
 
 /** Draft (or re-draft) outreach for a lead and move it into the approval queue. */
@@ -3582,6 +3655,77 @@ async function applyLeadCrmPatch(
         ];
       }
     }
+  }
+
+  if (isMcpActor(ctx.userId) && patch.notes !== undefined) {
+    const raw = patch.notes?.trim() ?? "";
+    if (raw && raw !== (lead.notes ?? "").trim()) {
+      const prefixed = withAiNotePrefix(raw);
+      next.notes = prefixed;
+      const current = next.followUps ?? lead.followUps ?? [];
+      const already = current.some(
+        (f) =>
+          resolveFollowUpKind(f) === "note" &&
+          (f.note.trim() === prefixed || f.note.trim() === raw),
+      );
+      if (!already) {
+        next.followUps = [
+          {
+            id: newId("fu"),
+            date: todayIsoDate(),
+            note: prefixed,
+            done: true,
+            kind: "note",
+            authorName: aiNoteAuthor(ctx.userName),
+            authorUserId: ctx.userId,
+            createdAt: nowIso(),
+          },
+          ...current,
+        ];
+      }
+    }
+  }
+
+  if (next.followUps) {
+    const prevById = new Map((lead.followUps ?? []).map((f) => [f.id, f]));
+    const mcp = isMcpActor(ctx.userId);
+    const stampedAt = nowIso();
+    next.followUps = next.followUps.map((f) => {
+      const prev = prevById.get(f.id);
+      const createdAt =
+        f.createdAt?.trim() ||
+        prev?.createdAt?.trim() ||
+        (prev ? undefined : stampedAt);
+      const authorUserId =
+        f.authorUserId?.trim() ||
+        prev?.authorUserId?.trim() ||
+        (prev ? null : ctx.userId);
+      let note = f.note;
+      let authorName = f.authorName ?? prev?.authorName ?? null;
+      if (mcp) {
+        const kind = resolveFollowUpKind(f);
+        const isNew = !prev;
+        const textChanged = Boolean(prev && prev.note !== f.note);
+        if (
+          (isNew || textChanged) &&
+          (kind === "note" || kind === "follow_up" || kind === "task")
+        ) {
+          note = withAiNotePrefix(note);
+        }
+        if (isNew || textChanged) {
+          authorName = aiNoteAuthor(ctx.userName);
+        }
+      } else if (!prev && !authorName?.trim()) {
+        authorName = ctx.userName?.trim() || ctx.userEmail?.trim() || null;
+      }
+      return {
+        ...f,
+        note,
+        createdAt,
+        ...(authorUserId ? { authorUserId } : {}),
+        ...(authorName ? { authorName } : {}),
+      };
+    });
   }
 
   const { nextAction: _na, nextActionDue: _nd, ...persist } = next;

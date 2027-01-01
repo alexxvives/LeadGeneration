@@ -154,6 +154,8 @@ export function slimFollowUpsForList(followUps: FollowUp[]): FollowUp[] {
       kind,
       note,
       ...(f.authorName?.trim() ? { authorName: f.authorName.trim() } : {}),
+      ...(f.authorUserId?.trim() ? { authorUserId: f.authorUserId.trim() } : {}),
+      ...(f.createdAt?.trim() ? { createdAt: f.createdAt.trim() } : {}),
     };
   });
 }
