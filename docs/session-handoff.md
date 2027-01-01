@@ -11,28 +11,24 @@ first, and update the top block at the end of any session that changes state.**
 
 ## ⏱️ Status — updated 2027-01-01 (UTC)
 
-**Feature:** Mobile studio redesign, stacked on PR #16
+**Feature:** Native phone studio, stacked on PR #16
 (`cursor/board-follow-ups-84ce`). Branch `cursor/mobile-redesign-8170`.
-Do not merge until Alex reviews.
+PR #17. Do not merge until Alex reviews.
 
-- Below `lg`, the hamburger overlay is a bottom tab bar: Search, Leads,
-  Pipeline, Outreach, More. More holds Dashboard, Tasks, Calendar,
-  Collaborators, Boards, Runs, Settings, and the account card.
-- Lead drawer on phones is a full-screen sheet. Close X is in a top action
-  bar; the company name has its own row. Stage and Reached via chips wrap.
-  Fields have labels above 16px inputs. Desktop drawer chrome is unchanged:
-  no From, no Pipeline section, website open icon, conversation mail icon,
-  classic corner close X.
-- Pipeline phone tabs wrap. Swipe changes stage. Cards keep flag, type tag,
-  days counter, and unseen-note dot.
-- Phone Leads keeps one toolbar row. Filters open under it. An empty filter
-  result offers Clear filters. Opening header search hides the title and
-  board pill so the field stays inside 390px.
-- Dashboard on phones keeps four primary stats, then a compact metric list.
-- Phone header search suggestions stay inside the field width and paint
-  below the header. Toasts sit under the phone header so they do not cover
-  Send or the tab bar. While the lead sheet is open, phone toasts sit at
-  the bottom so they do not cover the company name.
+- Below `lg`, a bottom tab bar holds Search, Leads, Pipeline, Outreach, and
+  More. More is a grouped list. Demo and signed-in sessions do not show
+  Guest / Sign in.
+- Phone Leads is a native list: large title, search field, filter sheet,
+  swipe Delete / Call / Email, Select mode, and a floating Add button.
+  Export lives in the filter sheet.
+- The phone lead card uses Contacts-style actions, grouped fields, and
+  bottom sheets for Stage and Reached via. Notes is a timeline with a
+  sticky composer.
+- Phone Pipeline uses one scrolling stage row. Empty stages show an icon
+  and one line. Long-press opens Move to stage.
+- Phone Outreach shows the queue as a list. A row opens a full-screen
+  composer with Skip and Send.
+- Desktop sidebar, table, kanban, and drawer chrome are unchanged.
 - Brand colors stay ink / aurora / amber. Page titles have no subtitles.
   Errors stay toasts.
 

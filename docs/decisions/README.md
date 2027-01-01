@@ -89,6 +89,7 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0053 — Toast-only errors and automatic email-thread fields](0053-toast-errors-and-auto-email-thread.md)
 - [0054 — Contacted substages from Maileroo opens and clicks](0054-contacted-substages.md)
 - [0055 — Per-board one-shot follow-up emails](0055-board-follow-up-emails.md)
-- [0056 — Mobile studio redesign: tab bar, wrapping chips, full-screen lead sheet](0056-mobile-studio-redesign.md)
+- [0056 — Mobile studio redesign: tab bar, wrapping chips, full-screen lead sheet](0056-mobile-studio-redesign.md) _(phone list/chip/pager patterns superseded by [0057](0057-native-phone-studio.md))_
+- [0057 — Native phone studio: lists, sheets, and swipe actions](0057-native-phone-studio.md)
 ### Research notes (not ADRs)
 - [Competitor features backlog (Smartlead / Instantly / Lemlist) — 2026-07](competitor-features-2026-07.md)

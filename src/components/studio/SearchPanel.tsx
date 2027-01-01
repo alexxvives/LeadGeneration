@@ -183,7 +183,7 @@ function LocationCombobox({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={activeId}
-          className={`w-full rounded-lg border bg-ink-900/60 px-4 py-3 pr-8 text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60 ${
+          className={`w-full rounded-lg border bg-ink-900/60 px-4 py-3 pr-8 text-base text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60 max-lg:rounded-xl max-lg:border-0 max-lg:bg-ink-900/80 ${
             needsPick ? "border-amber-400/40" : "border-white/10"
           }`}
           aria-describedby={needsPick ? `${listId}-hint` : undefined}
@@ -400,7 +400,7 @@ export function SearchPanel({
   return (
     <form
       onSubmit={submit}
-      className="studio-surface w-full p-5 sm:p-6"
+      className="studio-surface studio-surface-phone-plain w-full p-5 sm:p-6"
       data-tour="search-panel"
     >
       <div className="grid gap-4 min-[520px]:grid-cols-[1.4fr_1fr]">
@@ -410,7 +410,7 @@ export function SearchPanel({
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
             placeholder="e.g. dentist clinics"
-            className="w-full rounded-lg border border-stroke bg-ink-900/60 px-4 py-3 text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60"
+            className="w-full rounded-lg border border-stroke bg-ink-900/60 px-4 py-3 text-base text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60 max-lg:rounded-xl max-lg:border-0 max-lg:bg-ink-900/80"
           />
         </Field>
         <Field label="Location" hint="Optional">

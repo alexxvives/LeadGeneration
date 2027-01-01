@@ -1,6 +1,6 @@
 # 0056. Mobile studio redesign — tab bar, wrapping chips, full-screen lead sheet
 
-- Status: accepted
+- Status: accepted; phone list, chip, and Outreach pager patterns superseded by [0057](0057-native-phone-studio.md)
 - Date: 2027-01-01
 
 ## Context

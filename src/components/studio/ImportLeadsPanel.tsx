@@ -439,7 +439,7 @@ export function ImportLeadsPanel({
 
   return (
     <div
-      className={`mt-6 rounded-xl2 border border-dashed px-5 py-5 transition-colors ${
+      className={`mt-6 rounded-xl2 border border-dashed px-5 py-5 transition-colors max-lg:rounded-xl max-lg:border-solid max-lg:border-stroke max-lg:bg-ink-900/70 max-lg:px-4 ${
         dragOver
           ? "border-aurora-400 bg-aurora-400/10"
           : "border-stroke-strong bg-ink-900/30"

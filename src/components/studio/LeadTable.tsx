@@ -12,6 +12,7 @@ import { useLeadColumnState } from "@/components/studio/LeadColumnsMenu";
 import { BulkLockable, useBoardLockUi } from "@/components/studio/board-lock";
 import { useDraftField } from "@/components/studio/use-draft-field";
 import { api } from "@/lib/client-api";
+import { MobileLeadList } from "@/components/studio/MobileLeadList";
 
 const STAGE_OPTIONS: CrmStage[] = [
   "new",
@@ -44,8 +45,11 @@ export function LeadTable({
   onMoveStage,
   onUpdateLead,
   onDeleteLead,
+  onDeleteLeadUndoable,
   onDeleteLeads,
   onBulkUpdate,
+  phoneSelectMode = false,
+  onPhoneSelectModeChange,
 }: {
   leads: LeadWithOutreach[];
   /** When true, keep the parent interest sort instead of column sort. */
@@ -68,6 +72,10 @@ export function LeadTable({
     },
   ) => void;
   onDeleteLead?: (leadId: string) => void;
+  /** Phone swipe delete. Falls back to onDeleteLead. */
+  onDeleteLeadUndoable?: (leadId: string) => void;
+  phoneSelectMode?: boolean;
+  onPhoneSelectModeChange?: (next: boolean) => void;
   /** Bulk delete — preferred when selecting multiple. */
   onDeleteLeads?: (leadIds: string[]) => void | Promise<void>;
   onBulkUpdate?: () => void | Promise<void>;
@@ -234,87 +242,20 @@ export function LeadTable({
   };
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-900/40">
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden md:rounded-xl md:border md:border-stroke md:bg-ink-900/40">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:hidden">
-        <ul className="divide-y divide-[color:var(--row-divider)]">
-          {sortedLeads.map((l) => {
-            const stage = l.crmStage ?? "new";
-            const email = l.emails.find((e) => e.trim()) ?? null;
-            const phone = l.phones.find((p) => p.trim()) ?? null;
-            return (
-              <li key={l.id}>
-                <div className="flex items-start gap-2 px-3 pt-3">
-                  <label className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center">
-                    <input
-                      type="checkbox"
-                      checked={selected.has(l.id)}
-                      onChange={() => toggleOne(l.id)}
-                      aria-label={`Select ${l.company}`}
-                      className="h-5 w-5 accent-aurora-400"
-                    />
-                  </label>
-                <button
-                  type="button"
-                  onClick={() => onOpen(l.id)}
-                  className="flex min-h-11 min-w-0 flex-1 flex-col gap-1.5 py-0 pb-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-                >
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 truncate text-base font-medium text-mist-100">
-                      {l.company}
-                    </span>
-                    <CrmStagePill stage={stage} />
-                  </span>
-                  <span className="flex min-w-0 items-start justify-between gap-2 text-sm text-mist-400">
-                    <span className="min-w-0">
-                      {phone ? <span className="block truncate">{phone}</span> : null}
-                      {email ? (
-                        <span className="block truncate">{email}</span>
-                      ) : !phone ? (
-                        <span className="block">No contact yet</span>
-                      ) : null}
-                    </span>
-                    <span className="shrink-0 tabular-nums text-mist-300">
-                      Fit {l.fitScore}
-                    </span>
-                  </span>
-                </button>
-                </div>
-                <div className="flex items-center gap-2 px-4 pb-3 pl-14">
-                  {email ? (
-                    <a
-                      href={`mailto:${email}`}
-                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-stroke text-aurora-300"
-                      aria-label={`Email ${l.company}`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <MailIcon className="h-4 w-4" />
-                    </a>
-                  ) : null}
-                  {phone ? (
-                    <a
-                      href={`tel:${phone}`}
-                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-stroke text-mist-200"
-                      aria-label={`Call ${l.company}`}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <PhoneIcon className="h-4 w-4" />
-                    </a>
-                  ) : null}
-                  {onDeleteLead ? (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteLead(l.id)}
-                      className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-mist-500 hover:text-rose-300"
-                      aria-label={`Delete ${l.company}`}
-                    >
-                      <TrashIcon className="h-4 w-4" />
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <MobileLeadList
+          leads={sortedLeads}
+          selectMode={phoneSelectMode}
+          selected={selected}
+          onToggleSelect={toggleOne}
+          onEnterSelect={(id) => {
+            onPhoneSelectModeChange?.(true);
+            setSelected(new Set([id]));
+          }}
+          onOpen={onOpen}
+          onDelete={onDeleteLeadUndoable ?? onDeleteLead}
+        />
       </div>
       <div ref={scrollRef} className="hidden min-h-0 flex-1 overflow-auto overscroll-contain md:block">
         <table className="w-full table-fixed text-sm md:min-w-0">

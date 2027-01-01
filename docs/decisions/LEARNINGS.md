@@ -4,6 +4,14 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Phone lead fields must shrink or the open icon clips
+- A long website URL set the grouped field row to its min-content width.
+  The section stayed 358px and `overflow: hidden` clipped the 44px open icon
+  past the right edge. Field rows need `min-w-0` so the URL truncates and
+  the icon stays on screen.
+- Search is `?view=board` as well as `/app`. The phone tab bar treated only
+  an empty view as Search, so More looked selected on the Search screen.
+
 ### 2027-01-01 — Phone toasts and search hits stay on screen
 - A 28rem search-results list aligned to the right of the phone field hung
   36px off the left edge. On phones the list now matches the field width.

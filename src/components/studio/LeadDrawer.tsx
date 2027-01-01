@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ContactMethod, ConversationStep, CrmStage, DeliveryStatus, FollowUp, FollowUpKind, LeadWithOutreach } from "@/lib/types";
 import type { Capabilities } from "@/lib/config";
-import { Spinner } from "@/components/ui";
+import { Spinner, CrmStagePill, crmStageLabel } from "@/components/ui";
+import { MobileSheet, SheetChoice } from "@/components/studio/MobileSheet";
 import { noteActionClass, noteActionRowClass } from "@/components/studio/StudioHelpers";
 import { DatePicker } from "@/components/ui/DatePicker";
 import {
@@ -11,6 +12,7 @@ import {
   BuildingIcon,
   ExternalLinkIcon,
   GlobeIcon,
+  HistoryIcon,
   MailIcon,
   PhoneIcon,
   PinIcon,
@@ -338,6 +340,9 @@ export function LeadDrawer(props: DrawerProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { toast } = useToast();
   const [treeOpen, setTreeOpen] = useState(false);
+  const [stageSheet, setStageSheet] = useState(false);
+  const [methodSheet, setMethodSheet] = useState(false);
+  const [stepSheet, setStepSheet] = useState(false);
   const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const notesPaneRef = useRef<HTMLElement | null>(null);
   const companyInputRef = useRef<HTMLInputElement | null>(null);
@@ -928,78 +933,56 @@ export function LeadDrawer(props: DrawerProps) {
             <button
               type="button"
               onClick={requestClose}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-ink-800 text-mist-200 shadow-lg transition-colors hover:bg-ink-700 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+              className="studio-icon-btn text-mist-200"
               aria-label="Close (Esc)"
               title="Close (Esc)"
             >
               <XIcon className="h-5 w-5" />
             </button>
             <div className="flex shrink-0 items-center gap-1">
-              {props.onDeleteLead ? (
-                confirmDelete ? (
-                  <div className="mr-1 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void props.onDeleteLead!(lead.id);
-                      }}
-                      className="inline-flex min-h-11 items-center rounded-full bg-rose-400 px-3 text-sm font-medium text-on-accent hover:bg-rose-300"
-                    >
-                      Delete lead
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      className="inline-flex min-h-11 items-center rounded-full px-3 text-sm text-mist-400 hover:text-mist-100"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(true)}
-                      className="studio-icon-btn text-mist-500 transition-colors hover:bg-rose-400/10 hover:text-rose-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400/60 disabled:opacity-50"
-                      aria-label={`Delete ${lead.company}`}
-                      title="Delete lead"
-                    >
-                      <TrashIcon className="h-5 w-5" />
-                    </button>
-                )
-              ) : null}
-              {leadHasEmailThread(lead) ? (
-                <a
-                  href={
-                    lead.emailThreadUrl && !isHermesConversationUrl(lead.emailThreadUrl)
-                      ? lead.emailThreadUrl
-                      : leadConversationUrl(
-                          typeof window !== "undefined"
-                            ? window.location.origin
-                            : "http://localhost:3000",
-                          lead.id,
-                          lead.boardId,
-                        )
-                  }
-                  className="studio-icon-btn text-mist-500 transition-colors hover:bg-white/5 hover:text-aurora-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-                  aria-label="Open conversation"
-                  title="Open conversation"
-                >
-                  <MailIcon className="h-5 w-5" />
-                </a>
-              ) : null}
               {mode === "info" ? (
                 <button
                   type="button"
                   onClick={() => setTreeOpen(true)}
-                  className="studio-icon-btn text-mist-500 transition-colors hover:bg-white/5 hover:text-aurora-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+                  className="studio-icon-btn text-mist-400"
                   aria-label="Onboarding tree"
                   title="Onboarding"
                 >
                   <TreeIcon className="h-5 w-5" />
                 </button>
               ) : null}
+              {props.onDeleteLead ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="studio-icon-btn text-mist-400"
+                  aria-label={`Delete ${lead.company}`}
+                >
+                  <TrashIcon className="h-5 w-5" />
+                </button>
+              ) : null}
             </div>
           </div>
+          {confirmDelete && props.onDeleteLead ? (
+            <div className="flex items-center gap-2 md:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  void props.onDeleteLead!(lead.id);
+                }}
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-rose-500 px-3 text-sm font-medium text-white"
+              >
+                Delete lead
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="inline-flex min-h-11 items-center rounded-full px-3 text-sm text-mist-300"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : null}
           <div className="min-w-0 flex-1 md:pr-2">
             {lead.detailLoaded !== true ? (
               <p className="sr-only" role="status">
@@ -1062,7 +1045,7 @@ export function LeadDrawer(props: DrawerProps) {
                   }}
                   aria-label="Company name"
                   onAnimationEnd={() => setCompanyShaking(false)}
-                  className={`min-h-11 w-full min-w-0 rounded-md py-1 font-display text-xl font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:text-2xl ${
+                  className={`min-h-11 w-full min-w-0 rounded-md py-1 font-display text-2xl font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 ${
                     companyInvalid
                       ? `bg-ink-950/40 text-mist-100 ${
                           companyShaking ? "animate-field-shake" : ""
@@ -1175,6 +1158,92 @@ export function LeadDrawer(props: DrawerProps) {
         >
           {mode === "info" ? (
             <>
+          <div className="shrink-0 px-4 pb-3 md:hidden">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              {lead.companyType?.trim() ? (
+                <span className="text-sm text-mist-400">{lead.companyType}</span>
+              ) : null}
+              <CrmStagePill stage={crmStage} />
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {(
+                [
+                  {
+                    label: "Call",
+                    icon: <PhoneIcon className="h-5 w-5" />,
+                    href: lead.phones.find((p) => p.trim())
+                      ? `tel:${lead.phones.find((p) => p.trim())}`
+                      : null,
+                  },
+                  {
+                    label: "Email",
+                    icon: <MailIcon className="h-5 w-5" />,
+                    href: lead.emails.find((e) => e.trim())
+                      ? `mailto:${lead.emails.find((e) => e.trim())}`
+                      : null,
+                  },
+                  {
+                    label: "Website",
+                    icon: <GlobeIcon className="h-5 w-5" />,
+                    href: isUsableWebsite(lead.website) ? lead.website : null,
+                    external: true,
+                  },
+                  {
+                    label: "Chat",
+                    icon: <HistoryIcon className="h-5 w-5" />,
+                    href: leadHasEmailThread(lead)
+                      ? lead.emailThreadUrl &&
+                        !isHermesConversationUrl(lead.emailThreadUrl)
+                        ? lead.emailThreadUrl
+                        : leadConversationUrl(
+                            typeof window !== "undefined"
+                              ? window.location.origin
+                              : "http://localhost:3000",
+                            lead.id,
+                            lead.boardId,
+                          )
+                      : null,
+                  },
+                ] as const
+              ).map((action) =>
+                action.href ? (
+                  <a
+                    key={action.label}
+                    href={action.href}
+                    target={"external" in action && action.external ? "_blank" : undefined}
+                    rel={"external" in action && action.external ? "noreferrer" : undefined}
+                    className="flex min-h-11 flex-col items-center gap-1 text-[12px] font-medium text-aurora-300"
+                    aria-label={action.label === "Chat" ? "Open conversation" : action.label}
+                  >
+                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-aurora-400/15">
+                      {action.icon}
+                    </span>
+                    {action.label === "Chat" ? "Conversation" : action.label}
+                  </a>
+                ) : (
+                  <button
+                    key={action.label}
+                    type="button"
+                    onClick={() =>
+                      toast(
+                        "err",
+                        action.label === "Chat"
+                          ? "No conversation yet."
+                          : `No ${action.label.toLowerCase()} on this lead.`,
+                      )
+                    }
+                    className="flex min-h-11 flex-col items-center gap-1 text-[12px] font-medium text-mist-500"
+                    aria-label={action.label === "Chat" ? "Open conversation" : action.label}
+                  >
+                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/5">
+                      {action.icon}
+                    </span>
+                    {action.label === "Chat" ? "Conversation" : action.label}
+                  </button>
+                ),
+              )}
+            </div>
+          </div>
           <div className="flex shrink-0 gap-1 border-b border-stroke px-3 py-2 sm:hidden">
             <button
               type="button"
@@ -1203,6 +1272,49 @@ export function LeadDrawer(props: DrawerProps) {
           <div className={`min-h-0 min-w-0 space-y-6 overflow-y-auto p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-6 ${mobileTab === "notes" ? "hidden sm:block" : ""}`}>
           {/* CRM Stage picker */}
           <section className="min-w-0">
+            <div className="mb-4 overflow-hidden rounded-xl bg-ink-950/45 md:hidden">
+              <button
+                type="button"
+                onClick={() => setStageSheet(true)}
+                className="flex min-h-11 w-full items-center justify-between px-4 text-left"
+              >
+                <span className="text-base text-mist-100">Stage</span>
+                <span className="text-base text-mist-400">{crmStageLabel(crmStage)}</span>
+              </button>
+              {crmStage !== "new" && crmStage !== "in_conversation" ? (
+                <button
+                  type="button"
+                  onClick={() => setMethodSheet(true)}
+                  className="flex min-h-11 w-full items-center justify-between border-t border-white/5 px-4 text-left"
+                >
+                  <span className="text-base text-mist-100">Reached via</span>
+                  <span className="max-w-[55%] truncate text-base text-mist-400">
+                    {contactMethods.length
+                      ? contactMethods
+                          .map(
+                            (m) =>
+                              CONTACT_METHODS.find((c) => c.method === m)?.label ?? m,
+                          )
+                          .join(", ")
+                      : "Choose"}
+                  </span>
+                </button>
+              ) : null}
+              {crmStage === "in_conversation" ? (
+                <button
+                  type="button"
+                  onClick={() => setStepSheet(true)}
+                  className="flex min-h-11 w-full items-center justify-between border-t border-white/5 px-4 text-left"
+                >
+                  <span className="text-base text-mist-100">Where they are</span>
+                  <span className="max-w-[55%] truncate text-base text-mist-400">
+                    {CONVERSATION_STEPS.find((s) => s.id === conversationStep)?.label ??
+                      "Choose"}
+                  </span>
+                </button>
+              ) : null}
+            </div>
+            <div className="hidden md:block">
             <SectionLabel>Sales stage</SectionLabel>
             <div className="flex min-w-0 flex-wrap gap-2">
               {CRM_STAGES.map(({ stage, label, color }) => (
@@ -1253,16 +1365,18 @@ export function LeadDrawer(props: DrawerProps) {
                 </div>
               </div>
             ) : null}
+            </div>
           </section>
 
           {/* Contact info — all fields editable */}
-          <section className="grid min-w-0 gap-2.5">
+          <section className="grid min-w-0 gap-2.5 max-md:gap-0 max-md:overflow-hidden max-md:rounded-xl max-md:bg-ink-950/45">
               <EditableInfoRow
                 icon={<GlobeIcon className="h-4 w-4" />}
                 label="Website"
                 defaultValue={lead.website ?? ""}
                 fieldKey={`${lead.id}-website-${lead.website ?? ""}`}
                 placeholder="https://…"
+                phoneEllipsis
                 trailing={
                   isUsableWebsite(lead.website) ? (
                     <a
@@ -1364,7 +1478,7 @@ export function LeadDrawer(props: DrawerProps) {
               mobileTab === "details" ? "hidden sm:flex" : ""
             }`}
           >
-            <div className="flex shrink-0 flex-col gap-2 border-b border-white/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex shrink-0 flex-col gap-2 border-b border-white/5 px-4 py-3 max-md:hidden sm:flex-row sm:items-center sm:justify-between">
               <SectionLabel className="mb-0 shrink-0">Notes</SectionLabel>
               <div className={noteActionRowClass}>
                   <button
@@ -1442,7 +1556,7 @@ export function LeadDrawer(props: DrawerProps) {
 
               {showAddNote && (
                 <div
-                  className={`space-y-2 rounded-xl border p-3 ${
+                  className={`space-y-2 rounded-xl border p-3 max-md:hidden ${
                     composerKind === "task"
                       ? "border-aurora-400/35 bg-aurora-400/10"
                       : "border-white/10 bg-ink-900/60"
@@ -1587,6 +1701,52 @@ export function LeadDrawer(props: DrawerProps) {
               )}
                 </>
               )}
+            </div>
+            <div className="shrink-0 border-t border-stroke bg-ink-900 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+              <div className="mb-2 flex gap-2 overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => openComposer("follow_up")}
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm text-mist-300"
+                >
+                  Follow up
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openComposer("task")}
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm text-mist-300"
+                >
+                  Task
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void addNote("missed")}
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm text-mist-300"
+                >
+                  Missed call
+                </button>
+              </div>
+              <div className="flex items-end gap-2">
+                <textarea
+                  value={newNoteText}
+                  onChange={(e) => setNewNoteText(e.target.value)}
+                  onFocus={() => {
+                    if (!showAddNote) setShowAddNote(true);
+                  }}
+                  rows={1}
+                  placeholder="Add note"
+                  aria-label="Add note"
+                  className="min-h-11 min-w-0 flex-1 resize-none rounded-2xl bg-ink-950/70 px-3 py-2.5 text-base text-mist-100 outline-none placeholder:text-mist-500 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+                />
+                <button
+                  type="button"
+                  onClick={() => void addNote()}
+                  disabled={!newNoteText.trim()}
+                  className="inline-flex min-h-11 items-center rounded-full bg-aurora-400 px-4 text-sm font-medium text-on-accent disabled:opacity-40"
+                >
+                  Add
+                </button>
+              </div>
             </div>
           </aside>
           </div>
@@ -1907,6 +2067,47 @@ export function LeadDrawer(props: DrawerProps) {
           )}
         </div>
         </div>
+        <MobileSheet open={stageSheet} title="Stage" onClose={() => setStageSheet(false)}>
+          {CRM_STAGES.map(({ stage, label }) => (
+            <SheetChoice
+              key={stage}
+              label={label}
+              selected={crmStage === stage}
+              onClick={() => {
+                handleStageClick(stage);
+                setStageSheet(false);
+              }}
+            />
+          ))}
+        </MobileSheet>
+        <MobileSheet open={methodSheet} title="Reached via" onClose={() => setMethodSheet(false)}>
+          {CONTACT_METHODS.map(({ method, label }) => (
+            <SheetChoice
+              key={method}
+              label={label}
+              selected={contactMethods.includes(method)}
+              onClick={() => void toggleMethod(method)}
+            />
+          ))}
+        </MobileSheet>
+        <MobileSheet open={stepSheet} title="Where they are" onClose={() => setStepSheet(false)}>
+          {CONVERSATION_STEPS.map((step) => (
+            <SheetChoice
+              key={step.id}
+              label={step.label}
+              selected={conversationStep === step.id}
+              onClick={() => {
+                setConversationStep(step.id);
+                void props.onUpdateCrm(lead.id, {
+                  crmStage: "in_conversation",
+                  conversationStep: step.id,
+                  conversationStepAt: todayIsoDate(),
+                });
+                setStepSheet(false);
+              }}
+            />
+          ))}
+        </MobileSheet>
         <button
           type="button"
           onClick={requestClose}
@@ -1991,9 +2192,9 @@ function EmailsEditor({
   }, [focusIndex, shown.length]);
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 max-w-full flex-col gap-1 max-md:border-b max-md:border-white/5 max-md:px-4 max-md:py-2.5">
       <p className="text-xs font-medium text-mist-500 md:hidden">Email</p>
-      <div className="flex items-start gap-3 text-sm text-mist-100">
+      <div className="flex min-w-0 items-start gap-3 text-sm text-mist-100">
         <span className="hidden shrink-0 py-1.5 text-mist-500 md:inline" aria-hidden>
           <MailIcon className="h-4 w-4" />
         </span>
@@ -2001,7 +2202,7 @@ function EmailsEditor({
           {shown.map((email, i) => (
             <div
               key={i}
-              className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border border-white/10 bg-ink-950/40 px-3 py-2 focus-within:border-aurora-400/50 md:min-h-0 md:px-2.5 md:py-1.5"
+              className="flex min-h-11 min-w-0 items-center gap-1.5 max-md:px-0 max-md:py-0 md:rounded-lg md:border md:border-white/10 md:bg-ink-950/40 md:px-2.5 md:py-1.5 md:focus-within:border-aurora-400/50"
             >
               <input
                 ref={(node) => {
@@ -2123,6 +2324,7 @@ function EditableInfoRow({
   onSave,
   disabled = false,
   trailing,
+  phoneEllipsis = false,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -2132,27 +2334,49 @@ function EditableInfoRow({
   onSave: (raw: string) => string | null | void;
   disabled?: boolean;
   trailing?: React.ReactNode;
+  phoneEllipsis?: boolean;
 }) {
   const draft = useDraftField(defaultValue, onSave, disabled);
   const { toast } = useToast();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [phoneEditing, setPhoneEditing] = useState(false);
   useEffect(() => {
     if (draft.warning) toast("err", draft.warning);
   }, [draft.warning, toast]);
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 max-w-full flex-col gap-1 max-md:border-b max-md:border-white/5 max-md:px-4 max-md:py-2.5">
       <p className="text-xs font-medium text-mist-500 md:hidden">{label}</p>
-      <div className="flex items-center gap-3 text-sm text-mist-100">
+      <div className="flex min-w-0 items-center gap-3 text-sm text-mist-100">
         <span className="hidden shrink-0 text-mist-500 md:inline" aria-hidden>
           {icon}
         </span>
           <div
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-white/10 bg-ink-950/40 px-3 py-2 focus-within:border-aurora-400/50 md:min-h-0 md:px-2.5 md:py-1.5"
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 overflow-hidden max-md:min-h-0 max-md:px-0 max-md:py-0 md:rounded-lg md:border md:border-white/10 md:bg-ink-950/40 md:px-2.5 md:py-1.5 md:focus-within:border-aurora-400/50"
           >
+            {phoneEllipsis && !phoneEditing ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPhoneEditing(true);
+                  window.setTimeout(() => inputRef.current?.focus(), 0);
+                }}
+                className="min-h-11 min-w-0 flex-1 overflow-hidden truncate text-left text-base text-mist-100 md:hidden"
+              >
+                {draft.value || placeholder}
+              </button>
+            ) : null}
             <input
+              ref={inputRef}
               value={draft.value}
               onChange={(e) => draft.onChange(e.target.value)}
-              onFocus={draft.onFocus}
-              onBlur={draft.onBlur}
+              onFocus={() => {
+                setPhoneEditing(true);
+                draft.onFocus();
+              }}
+              onBlur={() => {
+                setPhoneEditing(false);
+                draft.onBlur();
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") e.currentTarget.blur();
               }}
@@ -2160,7 +2384,9 @@ function EditableInfoRow({
               aria-label={label}
               aria-invalid={draft.warning ? true : undefined}
               disabled={disabled}
-              className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70 md:min-h-0 md:text-sm"
+              className={`min-h-11 min-w-0 flex-1 overflow-x-auto bg-transparent text-base text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70 md:min-h-0 md:text-sm ${
+                phoneEllipsis && !phoneEditing ? "max-md:hidden" : ""
+              }`}
             />
             {trailing}
           </div>
@@ -2193,7 +2419,7 @@ function AutoGrowAbout({
   }, [draft.value]);
 
   return (
-    <div className="flex w-full items-start gap-2 rounded-lg border border-white/10 bg-ink-950/40 px-3 py-2 focus-within:border-aurora-400/50 md:px-2.5 md:py-1.5">
+    <div className="flex w-full items-start gap-2 max-md:rounded-xl max-md:bg-ink-950/45 max-md:px-4 max-md:py-3 md:rounded-lg md:border md:border-white/10 md:bg-ink-950/40 md:px-2.5 md:py-1.5 md:focus-within:border-aurora-400/50">
       <textarea
         ref={ref}
         value={draft.value}

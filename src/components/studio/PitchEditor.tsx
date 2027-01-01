@@ -28,6 +28,7 @@ export function PitchEditor({
   compact,
   fill = false,
   disabled = false,
+  plain = false,
 }: {
   value: string;
   onChange: (html: string) => void;
@@ -39,6 +40,8 @@ export function PitchEditor({
   /** Grow to fill a flex parent (Outreach composer). */
   fill?: boolean;
   disabled?: boolean;
+  /** Phone composer: no bordered card around the body. */
+  plain?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const lastExternal = useRef<string>("");
@@ -101,9 +104,11 @@ export function PitchEditor({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border border-stroke bg-ink-900/60 focus-within:border-aurora-400/60 ${
-        fill ? "flex min-h-0 flex-1 flex-col" : ""
-      } ${disabled ? "opacity-70" : ""}`}
+      className={`overflow-hidden ${
+        plain
+          ? "bg-transparent lg:rounded-lg lg:border lg:border-stroke lg:bg-ink-900/60 lg:focus-within:border-aurora-400/60"
+          : "rounded-lg border border-stroke bg-ink-900/60 focus-within:border-aurora-400/60"
+      } ${fill ? "flex min-h-0 flex-1 flex-col" : ""} ${disabled ? "opacity-70" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-1 border-b border-white/5 px-2 py-1.5">
         <ToolbarBtn

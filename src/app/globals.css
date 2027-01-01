@@ -408,6 +408,14 @@ html[data-theme="light"] {
     border: 1px solid var(--border-subtle);
     background-color: var(--ink-900);
   }
+  @media (max-width: 1023px) {
+    .studio-surface.studio-surface-phone-plain {
+      border: 0;
+      background: transparent;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
 
   .btn-primary,
   .btn-secondary,
@@ -480,6 +488,27 @@ html[data-theme="light"] {
 
   .studio-tabbar {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .studio-root:has([data-phone-large-title]) .studio-phone-title > span:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .studio-root:has([data-phone-large-title]) .studio-phone-title {
+    flex: 0 0 auto;
+  }
+  .studio-root:has([data-phone-large-title]) .studio-phone-board {
+    margin-right: auto;
+  }
+
+  /* Next.js dev badge sits on the phone UI. Keep it out of the studio. */
+  nextjs-portal,
+  [data-nextjs-dev-overlay],
+  [data-next-badge-root] {
+    display: none !important;
   }
 
   /* Full-screen lead sheet covers the phone header, so a top toast would hide the name. */

@@ -346,11 +346,11 @@ function DashboardLoaded({
         />
       </div>
 
-      <div className="studio-surface min-w-0 p-4 sm:p-6">
-        <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
+      <div className="studio-surface min-w-0 p-4 max-lg:rounded-xl max-lg:p-0 sm:p-6">
+        <h2 className="px-4 pt-3 font-display text-lg font-semibold tracking-tight text-mist-100 lg:px-0 lg:pt-0">
           Conversion funnel
         </h2>
-        <ol className="mt-4 grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <ol className="mt-2 divide-y divide-stroke lg:mt-4 lg:grid lg:min-w-0 lg:grid-cols-6 lg:gap-3 lg:divide-y-0">
           {(
             [
               ["Imported", data.funnel?.imported ?? data.totalLeads],
@@ -361,9 +361,9 @@ function DashboardLoaded({
               ["Closed", data.funnel?.closed ?? data.byCrmStage.closed ?? 0],
             ] as const
           ).map(([label, value]) => (
-            <li key={label} className="min-w-0 rounded-lg border border-stroke bg-ink-950/40 px-3 py-3">
+            <li key={label} className="flex min-h-11 min-w-0 items-center justify-between px-4 py-2 lg:block lg:rounded-lg lg:border lg:border-stroke lg:bg-ink-950/40 lg:px-3 lg:py-3">
               <p className="kicker truncate">{label}</p>
-              <p className="mt-1 font-display text-2xl font-semibold tabular-nums tracking-tight text-mist-100">
+              <p className="font-display text-lg font-semibold tabular-nums tracking-tight text-mist-100 lg:mt-1 lg:text-2xl">
                 {value}
               </p>
             </li>

@@ -113,21 +113,20 @@ token becomes the page color in light mode).
   Add collaborator / Create board / Add lead / Export Excel sit on the title
   row (desktop) or a `self-start` phone action — not a second toolbar that
   justify-betweens against an empty count.
-- **Phone Leads toolbar:** one row — count, Filters, layout+stage menu, Export, Add.
-  Interest sort/opens/clicks open under that row. Search is the top-bar icon
-  and takes the header while it is open. Import stays on Search. Do not stack
-  those actions as full-width rows. Desktop Leads header holds Add lead and
-  Export Excel beside the title; All stages sits immediately left of Search.
+- **Phone Leads (ADR 0057):** large title, iOS search field, one filter icon
+  opening a bottom sheet (stage, sort, layout, export), native rows, swipe
+  Delete / Call / Email, Select mode, floating Add. Checkboxes only in select
+  mode. Desktop Leads header holds Add lead and Export Excel beside the title;
+  All stages sits immediately left of Search.
 - **Kanban / multi-column queues** (Pipeline, Tasks): keep columns at `lg+`.
   Below `lg`, use stage/bucket **tabs** + a single list. Outreach lists
   uncontacted ready leads in a `20.125rem` rail from `lg`. Delete leads from
   the Leads page. The composer keeps
   the remaining width. **All / Email / Phone** sit centered in the top bar at
-  `lg+`. Below `lg` a sticky pager and Queue sheet replace the rail so the
-  composer stays full height. **?** sits left and **Send and next** is
-  centered under the draft.
-  Phone Pipeline tabs wrap onto a second row so Closed / Not interested stay
-  reachable without horizontal page overflow. Swipe the list to change stage.
+  `lg+`. Below `lg` the queue is a list and a row opens the composer full
+  screen with Skip and Send. **?** stays desktop-only.
+  Phone Pipeline stage tabs stay on one scrolling row. Swipe the list to
+  change stage. Long-press opens Move to stage.
   Do not put `@dnd-kit` `useDraggable` on cards that render outside
   `DndContext`. No on-card stage `<select>`.
 - **Lead drawer:** edge-to-edge `h-dvh` sheet below `md`; centered modal at `md+`. Phone header is a clean action bar; the name sits on the next row.
@@ -160,7 +159,7 @@ Reuse these. Do not invent a second version.
 - **Stage color:** `CRM_STAGE_DOT` / `.pill-*` — new mist, contacted amber, in conversation sky, closed aurora, not interested rose. Conversation steps use amber, sky, aurora, and mist. Violet is the follow-up reminder only. Rose clock is unresponsive.
 - **Chips:** wrap on phones (`flex-wrap`, `min-h-11`, `text-sm`). Desktop may stay compact. Card titles use `MarqueeText` or `truncate`.
 - **Icon buttons:** `rounded-lg`, `min-h-11 min-w-11` on phones, `aria-label`, and `focus-visible:outline-aurora-400/70` (rose outline on delete).
-- **Lead drawer (phone):** full-screen sheet, sticky top bar with close X on the left and delete / conversation / tree on the right, company name on its own row, labels above fields.
+- **Lead drawer (phone):** full-screen sheet, close X, Contacts-style round actions, grouped fields, Stage / Reached via bottom sheets, Notes timeline with a sticky composer.
 
 ## Icons
 Dense UI (pipeline cards, drawer chips) uses inline SVGs in `src/components/icons.tsx`.
