@@ -74,10 +74,12 @@ Search  →  Enrich  →  Draft  →  Send
   Views use `?view=`:
 
   - **Dashboard** (`?view=dashboard`) — conversion funnel (Imported → With
-    email → Drafted → Sent → Replied → Closed), mailbox health, and
-    pipeline stats for the board selected in the sidebar (same 1:1 scope as
-    Settings). There is no second board dropdown on this view. Admins see the
-    **platform** dashboard (`?view=admin`) instead.
+    email → Drafted → Sent → Replied → Closed), Maileroo open/click rates
+    (Resend/SMTP show not tracked), delivered / bounced / deferred /
+    complaints / delivery rate, mailbox health, and pipeline stats for
+    the board selected in the sidebar (same 1:1 scope as Settings). There is
+    no second board dropdown on this view. Admins see the **platform**
+    dashboard (`?view=admin`) instead.
 
   - **Search** (default / no `?view=`) — always-expanded search form + CSV/Excel
     import, both spanning the studio content width. Niche is required; location is optional (type free-text or pick a
@@ -104,7 +106,10 @@ Search  →  Enrich  →  Draft  →  Send
     (a single scrolling row of tabs — no on-card stage select). Hold a card,
     then drop it on a stage or conversation-step tab to move it.
     A **Stages / In conversation** toggle beside the title switches the board
-    to in-conversation steps only. Column headers read *Pre-demo · Waiting on
+    to in-conversation steps only. On a Maileroo board with tracking on, the
+    same toggle also offers **Contacted**, which splits that stage into
+    *Sent · Opened · Clicked*. Other boards keep one Contacted column.
+    Column headers read *Pre-demo · Waiting on
     demo · Post-demo · Onboarding*; the drawer still uses the longer step names.
     Dragging to a step sets `conversationStep` and refreshes that clock.
     **Unresponsive** is not a column. Any lead except New with no open task
@@ -322,7 +327,8 @@ Search  →  Enrich  →  Draft  →  Send
   the `Authorization: Bearer <your-api-key>` header. MCP can list boards,
   edit every studio lead field (stage, substage, About, contact methods,
   tags, next action, country, source, owner, email-thread URL / last email),
-  save drafts, and run the email finder. `get_lead_schema` lists allowed
+  save drafts, and run the email finder. Hermes fills the email-thread
+  fields from sends and webhooks; an MCP value wins until the next email event. `get_lead_schema` lists allowed
   values. `find_duplicate_leads` is read-only. `create_lead`,
   `bulk_create_leads`, and `update_lead` return `duplicateWarnings`.
   Sending one lead or a

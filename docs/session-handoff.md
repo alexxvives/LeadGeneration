@@ -9,32 +9,32 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2027-01-01 (Europe/Madrid)
+## ⏱️ Status — updated 2027-01-01 (UTC)
 
-**Feature:** PR #14 review fixes on `cursor/pipeline-zoom-dupes-search-dnd-3d6a`.
-PR stays open, not merged.
+**Feature:** Maileroo tracking plus Contacted substages.
+Branch `cursor/maileroo-open-tracking-84ce`, rebased onto master `045a856`
+(PR #14). PR [#15](https://github.com/alexxvives/LeadGeneration/pull/15)
+stays open. Do not merge until Alex reviews.
 
-- Column zoom is a header click (~25% wider). Headers stay readable; the board
-  scrolls sideways. Conversation columns read Pre-demo / Post-demo.
-- Pipeline cards put the country flag inline after the title. Under the title,
-  the business-type chip is on the left and the days counter is on the right.
-  Days are days since the last inbound reply. With no reply the counter uses
-  the first outreach send, then the created date. It turns red after 10 days.
-- The amber “Contacted with no contact method” border and title dot are gone.
-  The rose unresponsive clock is also off the pipeline card. A rose dot means
-  an unseen note for this user (`lead_note_seen`). New MCP journal notes are
-  prefixed `AI:` and authored as `AI (<API key name>)`.
-- Search dropdown is wider, wraps long names, and drops stale hits while a new
-  query loads.
-- Leads table Type and Location columns no longer overlap.
-- Add lead opens a draft form. Save creates the lead; Cancel discards it.
-- `/app?view=pipeline&board=<id>` opens Pipeline even when the first-visit tour
-  would otherwise rewrite the URL.
+- Outreach is back to the previous queue. Phone stays on the rows. Leads
+  filters and MCP `list_leads` (`min_opens`, `min_clicks`, `real_opens_only`,
+  `sort`) stay.
+- Lead drawer no longer shows Source, Owner, Last email date, Last email
+  summary, From, Country, Tags, or the thread-link override. The website
+  open control is an icon inside the website field. **Open conversation**
+  is a header mail icon, shown only when a thread exists. Close is a round
+  button on the popup corner. DB columns and MCP fields are unchanged.
+- Maileroo boards with tracking on get a **Contacted** pipeline focus:
+  Sent, Opened, Clicked. Other boards keep one Contacted column.
+- A real open moves Sent → Opened. A click moves to Clicked. Automatic
+  opens do not. Steps never move backwards. Backfill fills only a null step.
+- Migration **0054**. Runtime `ensureWave3Schema` adds `contacted_step` if
+  D1 lags. The backfill runs on the first request after deploy and has not
+  been run against production. A workspace with no tracking board yet is
+  left unmarked so enabling tracking later still backfills.
 
-**Previously shipped:** MCP lead fields, email-thread metadata, pipeline card
-tags (PR #13, master `4bccf0a`). Production Worker version
-`f3014d30-1983-493b-95c5-0564f60d5222` finished 2026-12-31 12:39 UTC. `/app`
-still requires sign-in, so live pipeline tags were not clicked in this session.
+**Previously shipped:** Pipeline zoom, duplicate warnings, ranked search, and
+mobile drag (PR #14, master `045a856`).
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

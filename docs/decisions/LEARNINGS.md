@@ -4,6 +4,25 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Lead drawer email row was taller because of min-h-11
+- Other drawer fields use `px-2.5 py-1.5` and no minimum height. The email
+  row and the old “Add another email” row also set `min-h-11` (44px), so
+  those boxes rendered taller than Website, Phone, and Location.
+- The email row now uses the same padding as the other fields. The add
+  control is a plus button on the right of the email field.
+
+### 2027-01-01 — Contacted substages only on Maileroo boards with tracking on
+- Resend and SMTP boards keep one Contacted column. A tracking board uses
+  the same Stages / In conversation toggle, plus Contacted, to show Sent,
+  Opened, and Clicked.
+- Backfill writes `contacted_step` only when it is null. A later manual drag
+  is not recomputed from old opens on the next request.
+
+### 2027-01-01 — Demo `.example.com` addresses fail send hygiene
+- `parseRecipientEmail` rejects `example.com` via `JUNK_EMAIL_HINTS`. Seeded
+  demo leads can show the real-address error even when the address looks
+  well formed. That check is intentional for live sends.
+
 ### 2027-01-01 — Pipeline card days are days since the last reply
 - The rose clock on the card’s top right was the unresponsive marker: no
   note, call, send, or task in 14 days. It is removed from pipeline cards.
@@ -46,6 +65,23 @@ Append dated entries. Newest at top. Keep each entry short and factual.
   hidden layout’s droppables made stage and conversation-step drops work.
 - Ranked search must add a field boost only when that field actually matched.
   Adding the boost to a zero score made every lead a hit.
+
+### 2027-01-01 — Signature UTMs, automatic opens, Postmaster
+- Pitch HTML sanitizer strips `<a>` and hrefs. Per-lead UTM links must be
+  applied after `toEmailHtmlDocument`, not stored on the draft.
+- Apple owns `17.0.0.0/8`. Combined with `GoogleImageProxy` and a 10s
+  prefetch window, missing IP/UA stays a real open.
+- Google Postmaster verification for `itsrelify.com` is a DNS TXT
+  `google-site-verification=…` copied from postmaster.google.com.
+
+### 2027-01-01 — Relify stays at `sent` because Maileroo webhooks 503
+- Live `POST /api/webhooks/maileroo` returns 503
+  `MAILEROO_WEBHOOK_SECRET is required`. All 59 Relify sends are still
+  `deliveryStatus: sent`; Relify has no bounce/reply rows. LUMIA/AKADEMO
+  (Resend) do record bounces.
+- Maileroo signs webhooks with HMAC `x-maileroo-signature`, not
+  `x-maileroo-secret`. The send API tracking flag is the boolean `tracking`.
+- Open rate uses delivered when any delivery webhook exists, otherwise sent.
 
 ### 2026-12-31 — MCP lead writes must go through updateLeadCrm
 - `create_lead` / `update_lead` used to drop About, substages, and contact

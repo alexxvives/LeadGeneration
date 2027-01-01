@@ -18,6 +18,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useToast } from "@/components/ui/Toaster";
 import type { CrmStage, LeadWithOutreach } from "@/lib/types";
 import {
   cityKey,
@@ -170,6 +171,7 @@ export function LeadMap({
 
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
   const [pins, setPins] = useState<Pin[]>([]);
   const [remaining, setRemaining] = useState(0);
   const [loadingPins, setLoadingPins] = useState(true);
@@ -264,11 +266,12 @@ export function LeadMap({
         refining: streetPending.size > 0,
         streetPending,
       });
-      setError(
+      const mapMessage =
         immediate.pins.length === 0 && immediate.remaining === mapLeads.length
           ? "Couldn't place leads on the map. Add addresses on leads, or wait for scraped locations."
-          : null,
-      );
+          : null;
+      setError(mapMessage);
+      if (mapMessage) toast("err", mapMessage);
       setLoadingPins(false);
 
       const toResolve = [...cities].slice(0, MAX_CITY_GEOCODES);
@@ -374,7 +377,9 @@ export function LeadMap({
         }
       } catch (e) {
         if (!cancelled) {
-          setInitError(e instanceof Error ? e.message : "Map failed to load");
+          const message = e instanceof Error ? e.message : "Map failed to load";
+          setInitError(message);
+          toast("err", message);
           setReady(false);
         }
       }
@@ -392,7 +397,7 @@ export function LeadMap({
       markersRef.current = null;
       setReady(false);
     };
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     if (!ready || !mapRef.current || !markersRef.current) return;
@@ -466,11 +471,6 @@ export function LeadMap({
             <div className="absolute bottom-3 left-1/2 h-6 w-56 -translate-x-1/2 rounded-full border border-white/5 bg-ink-950/40 shimmer sm:w-72" />
           </div>
         ) : null}
-        {(error || initError) && (
-          <div className="absolute bottom-4 left-4 right-4 z-[500] rounded-lg border border-amber-400/40 bg-ink-900/95 px-4 py-3 text-sm text-mist-100 shadow-lg backdrop-blur">
-            {initError ?? error}
-          </div>
-        )}
         {ready && !error && !initError && (pins.length > 0 || remaining > 0) && (
           <div
             className="pointer-events-none absolute right-4 top-4 z-[500] max-w-[min(100%-2rem,20rem)] rounded-full border border-white/10 bg-ink-900/90 px-3 py-1.5 text-xs text-mist-300 shadow backdrop-blur"

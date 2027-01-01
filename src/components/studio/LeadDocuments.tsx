@@ -8,6 +8,7 @@ import {
   LEAD_DOCUMENT_ACCEPT,
 } from "@/lib/lead-documents";
 import { FileIcon, TrashIcon } from "@/components/icons";
+import { useToast } from "@/components/ui/Toaster";
 
 export function LeadDocuments({
   leadId,
@@ -20,6 +21,10 @@ export function LeadDocuments({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
+  useEffect(() => {
+    if (error) toast("err", error);
+  }, [error, toast]);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -128,9 +133,6 @@ export function LeadDocuments({
             </span>
           </button>
         </div>
-      {error ? (
-        <p className="mt-2 text-xs text-rose-300">{error}</p>
-      ) : null}
       {loading ? (
         <p className="mt-2 text-xs text-mist-500">Loading documents…</p>
       ) : docs.length === 0 ? (

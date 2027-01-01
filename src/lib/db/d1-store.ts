@@ -129,6 +129,10 @@ type BoardRow = {
   outreach_profile_id: string | null;
   /** Migration 0030 — per-board verify-before-send. */
   email_verify_enabled: number | null;
+  /** Migration 0053 — Maileroo open/click tracking. */
+  open_tracking_enabled?: number | null;
+  signature_website_url?: string | null;
+  signature_utm_enabled?: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -198,6 +202,7 @@ type LeadRow = {
   demo_done: number | boolean | string | null;
   conversation_step: string | null;
   conversation_step_at: string | null;
+  contacted_step?: string | null;
   created_at: string;
 };
 
@@ -310,6 +315,7 @@ const CARD_LEAD_SELECT = `l.id, l.workspace_id, l.run_id, l.board_id, l.company,
          l.status, l.crm_stage, l.contact_method, l.contacted_by_user_id,
          l.contacted_by_name, l.created_at, l.custom_fields, l.follow_ups,
          l.waiting_on_us, l.demo_done, l.conversation_step, l.conversation_step_at,
+         l.contacted_step,
          l.version, l.updated_by_name, l.lead_tree`;
 
 type OutreachRow = {
@@ -331,6 +337,20 @@ type OutreachRow = {
   in_reply_to?: string | null;
   references_header?: string | null;
   message_id?: string | null;
+  first_opened_at?: string | null;
+  open_count?: number | null;
+  first_clicked_at?: string | null;
+  click_count?: number | null;
+  last_opened_at?: string | null;
+  real_open_count?: number | null;
+  last_open_ip?: string | null;
+  last_open_user_agent?: string | null;
+  last_open_automatic?: number | null;
+  delivered_at?: string | null;
+  bounce_reason?: string | null;
+  deferred_at?: string | null;
+  deferred_reason?: string | null;
+  complained_at?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -471,6 +491,9 @@ function rowToBoard(r: BoardRow): Board {
     isDefault: !!r.is_default,
     outreachProfileId: r.outreach_profile_id ?? null,
     emailVerifyEnabled: !isSqliteOff(r.email_verify_enabled),
+    openTrackingEnabled: !isSqliteOff(r.open_tracking_enabled),
+    signatureWebsiteUrl: r.signature_website_url?.trim() || null,
+    signatureUtmEnabled: isSqliteOn(r.signature_utm_enabled),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -630,6 +653,12 @@ function rowToLead(r: LeadRow): Lead {
     demoDone: isSqliteOn(r.demo_done),
     conversationStep: normalizeConversationStep(r.conversation_step),
     conversationStepAt: r.conversation_step_at?.slice(0, 10) || null,
+    contactedStep:
+      r.contacted_step === "sent" ||
+      r.contacted_step === "opened" ||
+      r.contacted_step === "clicked"
+        ? r.contacted_step
+        : null,
     createdAt: r.created_at,
     version: r.version ?? 0,
     updatedByName: r.updated_by_name ?? null,
@@ -672,6 +701,23 @@ function rowToOutreach(r: OutreachRow): Outreach {
     inReplyTo: r.in_reply_to ?? null,
     referencesHeader: r.references_header ?? null,
     messageId: r.message_id ?? null,
+    firstOpenedAt: r.first_opened_at ?? null,
+    openCount: Number(r.open_count ?? 0) || 0,
+    firstClickedAt: r.first_clicked_at ?? null,
+    clickCount: Number(r.click_count ?? 0) || 0,
+    lastOpenedAt: r.last_opened_at ?? null,
+    realOpenCount: Number(r.real_open_count ?? 0) || 0,
+    lastOpenIp: r.last_open_ip ?? null,
+    lastOpenUserAgent: r.last_open_user_agent ?? null,
+    lastOpenAutomatic:
+      r.last_open_automatic == null
+        ? null
+        : !isSqliteOff(r.last_open_automatic),
+    deliveredAt: r.delivered_at ?? null,
+    bounceReason: r.bounce_reason ?? null,
+    deferredAt: r.deferred_at ?? null,
+    deferredReason: r.deferred_reason ?? null,
+    complainedAt: r.complained_at ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -944,8 +990,8 @@ export class D1Store implements LeadRepository {
   async createBoard(board: Board): Promise<Board> {
     await this.db
       .prepare(
-        `INSERT INTO boards (id, workspace_id, name, is_default, outreach_profile_id, email_verify_enabled, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO boards (id, workspace_id, name, is_default, outreach_profile_id, email_verify_enabled, open_tracking_enabled, signature_website_url, signature_utm_enabled, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         board.id,
@@ -954,6 +1000,9 @@ export class D1Store implements LeadRepository {
         board.isDefault ? 1 : 0,
         board.outreachProfileId ?? null,
         board.emailVerifyEnabled === false ? 0 : 1,
+        board.openTrackingEnabled === false ? 0 : 1,
+        board.signatureWebsiteUrl ?? null,
+        board.signatureUtmEnabled === true ? 1 : 0,
         board.createdAt,
         board.updatedAt,
       )
@@ -970,6 +1019,15 @@ export class D1Store implements LeadRepository {
     }
     if ("emailVerifyEnabled" in patch) {
       row.email_verify_enabled = patch.emailVerifyEnabled === false ? 0 : 1;
+    }
+    if ("openTrackingEnabled" in patch) {
+      row.open_tracking_enabled = patch.openTrackingEnabled === false ? 0 : 1;
+    }
+    if ("signatureWebsiteUrl" in patch) {
+      row.signature_website_url = patch.signatureWebsiteUrl ?? null;
+    }
+    if ("signatureUtmEnabled" in patch) {
+      row.signature_utm_enabled = patch.signatureUtmEnabled === true ? 1 : 0;
     }
     if ("updatedAt" in patch) row.updated_at = patch.updatedAt;
     if (Object.keys(row).length === 0) return this.getBoard(id);
@@ -1674,6 +1732,9 @@ export class D1Store implements LeadRepository {
     if ("conversationStepAt" in patch) {
       row.conversation_step_at = patch.conversationStepAt ?? null;
     }
+    if ("contactedStep" in patch) {
+      row.contacted_step = patch.contactedStep ?? null;
+    }
     if ("createdAt" in patch) row.created_at = patch.createdAt;
     return row;
   }
@@ -2361,8 +2422,9 @@ export class D1Store implements LeadRepository {
          (id, workspace_id, lead_id, run_id, to_email, subject, body, status,
           delivery_status, sent_at, error, created_at, updated_at,
           mailbox_id, mailbox_email, scheduled_for, sequence_step,
-          in_reply_to, references_header, message_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          in_reply_to, references_header, message_id,
+          first_opened_at, open_count, first_clicked_at, click_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            lead_id          = excluded.lead_id,
            run_id           = excluded.run_id,
@@ -2380,6 +2442,10 @@ export class D1Store implements LeadRepository {
            in_reply_to      = excluded.in_reply_to,
            references_header = excluded.references_header,
            message_id       = excluded.message_id,
+           first_opened_at  = excluded.first_opened_at,
+           open_count       = excluded.open_count,
+           first_clicked_at = excluded.first_clicked_at,
+           click_count      = excluded.click_count,
            updated_at       = excluded.updated_at`,
       )
       .bind(
@@ -2403,6 +2469,10 @@ export class D1Store implements LeadRepository {
         outreach.inReplyTo ?? null,
         outreach.referencesHeader ?? null,
         outreach.messageId ?? null,
+        outreach.firstOpenedAt ?? null,
+        outreach.openCount ?? 0,
+        outreach.firstClickedAt ?? null,
+        outreach.clickCount ?? 0,
       )
       .run();
     return outreach;
@@ -2431,6 +2501,29 @@ export class D1Store implements LeadRepository {
       row.references_header = patch.referencesHeader ?? null;
     }
     if ("messageId" in patch) row.message_id = patch.messageId ?? null;
+    if ("firstOpenedAt" in patch) row.first_opened_at = patch.firstOpenedAt ?? null;
+    if ("openCount" in patch) row.open_count = patch.openCount ?? 0;
+    if ("firstClickedAt" in patch) {
+      row.first_clicked_at = patch.firstClickedAt ?? null;
+    }
+    if ("clickCount" in patch) row.click_count = patch.clickCount ?? 0;
+    if ("lastOpenedAt" in patch) row.last_opened_at = patch.lastOpenedAt ?? null;
+    if ("realOpenCount" in patch) row.real_open_count = patch.realOpenCount ?? 0;
+    if ("lastOpenIp" in patch) row.last_open_ip = patch.lastOpenIp ?? null;
+    if ("lastOpenUserAgent" in patch) {
+      row.last_open_user_agent = patch.lastOpenUserAgent ?? null;
+    }
+    if ("lastOpenAutomatic" in patch) {
+      row.last_open_automatic =
+        patch.lastOpenAutomatic == null ? null : patch.lastOpenAutomatic ? 1 : 0;
+    }
+    if ("deliveredAt" in patch) row.delivered_at = patch.deliveredAt ?? null;
+    if ("bounceReason" in patch) row.bounce_reason = patch.bounceReason ?? null;
+    if ("deferredAt" in patch) row.deferred_at = patch.deferredAt ?? null;
+    if ("deferredReason" in patch) {
+      row.deferred_reason = patch.deferredReason ?? null;
+    }
+    if ("complainedAt" in patch) row.complained_at = patch.complainedAt ?? null;
     if ("createdAt" in patch) row.created_at = patch.createdAt;
     if ("updatedAt" in patch) row.updated_at = patch.updatedAt;
 
@@ -2660,6 +2753,9 @@ export class D1Store implements LeadRepository {
     const cols = opts?.omitBody
       ? `id, workspace_id, lead_id, run_id, to_email, subject, '' AS body,
          status, delivery_status, sent_at,
+         first_opened_at, open_count, first_clicked_at, click_count,
+         last_opened_at, real_open_count, last_open_automatic,
+         bounce_reason, deferred_at, complained_at, delivered_at,
          CASE WHEN status = 'failed' THEN error ELSE NULL END AS error,
          created_at, updated_at`
       : "*";
@@ -2746,6 +2842,57 @@ export class D1Store implements LeadRepository {
       leadEmailsInclude(r.lead_emails, needle),
     );
     return match ? rowToOutreach(match) : null;
+  }
+
+  async findOutreachByMessageId(
+    messageId: string,
+    workspaceId?: string,
+  ): Promise<Outreach | null> {
+    const needle = messageId.trim();
+    if (!needle) return null;
+    const row = workspaceId
+      ? await this.db
+          .prepare(
+            `SELECT * FROM outreach
+             WHERE workspace_id = ? AND message_id = ?
+             ORDER BY sent_at DESC
+             LIMIT 1`,
+          )
+          .bind(workspaceId, needle)
+          .first<OutreachRow>()
+      : await this.db
+          .prepare(
+            `SELECT * FROM outreach
+             WHERE message_id = ?
+             ORDER BY sent_at DESC
+             LIMIT 1`,
+          )
+          .bind(needle)
+          .first<OutreachRow>();
+    return row ? rowToOutreach(row) : null;
+  }
+
+  async claimWebhookEvent(
+    eventId: string,
+    outreachId: string,
+    eventType: string,
+    receivedAt: string,
+  ): Promise<boolean> {
+    const id = eventId.trim();
+    if (!id) return true;
+    try {
+      const result = await this.db
+        .prepare(
+          `INSERT INTO outreach_webhook_events
+             (event_id, outreach_id, event_type, received_at)
+           VALUES (?, ?, ?, ?)`,
+        )
+        .bind(id, outreachId, eventType, receivedAt)
+        .run();
+      return (result.meta?.changes ?? 1) > 0;
+    } catch {
+      return false;
+    }
   }
 
   async countRecentSendActivity(

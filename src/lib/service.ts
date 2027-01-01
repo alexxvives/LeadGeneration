@@ -39,6 +39,21 @@ import {
 } from "@/lib/sender-profile";
 import { sendEmail, sendViaMailbox } from "@/lib/email/sender";
 import {
+  computeEngagementStats,
+  outreachTracksOpens,
+} from "@/lib/outreach/engagement";
+import { computeDeliverabilityStats } from "@/lib/outreach/deliverability";
+import { classifyOpen } from "@/lib/email/open-heuristic";
+import {
+  emailThreadPatchForEvent,
+  type EmailThreadEventKind,
+} from "@/lib/email-thread";
+import {
+  boardCampaignSlug,
+  normalizeWebsiteUrl,
+} from "@/lib/outreach/signature-utm";
+import type { MailerooMappedEvent } from "@/lib/email/maileroo-webhook";
+import {
   recordMailboxSendResult,
   reserveMailboxForSend,
   sendProfileFor,
@@ -170,6 +185,11 @@ import {
   withAiNotePrefix,
 } from "@/lib/note-seen";
 import { conversationStepPatch } from "@/lib/conversation-steps";
+import {
+  advanceContactedStep,
+  boardUsesContactedSubstages,
+  contactedStepFromOutreach,
+} from "@/lib/contacted-steps";
 import { CREATED_BY_FIELD, preserveCreatorStamp } from "@/lib/lead-ownership";
 import {
   appendJournalTaskLine,
@@ -373,6 +393,7 @@ function summarizeBoard(
   access: BoardMemberRole,
   shared: boolean,
   foreignLock: BoardLock | null,
+  openTrackingAvailable: boolean,
 ): BoardSummary {
   return {
     ...b,
@@ -383,6 +404,7 @@ function summarizeBoard(
     access,
     shared,
     lock: foreignLock,
+    openTrackingAvailable,
   };
 }
 
@@ -422,11 +444,16 @@ export async function listBoardSummaries(ctx: Ctx): Promise<BoardSummary[]> {
   const locks = await ctx.db.listBoardLocks(boards.map((b) => b.id));
   const lockByBoard = new Map(locks.map((l) => [l.boardId, l]));
   const emptyCounts = { total: 0, contacted: 0, sent: 0, closed: 0 };
+  const ws = await ctx.db.getWorkspace(ctx.workspaceId);
   const summaries: BoardSummary[] = [];
   for (const b of boards) {
     const lock = lockByBoard.get(b.id) ?? null;
     const foreignLock =
       lock && ctx.userId && lock.userId !== ctx.userId ? lock : null;
+    const provider = ws
+      ? resolveProfileSendSettings(ws, b.outreachProfileId).settings
+          .easyEmailProvider
+      : null;
     summaries.push(
       summarizeBoard(
         b,
@@ -434,6 +461,7 @@ export async function listBoardSummaries(ctx: Ctx): Promise<BoardSummary[]> {
         "owner",
         false,
         foreignLock,
+        outreachTracksOpens(provider),
       ),
     );
   }
@@ -450,6 +478,11 @@ export async function listBoardSummaries(ctx: Ctx): Promise<BoardSummary[]> {
       const lock = sharedLockByBoard.get(id) ?? null;
       const foreignLock =
         lock && ctx.userId && lock.userId !== ctx.userId ? lock : null;
+      const ownerWs = await access.db.getWorkspace(access.board.workspaceId);
+      const sharedProvider = ownerWs
+        ? resolveProfileSendSettings(ownerWs, access.board.outreachProfileId)
+            .settings.easyEmailProvider
+        : null;
       summaries.push(
         summarizeBoard(
           access.board,
@@ -457,6 +490,7 @@ export async function listBoardSummaries(ctx: Ctx): Promise<BoardSummary[]> {
           access.access,
           true,
           foreignLock,
+          outreachTracksOpens(sharedProvider),
         ),
       );
     }
@@ -494,6 +528,9 @@ export async function createBoard(
     outreachProfileId: outreachProfileId ?? null,
     // Inherit workspace default so Settings → new board stays consistent.
     emailVerifyEnabled: ws?.emailVerifyEnabled !== false,
+    openTrackingEnabled: true,
+    signatureWebsiteUrl: null,
+    signatureUtmEnabled: false,
     createdAt: now,
     updatedAt: now,
   });
@@ -506,6 +543,9 @@ export async function updateBoard(
     name?: string;
     outreachProfileId?: string | null;
     emailVerifyEnabled?: boolean;
+    openTrackingEnabled?: boolean;
+    signatureWebsiteUrl?: string | null;
+    signatureUtmEnabled?: boolean;
   },
 ): Promise<Board> {
   const access = await resolveBoardAccess(ctx, id);
@@ -532,6 +572,19 @@ export async function updateBoard(
   }
   if (patch.emailVerifyEnabled !== undefined) {
     next.emailVerifyEnabled = patch.emailVerifyEnabled;
+  }
+  if (patch.openTrackingEnabled !== undefined) {
+    next.openTrackingEnabled = patch.openTrackingEnabled;
+  }
+  if (patch.signatureWebsiteUrl !== undefined) {
+    const raw = patch.signatureWebsiteUrl?.trim() || "";
+    next.signatureWebsiteUrl = raw ? normalizeWebsiteUrl(raw) : null;
+    if (raw && !next.signatureWebsiteUrl) {
+      throw new Error("Signature website must be an http(s) URL");
+    }
+  }
+  if (patch.signatureUtmEnabled !== undefined) {
+    next.signatureUtmEnabled = patch.signatureUtmEnabled;
   }
   const updated = await access.db.updateBoard(id, next);
   if (!updated) throw new NotFoundError("Board not found");
@@ -1079,6 +1132,7 @@ export async function createAndRunSearch(
         demoDone: false,
         conversationStep: null,
         conversationStepAt: null,
+        contactedStep: null,
         createdAt: nowIso(),
       }));
       await db.createLeads(leads);
@@ -1512,6 +1566,9 @@ export async function getDashboardStats(
     byCrmStage[stage] = (byCrmStage[stage] ?? 0) + n;
   }
 
+  const engagement = await boardEngagementStats(ctx, active);
+  const deliverability = await boardDeliverabilityStats(ctx, active);
+
   return {
     totalLeads: leadSummary.total,
     byCrmStage,
@@ -1524,6 +1581,12 @@ export async function getDashboardStats(
     activeBoardId: active,
     funnel,
     mailboxHealth,
+    ...engagement,
+    delivered: deliverability.delivered,
+    bounced: deliverability.bounced,
+    deferred: deliverability.deferred,
+    complained: deliverability.complained,
+    deliveryRate: deliverability.deliveryRate,
   };
 }
 
@@ -2281,6 +2344,7 @@ async function sendClaimedOutreach(
     to: toEmail,
     subject: outreach.subject,
     body: cleanBody,
+    signatureUtm: await boardSignatureUtm(db, leadForProfile),
     tags: [
       { name: "hermes_ws", value: ctx.workspaceId.slice(0, 256) },
       { name: "hermes_outreach", value: outreachId.slice(0, 256) },
@@ -2288,6 +2352,7 @@ async function sendClaimedOutreach(
       { name: "leadify_ws", value: ctx.workspaceId.slice(0, 256) },
       { name: "leadify_outreach", value: outreachId.slice(0, 256) },
     ],
+    tracking: await boardOpenTrackingEnabled(db, leadForProfile),
     headers: {
       ...(outreach.inReplyTo
         ? { "In-Reply-To": outreach.inReplyTo }
@@ -2421,18 +2486,31 @@ async function sendClaimedOutreach(
         ctx.userName?.trim() ||
         ctx.userEmail?.trim() ||
         null;
+      const sentAtIso = nowIso();
       Object.assign(
         crmPatch,
         crmFieldsAfterEmailSent(lead, {
           toEmail,
           subject: outreach.subject,
-          sentAtIso: nowIso(),
+          sentAtIso,
           actorName: actor,
         }),
+      );
+      Object.assign(
+        crmPatch,
+        emailThreadPatchForEvent(lead, {
+          kind: "sent",
+          at: sentAtIso,
+          detail: outreach.subject,
+          appUrl: env.appUrl(),
+        }) ?? {},
       );
       if (attr) Object.assign(crmPatch, attr);
     }
     await db.updateLead(outreach.leadId, crmPatch);
+    await advanceLeadContactedStep(ctx, outreach.leadId, "sent").catch((err) =>
+      console.error("[contacted-step] send advance failed", err),
+    );
     if (!skipMonthlySendMeter(poolMailbox?.mailbox)) {
       await db.incrementWorkspaceUsage(ctx.workspaceId, { sends: 1 });
     }
@@ -2653,9 +2731,12 @@ function companyKey(name: string | null | undefined): string | null {
 function deliveryRank(s: DeliveryStatus): number {
   switch (s) {
     case "replied":
-      return 3;
+      return 4;
     case "bounced":
+      return 3;
+    case "delivered":
       return 2;
+    case "deferred":
     case "sent":
       return 1;
     default:
@@ -2691,6 +2772,7 @@ export async function setOutreachDeliveryStatus(
   ctx: Ctx,
   outreachId: string,
   deliveryStatus: DeliveryStatus,
+  opts?: { reason?: string | null; at?: string },
 ): Promise<Outreach | null> {
   const existing = await ctx.db.getOutreach(outreachId);
   if (!existing) return null;
@@ -2700,10 +2782,25 @@ export async function setOutreachDeliveryStatus(
     return existing;
   }
 
+  const at = opts?.at ?? nowIso();
+  const reason = opts?.reason?.trim() || null;
   const outreachPatch: Partial<Outreach> = {};
   if (deliveryStatus !== prev) {
     outreachPatch.deliveryStatus = deliveryStatus;
-    outreachPatch.updatedAt = nowIso();
+    outreachPatch.updatedAt = at;
+  }
+  if (deliveryStatus === "delivered" && !existing.deliveredAt) {
+    outreachPatch.deliveredAt = at;
+    outreachPatch.updatedAt = at;
+  }
+  if (deliveryStatus === "deferred") {
+    outreachPatch.deferredAt = at;
+    if (reason) outreachPatch.deferredReason = reason;
+    outreachPatch.updatedAt = at;
+  }
+  if (deliveryStatus === "bounced" && reason) {
+    outreachPatch.bounceReason = reason;
+    outreachPatch.updatedAt = at;
   }
 
   // Bounce: address never landed — drop it, undo Contacted. Not a follow-up.
@@ -2798,7 +2895,330 @@ export async function setOutreachDeliveryStatus(
     await cancelFollowUpSequence(ctx, outreach.leadId);
   }
 
+  const threadKind = emailThreadKindFromDelivery(deliveryStatus);
+  if (threadKind && outreach) {
+    await applyLeadEmailThreadEvent(ctx, outreach.leadId, {
+      kind: threadKind,
+      at,
+      detail:
+        threadKind === "bounced"
+          ? reason
+          : threadKind === "replied"
+            ? outreach.subject
+            : threadKind === "deferred"
+              ? reason
+              : null,
+    });
+  }
+
   return outreach;
+}
+
+function emailThreadKindFromDelivery(
+  status: DeliveryStatus,
+): EmailThreadEventKind | null {
+  if (status === "replied") return "replied";
+  if (status === "bounced") return "bounced";
+  if (status === "delivered") return "delivered";
+  if (status === "deferred") return "deferred";
+  if (status === "sent") return "sent";
+  return null;
+}
+
+async function applyLeadEmailThreadEvent(
+  ctx: Ctx,
+  leadId: string,
+  event: {
+    kind: EmailThreadEventKind;
+    at: string;
+    detail?: string | null;
+  },
+): Promise<void> {
+  const lead = await ctx.db.getLead(leadId);
+  if (!lead) return;
+  const patch = emailThreadPatchForEvent(lead, {
+    ...event,
+    appUrl: env.appUrl(),
+  });
+  if (patch) await ctx.db.updateLead(leadId, patch);
+}
+
+async function boardOpenTrackingEnabled(
+  db: LeadRepository,
+  lead: Lead | null,
+): Promise<boolean> {
+  if (!lead?.boardId) return true;
+  const board =
+    (await db.getBoard(lead.boardId)) ??
+    (await db.getBoardAnywhere(lead.boardId));
+  return board?.openTrackingEnabled !== false;
+}
+
+async function boardSignatureUtm(
+  db: LeadRepository,
+  lead: Lead | null,
+): Promise<{ websiteUrl: string; campaign: string; leadId: string } | null> {
+  if (!lead?.boardId) return null;
+  const board =
+    (await db.getBoard(lead.boardId)) ??
+    (await db.getBoardAnywhere(lead.boardId));
+  if (!board?.signatureUtmEnabled) return null;
+  const websiteUrl = board.signatureWebsiteUrl?.trim();
+  if (!websiteUrl) return null;
+  return {
+    websiteUrl,
+    campaign: boardCampaignSlug(board.name, board.id),
+    leadId: lead.id,
+  };
+}
+
+async function leadBoardUsesContactedSubstages(
+  ctx: Ctx,
+  boardId: string | null,
+): Promise<boolean> {
+  if (!boardId) return false;
+  const board =
+    (await ctx.db.getBoard(boardId)) ?? (await ctx.db.getBoardAnywhere(boardId));
+  if (!board) return false;
+  const provider = await providerForBoard(ctx, boardId);
+  return boardUsesContactedSubstages({
+    openTrackingAvailable: outreachTracksOpens(provider),
+    openTrackingEnabled: board.openTrackingEnabled,
+  });
+}
+
+/** Move a contacted lead forward. Never moves backwards. No-op off tracking boards. */
+export async function advanceLeadContactedStep(
+  ctx: Ctx,
+  leadId: string,
+  next: "sent" | "opened" | "clicked",
+): Promise<void> {
+  const lead = await ctx.db.getLead(leadId);
+  if (!lead || lead.crmStage !== "contacted") return;
+  if (!(await leadBoardUsesContactedSubstages(ctx, lead.boardId))) return;
+  const advanced = advanceContactedStep(lead.contactedStep, next);
+  if (!advanced) return;
+  await ctx.db.updateLead(leadId, { contactedStep: advanced });
+}
+
+const contactedBackfillDone = new Set<string>();
+
+/**
+ * Fill empty Contacted substages from stored sends, real opens, and clicks.
+ * Idempotent: a lead that already has a step is left alone, so a manual drag wins.
+ */
+export async function backfillContactedSteps(
+  db: Ctx["db"],
+  workspaceId: string,
+): Promise<number> {
+  if (contactedBackfillDone.has(workspaceId)) return 0;
+  const ctx: Ctx = {
+    db,
+    workspaceId,
+    metered: false,
+    userId: null,
+    userEmail: null,
+    userName: null,
+    scopeToWorkspace: () => db,
+  };
+  const boards = await db.listBoards();
+  const tracking = new Set<string>();
+  for (const board of boards) {
+    if (await leadBoardUsesContactedSubstages(ctx, board.id)) tracking.add(board.id);
+  }
+  // Leave the workspace unmarked when no board tracks yet, so turning
+  // Maileroo tracking on later still fills empty contacted steps.
+  if (tracking.size === 0) return 0;
+  const leads = (await db.listLeads()).filter(
+    (lead) =>
+      lead.crmStage === "contacted" &&
+      !lead.contactedStep &&
+      lead.boardId &&
+      tracking.has(lead.boardId),
+  );
+  if (leads.length === 0) {
+    contactedBackfillDone.add(workspaceId);
+    return 0;
+  }
+  const rows = await db.listOutreachByLeadIds(leads.map((lead) => lead.id));
+  const byLead = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const list = byLead.get(row.leadId) ?? [];
+    list.push(row);
+    byLead.set(row.leadId, list);
+  }
+  let updated = 0;
+  for (const lead of leads) {
+    const step = contactedStepFromOutreach(byLead.get(lead.id) ?? []);
+    await db.updateLead(lead.id, { contactedStep: step });
+    updated += 1;
+  }
+  contactedBackfillDone.add(workspaceId);
+  return updated;
+}
+
+async function providerForBoard(
+  ctx: Ctx,
+  boardId: string | null,
+): Promise<string | null> {
+  const ws = await ctx.db.getWorkspace(ctx.workspaceId);
+  if (!ws) return null;
+  let profileId: string | null = null;
+  if (boardId) {
+    const board =
+      (await ctx.db.getBoard(boardId)) ??
+      (await ctx.db.getBoardAnywhere(boardId));
+    profileId = board?.outreachProfileId?.trim() || null;
+  }
+  const { settings } = resolveProfileSendSettings(ws, profileId);
+  return settings.easyEmailProvider;
+}
+
+export async function boardEngagementStats(
+  ctx: Ctx,
+  boardId: string | null,
+): Promise<ReturnType<typeof computeEngagementStats>> {
+  const provider = await providerForBoard(ctx, boardId);
+  const trackingAvailable = outreachTracksOpens(provider);
+  const leads = await ctx.db.listLeads(boardId ? { boardId } : undefined);
+  const rows = await ctx.db.listOutreachByLeadIds(leads.map((l) => l.id));
+  return computeEngagementStats(rows, trackingAvailable);
+}
+
+export async function boardDeliverabilityStats(
+  ctx: Ctx,
+  boardId: string | null,
+): Promise<ReturnType<typeof computeDeliverabilityStats>> {
+  const leads = await ctx.db.listLeads(boardId ? { boardId } : undefined);
+  const rows = await ctx.db.listOutreachByLeadIds(leads.map((l) => l.id));
+  return computeDeliverabilityStats(rows);
+}
+
+/**
+ * Apply one Maileroo webhook event to an outreach row.
+ * Duplicate `eventId`s are ignored so retries do not double-count opens/clicks.
+ */
+export async function applyMailerooOutreachEvent(
+  ctx: Ctx,
+  outreachId: string,
+  mapped: MailerooMappedEvent,
+  opts: {
+    eventId: string;
+    eventType: string;
+    at: string;
+    ip?: string | null;
+    userAgent?: string | null;
+    reason?: string | null;
+  },
+): Promise<{ outreach: Outreach | null; duplicate: boolean }> {
+  const existing = await ctx.db.getOutreach(outreachId);
+  if (!existing) return { outreach: null, duplicate: false };
+
+  const claimed = await ctx.db.claimWebhookEvent(
+    opts.eventId,
+    outreachId,
+    opts.eventType,
+    opts.at,
+  );
+  if (!claimed) return { outreach: existing, duplicate: true };
+
+  if (mapped.kind === "complaint") {
+    const outreach = await ctx.db.updateOutreach(outreachId, {
+      complainedAt: existing.complainedAt ?? opts.at,
+      updatedAt: opts.at,
+    });
+    if (outreach) {
+      await applyLeadEmailThreadEvent(ctx, outreach.leadId, {
+        kind: "complained",
+        at: opts.at,
+      });
+    }
+    return { outreach, duplicate: false };
+  }
+
+  if (mapped.kind === "delivery") {
+    const outreach = await setOutreachDeliveryStatus(
+      ctx,
+      outreachId,
+      mapped.delivery,
+      { reason: opts.reason, at: opts.at },
+    );
+    return { outreach, duplicate: false };
+  }
+
+  const at = opts.at;
+  const patch: Partial<Outreach> = { updatedAt: at };
+  if (mapped.kind === "open") {
+    patch.openCount = (existing.openCount ?? 0) + 1;
+    if (!existing.firstOpenedAt) patch.firstOpenedAt = at;
+    patch.lastOpenedAt = at;
+    const ip = opts.ip?.trim() || null;
+    const userAgent = opts.userAgent?.trim() || null;
+    if (ip) patch.lastOpenIp = ip;
+    if (userAgent) patch.lastOpenUserAgent = userAgent;
+    const classified = classifyOpen({
+      ip,
+      userAgent,
+      openedAt: at,
+      deliveredAt: existing.deliveredAt,
+      sentAt: existing.sentAt,
+    });
+    patch.lastOpenAutomatic = classified.automatic;
+    if (!classified.automatic) {
+      patch.realOpenCount = (existing.realOpenCount ?? 0) + 1;
+    }
+  } else {
+    patch.clickCount = (existing.clickCount ?? 0) + 1;
+    if (!existing.firstClickedAt) patch.firstClickedAt = at;
+  }
+  // An open or click means the message landed.
+  if (
+    existing.deliveryStatus === "unknown" ||
+    existing.deliveryStatus === "sent" ||
+    existing.deliveryStatus === "deferred"
+  ) {
+    patch.deliveryStatus = "delivered";
+    if (!existing.deliveredAt) patch.deliveredAt = at;
+  }
+  const outreach = await ctx.db.updateOutreach(outreachId, patch);
+  if (outreach) {
+    await applyLeadEmailThreadEvent(ctx, outreach.leadId, {
+      kind: mapped.kind === "click" ? "clicked" : "opened",
+      at,
+    });
+    if (mapped.kind === "click") {
+      await advanceLeadContactedStep(ctx, outreach.leadId, "clicked").catch(
+        (err) => console.error("[contacted-step] click advance failed", err),
+      );
+    } else if (patch.lastOpenAutomatic === false) {
+      await advanceLeadContactedStep(ctx, outreach.leadId, "opened").catch(
+        (err) => console.error("[contacted-step] open advance failed", err),
+      );
+    }
+  }
+  return { outreach, duplicate: false };
+}
+
+/** Record a spam complaint without treating it as a bounce. */
+export async function markOutreachComplaint(
+  ctx: Ctx,
+  outreachId: string,
+  at?: string,
+): Promise<Outreach | null> {
+  const existing = await ctx.db.getOutreach(outreachId);
+  if (!existing) return null;
+  const when = at ?? nowIso();
+  const updated = await ctx.db.updateOutreach(outreachId, {
+    complainedAt: existing.complainedAt ?? when,
+    updatedAt: when,
+  });
+  if (updated) {
+    await applyLeadEmailThreadEvent(ctx, updated.leadId, {
+      kind: "complained",
+      at: when,
+    });
+  }
+  return updated;
 }
 
 function resolveSendIdentity(ws: Workspace, profileId?: string | null) {
@@ -3324,6 +3744,7 @@ export async function updateLeadCrm(
     demoDone?: boolean;
     conversationStep?: ConversationStep | null;
     conversationStepAt?: string | null;
+    contactedStep?: import("@/lib/types").ContactedStep | null;
     leadTree?: string[];
     tags?: string[];
     country?: string | null;
@@ -3476,11 +3897,27 @@ async function applyLeadCrmPatch(
   }
   const stageAfter = next.crmStage ?? lead.crmStage;
   const stepAfter =
-    next.conversationStep !== undefined
-      ? next.conversationStep
-      : lead.conversationStep;
-  if (next.conversationStep !== undefined || next.crmStage !== undefined) {
+    stageAfter === "contacted"
+      ? next.contactedStep !== undefined
+        ? next.contactedStep
+        : lead.contactedStep
+      : next.conversationStep !== undefined
+        ? next.conversationStep
+        : lead.conversationStep;
+  if (
+    next.conversationStep !== undefined ||
+    next.contactedStep !== undefined ||
+    next.crmStage !== undefined
+  ) {
     assertSubstageForStage(stageAfter, stepAfter);
+  }
+  if (
+    stageAfter === "contacted" &&
+    next.contactedStep === undefined &&
+    !lead.contactedStep &&
+    (await leadBoardUsesContactedSubstages(ctx, lead.boardId))
+  ) {
+    next.contactedStep = "sent";
   }
 
   const stageAfterPreview =
@@ -3867,6 +4304,7 @@ export async function createManualLead(
     demoDone: false,
     conversationStep: null,
     conversationStepAt: null,
+    contactedStep: null,
     createdAt: nowIso(),
   };
 
@@ -4262,6 +4700,7 @@ export async function importLeads(
           demoDone: false,
           conversationStep: null,
           conversationStepAt: null,
+          contactedStep: null,
           createdAt: nowIso(),
         };
       });

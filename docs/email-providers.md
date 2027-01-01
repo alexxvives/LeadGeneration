@@ -109,6 +109,8 @@ Lodestar already helps on (5). Product work should bias toward (1)–(4).
   `lodestar_*` still matched). Bodies are sent as drafted — no STOP /
   mailing-address auto-footer.
 - `src/lib/email/maileroo.ts`: Maileroo HTTP send (`smtp.maileroo.com/api/v2`).
+  Sends `tracking` (open pixel + click wrap) from the board
+  `openTrackingEnabled` flag (default on).
 - `src/lib/email/domain-health.ts` + `POST /api/providers/resend/domain-health`:
   live SPF/DKIM rows from Resend Domains API (demo-safe when no key).
 - `src/lib/email/verify.ts`: **MyEmailVerifier only**
@@ -155,6 +157,11 @@ Lodestar already helps on (5). Product work should bias toward (1)–(4).
   tries every workspace BYO secret. `from` values like `Name <a@b.com>` are
   parsed to a bare address. Svix signatures use a constant-time compare.
   Platform fallback: `RESEND_WEBHOOK_SECRET` / `MAILEROO_WEBHOOK_SECRET`.
+  Maileroo maps `delivered` → `delivered`, `opened` / `clicked` → open/click
+  counts, `failed` / `rejected` → `bounced` (SMTP reason stored),
+  `deferred` → `deferred`, `complained` → complaint timestamp. HMAC header
+  `x-maileroo-signature`. Duplicate `event_id`s are ignored. Dashboard setup:
+  [`maileroo-open-tracking.md`](maileroo-open-tracking.md).
 - **List-Unsubscribe:** Resend, Maileroo, workspace SMTP, and mailbox-pool
   SMTP sends attach a `List-Unsubscribe` mailto header. Bodies stay natural
   (ADR 0012) — no STOP footer in the copy.

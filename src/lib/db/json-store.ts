@@ -58,6 +58,12 @@ interface DbShape {
     leadId: string;
     lastSeenAt: string;
   }>;
+  webhookEvents: Array<{
+    eventId: string;
+    outreachId: string;
+    eventType: string;
+    receivedAt: string;
+  }>;
 }
 
 function sealWorkspaceRow(w: Workspace): Workspace {
@@ -152,6 +158,12 @@ function normalizeLead(l: Lead): Lead {
       typeof raw.conversationStepAt === "string"
         ? raw.conversationStepAt.slice(0, 10)
         : null,
+    contactedStep:
+      raw.contactedStep === "sent" ||
+      raw.contactedStep === "opened" ||
+      raw.contactedStep === "clicked"
+        ? raw.contactedStep
+        : null,
     country: typeof raw.country === "string" ? raw.country : null,
     leadSource:
       raw.leadSource === "web" ||
@@ -244,6 +256,12 @@ function normalizeBoard(b: Board): Board {
     outreachProfileId:
       typeof raw.outreachProfileId === "string" ? raw.outreachProfileId : null,
     emailVerifyEnabled: raw.emailVerifyEnabled === false ? false : true,
+    openTrackingEnabled: raw.openTrackingEnabled === false ? false : true,
+    signatureWebsiteUrl:
+      typeof raw.signatureWebsiteUrl === "string" && raw.signatureWebsiteUrl.trim()
+        ? raw.signatureWebsiteUrl.trim()
+        : null,
+    signatureUtmEnabled: raw.signatureUtmEnabled === true,
   };
 }
 
@@ -252,6 +270,32 @@ function normalizeOutreach(o: Outreach): Outreach {
   return {
     ...o,
     deliveryStatus: (raw.deliveryStatus as Outreach["deliveryStatus"] | undefined) ?? "unknown",
+    firstOpenedAt:
+      typeof raw.firstOpenedAt === "string" ? raw.firstOpenedAt : null,
+    openCount: Number(raw.openCount ?? 0) || 0,
+    firstClickedAt:
+      typeof raw.firstClickedAt === "string" ? raw.firstClickedAt : null,
+    clickCount: Number(raw.clickCount ?? 0) || 0,
+    lastOpenedAt:
+      typeof raw.lastOpenedAt === "string" ? raw.lastOpenedAt : null,
+    realOpenCount: Number(raw.realOpenCount ?? 0) || 0,
+    lastOpenIp: typeof raw.lastOpenIp === "string" ? raw.lastOpenIp : null,
+    lastOpenUserAgent:
+      typeof raw.lastOpenUserAgent === "string" ? raw.lastOpenUserAgent : null,
+    lastOpenAutomatic:
+      raw.lastOpenAutomatic === true
+        ? true
+        : raw.lastOpenAutomatic === false
+          ? false
+          : null,
+    deliveredAt: typeof raw.deliveredAt === "string" ? raw.deliveredAt : null,
+    bounceReason:
+      typeof raw.bounceReason === "string" ? raw.bounceReason : null,
+    deferredAt: typeof raw.deferredAt === "string" ? raw.deferredAt : null,
+    deferredReason:
+      typeof raw.deferredReason === "string" ? raw.deferredReason : null,
+    complainedAt:
+      typeof raw.complainedAt === "string" ? raw.complainedAt : null,
   };
 }
 
@@ -286,6 +330,7 @@ const EMPTY: DbShape = {
   deletions: [],
   apiKeys: [],
   leadNoteSeen: [],
+  webhookEvents: [],
 };
 
 // A single, process-wide write chain shared by ALL JsonStore instances. Stores
@@ -328,6 +373,7 @@ export class JsonStore implements LeadRepository {
         deletions: parsed.deletions ?? [],
         apiKeys: parsed.apiKeys ?? [],
         leadNoteSeen: parsed.leadNoteSeen ?? [],
+        webhookEvents: parsed.webhookEvents ?? [],
       };
     } catch {
       return structuredClone(EMPTY);
@@ -1602,6 +1648,44 @@ export class JsonStore implements LeadRepository {
       )
       .sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""));
     return byLead[0] ? normalizeOutreach(byLead[0]) : null;
+  }
+
+  async findOutreachByMessageId(
+    messageId: string,
+    workspaceId?: string,
+  ): Promise<Outreach | null> {
+    const needle = messageId.trim();
+    if (!needle) return null;
+    const data = await this.read();
+    const row = data.outreach
+      .filter(
+        (o) =>
+          (o.messageId ?? "").trim() === needle &&
+          (!workspaceId || o.workspaceId === workspaceId),
+      )
+      .sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""))[0];
+    return row ? normalizeOutreach(row) : null;
+  }
+
+  async claimWebhookEvent(
+    eventId: string,
+    outreachId: string,
+    eventType: string,
+    receivedAt: string,
+  ): Promise<boolean> {
+    const id = eventId.trim();
+    if (!id) return true;
+    return this.mutate((data) => {
+      const events = data.webhookEvents ?? [];
+      if (events.some((e) => e.eventId === id)) {
+        return { data, result: false };
+      }
+      data.webhookEvents = [
+        ...events,
+        { eventId: id, outreachId, eventType, receivedAt },
+      ];
+      return { data, result: true };
+    });
   }
 
   async countRecentSendActivity(

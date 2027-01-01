@@ -26,7 +26,8 @@ import {
   isAmbiguousProviderSent,
   isStaleSending,
 } from "@/lib/outreach/subject-guard";
-import type { BoardPerson, Contact, ContactMethod, ConversationStep, CrmStage, FollowUp, Lead, LeadWithOutreach, PlanId, Task } from "@/lib/types";
+import type { BoardPerson, Contact, ContactMethod, ContactedStep, ConversationStep, CrmStage, DeliveryStatus, FollowUp, Lead, LeadWithOutreach, PlanId, Task } from "@/lib/types";
+import { boardUsesContactedSubstages } from "@/lib/contacted-steps";
 import {
   mergeFollowUpLists,
   markNewestPendingFollowUpDone,
@@ -48,6 +49,11 @@ import {
 import { SearchPanel, type SearchValues } from "./SearchPanel";
 import { LeadTable } from "./LeadTable";
 import { AddLeadForm } from "./AddLeadForm";
+import { InterestFilterBar } from "./InterestFilterBar";
+import {
+  applyInterestFilter,
+  type InterestFilter,
+} from "@/lib/outreach/interest";
 import { prefetchLeadGeocodes } from "@/lib/geocode-client";
 import { UpgradeModal } from "./UpgradeModal";
 import { VerifyLimitModal } from "./VerifyLimitModal";
@@ -299,9 +305,9 @@ export function Studio() {
   const [board, setBoard] = useState<BoardResponse | null>(null);
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [pipelineFocus, setPipelineFocus] = useState<"stages" | "conversation">(
-    "stages",
-  );
+  const [pipelineFocus, setPipelineFocus] = useState<
+    "stages" | "conversation" | "contacted"
+  >("stages");
   const hasLoadedRef = useRef(false);
 
   const [running, setRunning] = useState(false);
@@ -343,6 +349,7 @@ export function Studio() {
     () => new Set(),
   );
   const [pipelineFilter, setPipelineFilter] = useState<CrmStage | "all">("all");
+  const [interestFilter, setInterestFilter] = useState<InterestFilter>({});
   const [leadSearch, setLeadSearch] = useState("");
   /** Outreach-only company-type filter (chrome next to search). */
   const [outreachTypeFilter, setOutreachTypeFilter] = useState("all");
@@ -1753,7 +1760,7 @@ export function Studio() {
 
   const onSetDelivery = async (
     outreachId: string,
-    deliveryStatus: "unknown" | "sent" | "bounced" | "replied",
+    deliveryStatus: DeliveryStatus,
   ) => {
     try {
       const { outreach } = await api.updateOutreach(outreachId, { deliveryStatus });
@@ -1819,6 +1826,46 @@ export function Studio() {
       });
     } catch (e) {
       // Revert on failure by refreshing.
+      await refresh();
+      toast("err", (e as Error).message);
+    }
+  };
+
+  const activeBoardSummary =
+    boards.find((b) => b.id === filterBoardId) ??
+    board?.boards?.find((b) => b.id === (filterBoardId ?? board.activeBoardId)) ??
+    null;
+  const showContactedSubstages = activeBoardSummary
+    ? boardUsesContactedSubstages(activeBoardSummary)
+    : false;
+
+  useEffect(() => {
+    if (!showContactedSubstages && pipelineFocus === "contacted") {
+      setPipelineFocus("stages");
+    }
+  }, [showContactedSubstages, pipelineFocus]);
+
+  const onSetContactedStep = async (leadId: string, step: ContactedStep) => {
+    if (!canEditLeadNow(leadId)) return;
+    const writeAt = patchLeadLocal(
+      leadId,
+      { crmStage: "contacted", contactedStep: step },
+      { pending: true },
+    );
+    try {
+      await enqueueLeadWrite(leadId, async () => {
+        const { lead } = await api.updateLead(leadId, {
+          crmStage: "contacted",
+          contactedStep: step,
+        });
+        applyServerLead(
+          leadId,
+          lead,
+          { crmStage: "contacted", contactedStep: step },
+          writeAt,
+        );
+      });
+    } catch (e) {
       await refresh();
       toast("err", (e as Error).message);
     }
@@ -2214,6 +2261,7 @@ export function Studio() {
         id: selectedId,
         at: lead.notesLastSeenAt ?? null,
       });
+      return;
     }
     if (noteSeenMarked.current === selectedId) return;
     noteSeenMarked.current = selectedId;
@@ -2233,6 +2281,20 @@ export function Studio() {
       noteSeenMarked.current = null;
     });
   }, [selectedId, board?.leads, noteSeenBaseline?.id]);
+
+  const leadParam = searchParams.get("lead");
+  const openedLeadParamRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!leadParam || !board) return;
+    if (openedLeadParamRef.current === leadParam) return;
+    if (!board.leads.some((lead) => lead.id === leadParam)) return;
+    openedLeadParamRef.current = leadParam;
+    setDrawerPromptNote(false);
+    setDrawerMode("info");
+    setSelectedId(leadParam);
+    void ensureLeadDetail(leadParam);
+  }, [leadParam, board, ensureLeadDetail]);
+
   const onAddLead = () => {
     // Draft only. The lead is created when the form is saved.
     if (!board) return;
@@ -2335,11 +2397,14 @@ export function Studio() {
   }, [searchFilteredLeads, outreachTypeFilter]);
 
   const filteredLeads = useMemo(() => {
-    if (deferredPipelineFilter === "all") return searchFilteredLeads;
-    return searchFilteredLeads.filter(
-      (l) => (l.crmStage ?? "new") === deferredPipelineFilter,
-    );
-  }, [searchFilteredLeads, deferredPipelineFilter]);
+    const staged =
+      deferredPipelineFilter === "all"
+        ? searchFilteredLeads
+        : searchFilteredLeads.filter(
+            (l) => (l.crmStage ?? "new") === deferredPipelineFilter,
+          );
+    return applyInterestFilter(staged, interestFilter);
+  }, [searchFilteredLeads, deferredPipelineFilter, interestFilter]);
 
   const leadsFilterPending =
     leadSearch !== deferredLeadSearch ||
@@ -2606,6 +2671,7 @@ export function Studio() {
               <PipelineFocusToggle
                 value={pipelineFocus}
                 onChange={setPipelineFocus}
+                showContacted={showContactedSubstages}
               />
             ) : null}
             {view === "boards" ? (
@@ -2903,6 +2969,8 @@ export function Studio() {
                 focus={pipelineFocus}
                 onFocusChange={setPipelineFocus}
                 onSetConversationStep={onSetConversationStep}
+                onSetContactedStep={onSetContactedStep}
+                showContacted={showContactedSubstages}
               />
             </>
           )}
@@ -2963,6 +3031,12 @@ export function Studio() {
               </button>
             ) : null}
           </div>
+          <div className="lg:hidden">
+            <InterestFilterBar
+              value={interestFilter}
+              onChange={setInterestFilter}
+            />
+          </div>
           <div className="hidden shrink-0 items-center justify-between gap-2 lg:flex">
             <p className="text-sm text-mist-500">
               <span className="font-semibold tabular-nums text-mist-200">
@@ -2987,13 +3061,19 @@ export function Studio() {
               ) : null}{" "}
               leads
             </p>
-            <div className="inline-flex items-center rounded-lg border border-stroke bg-ink-900/60 p-1 text-sm">
-              <LayoutToggle active={shownLayoutTab === "table"} onClick={() => selectLayout("table")}>
-                Table
-              </LayoutToggle>
-              <LayoutToggle active={shownLayoutTab === "map"} onClick={() => selectLayout("map")}>
-                Map
-              </LayoutToggle>
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+              <InterestFilterBar
+                value={interestFilter}
+                onChange={setInterestFilter}
+              />
+              <div className="inline-flex items-center rounded-lg border border-stroke bg-ink-900/60 p-1 text-sm">
+                <LayoutToggle active={shownLayoutTab === "table"} onClick={() => selectLayout("table")}>
+                  Table
+                </LayoutToggle>
+                <LayoutToggle active={shownLayoutTab === "map"} onClick={() => selectLayout("map")}>
+                  Map
+                </LayoutToggle>
+              </div>
             </div>
           </div>
           <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -3034,6 +3114,7 @@ export function Studio() {
                   >
                     <LeadTable
                       leads={tableLeads}
+                      preserveOrder={Boolean(interestFilter.sort)}
                       statusFilter={pipelineFilter}
                       onStatusFilterChange={setPipelineFilter}
                       onOpen={openInfo}
@@ -3425,6 +3506,10 @@ export function Studio() {
           onSaveDraft={onSaveDraft}
           onSend={requestSend}
           onSetDelivery={onSetDelivery}
+          openTrackingAvailable={
+            board.boards.find((b) => b.id === (selected.boardId || board.activeBoardId))
+              ?.openTrackingAvailable === true
+          }
           onUpdateCrm={onUpdateLeadCrm}
           deletedNote={
             noteUndo && selected.id === noteUndo.leadId ? noteUndo.note : null

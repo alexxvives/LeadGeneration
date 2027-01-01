@@ -38,7 +38,15 @@ export async function authenticateMcpRequest(
   await runtime.lookupDb
     .touchApiKey(found.id, new Date().toISOString())
     .catch(() => undefined);
-  return { key: found, ctx: ctxForKey(found, runtime) };
+  const ctx = ctxForKey(found, runtime);
+  const { backfillLeadEmailThreads } = await import("@/lib/email-thread");
+  const { env } = await import("@/lib/config");
+  await backfillLeadEmailThreads(ctx.db, ctx.workspaceId, env.appUrl()).catch(
+    () => undefined,
+  );
+  const { backfillContactedSteps } = await import("@/lib/service");
+  await backfillContactedSteps(ctx.db, ctx.workspaceId).catch(() => undefined);
+  return { key: found, ctx };
 }
 
 function ctxForKey(key: WorkspaceApiKey, runtime: McpRuntime): Ctx {

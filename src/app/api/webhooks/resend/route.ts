@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { getDb, LOCAL_WORKSPACE_ID } from "@/lib/db";
 import { getD1Binding } from "@/lib/cf";
-import { setOutreachDeliveryStatus, type Ctx } from "@/lib/service";
+import {
+  applyMailerooOutreachEvent,
+  markOutreachComplaint,
+  setOutreachDeliveryStatus,
+  type Ctx,
+} from "@/lib/service";
 import { collectResendWebhookSecrets } from "@/lib/email/profile-send-settings";
 import { verifySvixSignature } from "@/lib/email/svix";
 import { normalizeLookupEmail } from "@/lib/email/address";
@@ -68,8 +73,10 @@ async function handleResendEvent(
   },
 ): Promise<NextResponse> {
   const type = body.type ?? "";
-  const delivery = mapEvent(type);
-  if (!delivery) {
+  const engagement =
+    type === "email.opened" ? "open" : type === "email.clicked" ? "click" : null;
+  const delivery = engagement ? null : mapEvent(type);
+  if (!delivery && !engagement) {
     return NextResponse.json({ ok: true, ignored: type });
   }
 
@@ -144,13 +151,31 @@ async function handleResendEvent(
     };
     const existing = await ctx.db.getOutreach(tagOutreach);
     if (existing) {
-      await setOutreachDeliveryStatus(ctx, tagOutreach, delivery);
+      if (engagement) {
+        const eventId =
+          headers.get("svix-id")?.trim() ||
+          `${tagOutreach}:${type}:${existing.updatedAt}`;
+        await applyMailerooOutreachEvent(
+          ctx,
+          tagOutreach,
+          { kind: engagement },
+          {
+            eventId,
+            eventType: type,
+            at: new Date().toISOString(),
+          },
+        );
+      } else if (delivery === "complained") {
+        await markOutreachComplaint(ctx, tagOutreach);
+      } else if (delivery) {
+        await setOutreachDeliveryStatus(ctx, tagOutreach, delivery);
+      }
       return NextResponse.json({
         ok: true,
         matched: 1,
         via: "tags",
         outreachId: tagOutreach,
-        delivery,
+        delivery: engagement ?? delivery,
       });
     }
   }
@@ -221,18 +246,22 @@ function normalizeResendTags(raw: unknown): Record<string, string> {
   return out;
 }
 
-function mapEvent(type: string): DeliveryStatus | null {
+function mapEvent(type: string): DeliveryStatus | "complained" | null {
   switch (type) {
     case "email.bounced":
-    case "email.complained":
     case "email.failed":
     case "email.suppressed":
       return "bounced";
+    case "email.complained":
+      return "complained";
     case "email.received":
       return "replied";
     case "email.delivered":
+      return "delivered";
     case "email.sent":
       return "sent";
+    case "email.delivery_delayed":
+      return "deferred";
     default:
       return null;
   }

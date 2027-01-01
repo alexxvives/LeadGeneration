@@ -15,6 +15,11 @@ export async function sendViaMaileroo(opts: {
   /** Custom tags echoed on webhooks (hermes_ws / hermes_outreach; legacy leadify_*). */
   tags?: Record<string, string>;
   headers?: Record<string, string>;
+  /**
+   * Maileroo `tracking` boolean — open pixel + click wrapping.
+   * Omit to inherit the domain default; Hermes always sends an explicit value.
+   */
+  tracking?: boolean;
 }): Promise<{ ok: true; id?: string } | { ok: false; error: string }> {
   try {
     const payload: Record<string, unknown> = {
@@ -23,6 +28,7 @@ export async function sendViaMaileroo(opts: {
       subject: opts.subject,
       plain: opts.body,
       ...(opts.html ? { html: opts.html } : {}),
+      tracking: opts.tracking !== false,
     };
     if (opts.replyTo) {
       payload.reply_to = { address: opts.replyTo };

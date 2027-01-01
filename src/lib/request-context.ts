@@ -166,7 +166,7 @@ export async function getCtx(): Promise<Ctx> {
     // Local JSON always; smoke-on-D1 needs a concrete "local" row too.
     await ensureLocalWorkspace(db);
   }
-  return {
+  const ctx: Ctx = {
     db,
     workspaceId,
     // Platform admins are unmetered (unlimited leads/sends/verifies).
@@ -176,6 +176,17 @@ export async function getCtx(): Promise<Ctx> {
     userName,
     scopeToWorkspace: (wsId: string) => getDb(binding, wsId),
   };
+  const { backfillLeadEmailThreads } = await import("@/lib/email-thread");
+  await backfillLeadEmailThreads(ctx.db, workspaceId, env.appUrl()).catch(
+    (err) => {
+      console.error("[getCtx] email-thread backfill failed", err);
+    },
+  );
+  const { backfillContactedSteps } = await import("@/lib/service");
+  await backfillContactedSteps(ctx.db, workspaceId).catch((err) => {
+    console.error("[getCtx] contacted-step backfill failed", err);
+  });
+  return ctx;
 }
 
 /**

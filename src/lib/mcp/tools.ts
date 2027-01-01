@@ -24,6 +24,8 @@ import {
 } from "@/lib/email-finder/batch";
 import { newId, nowIso } from "@/lib/id";
 import {
+  boardDeliverabilityStats,
+  boardEngagementStats,
   createBoard,
   createTask,
   deleteLead,
@@ -41,6 +43,7 @@ import {
   updateWorkspaceEmailSettings,
   type Ctx,
 } from "@/lib/service";
+import { applyInterestFilter } from "@/lib/outreach/interest";
 import {
   pitchForLang,
   profileFromWorkspaceJson,
@@ -61,7 +64,7 @@ import {
   leadSchemaCatalog,
   nextActionOf,
   parseContactMethodsStrict,
-  parseConversationStepStrict,
+  parseLeadSubstageStrict,
   parseCountry,
   parseCrmStageStrict,
   parseHttpUrl,
@@ -192,6 +195,11 @@ function publicLead(lead: Lead, outreach: Outreach | null) {
     status: lead.status,
     crmStage: lead.crmStage,
     conversationStep: lead.conversationStep,
+    contactedStep: lead.contactedStep ?? null,
+    substage:
+      lead.crmStage === "contacted"
+        ? (lead.contactedStep ?? "sent")
+        : lead.conversationStep,
     contactMethods: lead.contactMethods,
     notes: lead.notes,
     followUps: lead.followUps,
@@ -203,6 +211,14 @@ function publicLead(lead: Lead, outreach: Outreach | null) {
     waitingOnUs: lead.waitingOnUs,
     contactedByName: lead.contactedByName,
     createdAt: lead.createdAt,
+    firstOpenedAt: outreach?.firstOpenedAt ?? null,
+    openCount: outreach?.openCount ?? 0,
+    open_count: outreach?.openCount ?? 0,
+    real_open_count: outreach?.realOpenCount ?? 0,
+    lastOpenedAt: outreach?.lastOpenedAt ?? outreach?.firstOpenedAt ?? null,
+    firstClickedAt: outreach?.firstClickedAt ?? null,
+    clickCount: outreach?.clickCount ?? 0,
+    bounceReason: outreach?.bounceReason ?? null,
     draft: outreach
       ? {
           id: outreach.id,
@@ -212,6 +228,14 @@ function publicLead(lead: Lead, outreach: Outreach | null) {
           status: outreach.status,
           deliveryStatus: outreach.deliveryStatus,
           sentAt: outreach.sentAt,
+          firstOpenedAt: outreach.firstOpenedAt ?? null,
+          openCount: outreach.openCount ?? 0,
+          open_count: outreach.openCount ?? 0,
+          real_open_count: outreach.realOpenCount ?? 0,
+          lastOpenedAt: outreach.lastOpenedAt ?? outreach.firstOpenedAt ?? null,
+          firstClickedAt: outreach.firstClickedAt ?? null,
+          clickCount: outreach.clickCount ?? 0,
+          bounceReason: outreach.bounceReason ?? null,
         }
       : null,
   };
@@ -304,12 +328,16 @@ function crmPatchFromMcp(
   const stage = input.stage !== undefined ? parseCrmStageStrict(input.stage) : undefined;
   const subRaw =
     input.substage !== undefined ? input.substage : input.conversation_step;
-  const conversationStep =
-    subRaw !== undefined ? parseConversationStepStrict(subRaw) : undefined;
   const stageAfter = stage ?? current.crmStage;
+  const parsedSubstage =
+    subRaw !== undefined ? parseLeadSubstageStrict(subRaw, stageAfter) : undefined;
   const stepAfter =
-    conversationStep !== undefined ? conversationStep : current.conversationStep;
-  if (conversationStep !== undefined || stage !== undefined) {
+    parsedSubstage !== undefined
+      ? parsedSubstage
+      : stageAfter === "contacted"
+        ? current.contactedStep
+        : current.conversationStep;
+  if (parsedSubstage !== undefined || stage !== undefined) {
     assertSubstageForStage(stageAfter, stepAfter);
   }
   const about =
@@ -327,7 +355,13 @@ function crmPatchFromMcp(
   if (input.website !== undefined) patch.website = input.website;
   if (input.location !== undefined) patch.location = input.location;
   if (stage !== undefined) patch.crmStage = stage;
-  if (conversationStep !== undefined) patch.conversationStep = conversationStep;
+  if (parsedSubstage !== undefined) {
+    if (stageAfter === "contacted") {
+      patch.contactedStep = parsedSubstage as "sent" | "opened" | "clicked" | null;
+    } else {
+      patch.conversationStep = parsedSubstage as typeof current.conversationStep;
+    }
+  }
   if (input.notes !== undefined) patch.notes = input.notes;
   if (input.emails !== undefined) patch.emails = input.emails;
   if (input.phones !== undefined) patch.phones = input.phones;
@@ -615,6 +649,9 @@ const TOOLS: RegisteredTool[] = [
             name: b.name,
             outreachProfileId: b.outreachProfileId,
             emailVerifyEnabled: b.emailVerifyEnabled,
+            openTrackingEnabled: b.openTrackingEnabled,
+            signatureWebsiteUrl: b.signatureWebsiteUrl,
+            signatureUtmEnabled: b.signatureUtmEnabled,
             leadCount: c.total,
             contactedCount: c.contacted,
             sentCount: c.sent,
@@ -659,6 +696,9 @@ const TOOLS: RegisteredTool[] = [
           name: view.board.name,
           outreachProfileId: view.board.outreachProfileId,
           emailVerifyEnabled: view.board.emailVerifyEnabled,
+          openTrackingEnabled: view.board.openTrackingEnabled,
+          signatureWebsiteUrl: view.board.signatureWebsiteUrl,
+          signatureUtmEnabled: view.board.signatureUtmEnabled,
           leadCount: c.total,
           contactedCount: c.contacted,
           sentCount: c.sent,
@@ -674,7 +714,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "get_lead_schema",
     description:
-      "Discover writable lead fields and allowed values: stages (new | contacted | in_conversation | closed | not_interested), substages (evaluating_pre_demo | waiting_on_demo | evaluating_post_demo | onboarding | unresponsive; only when stage is in_conversation), contact methods, sources (web | becon | outreach | direct_email), owners (Alex | Ona), and date format YYYY-MM-DD.",
+      "Discover writable lead fields and allowed values: stages (new | contacted | in_conversation | closed | not_interested), substages (evaluating_pre_demo | waiting_on_demo | evaluating_post_demo | onboarding | unresponsive when stage is in_conversation; sent | opened | clicked when stage is contacted), contact methods, sources (web | becon | outreach | direct_email), owners (Alex | Ona), and date format YYYY-MM-DD.",
     inputSchema: schema({}),
     handler: async (_args, { requireScope }) => {
       requireScope("leads:read");
@@ -715,6 +755,15 @@ const TOOLS: RegisteredTool[] = [
         name: str("New board name"),
         outreach_profile_id: str("Outreach profile id, or empty to clear"),
         email_verify_enabled: bool("Verify recipient emails before send"),
+        open_tracking_enabled: bool(
+          "Maileroo open/click tracking. Default on. Tracking pixels can hurt cold-email deliverability.",
+        ),
+        signature_website_url: str(
+          "Signature website URL used for per-lead UTM links",
+        ),
+        signature_utm_enabled: bool(
+          "Wrap the signature website host with per-lead UTMs on HTML sends",
+        ),
       },
       ["board_id"],
     ),
@@ -726,6 +775,9 @@ const TOOLS: RegisteredTool[] = [
           name: z.string().min(1).max(80).optional(),
           outreach_profile_id: z.string().max(80).nullable().optional(),
           email_verify_enabled: z.boolean().optional(),
+          open_tracking_enabled: z.boolean().optional(),
+          signature_website_url: z.string().max(300).nullable().optional(),
+          signature_utm_enabled: z.boolean().optional(),
         }),
         args,
       );
@@ -734,6 +786,9 @@ const TOOLS: RegisteredTool[] = [
         name: input.name,
         outreachProfileId: input.outreach_profile_id,
         emailVerifyEnabled: input.email_verify_enabled,
+        openTrackingEnabled: input.open_tracking_enabled,
+        signatureWebsiteUrl: input.signature_website_url,
+        signatureUtmEnabled: input.signature_utm_enabled,
       });
       return { board };
     },
@@ -741,13 +796,17 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "list_leads",
     description:
-      "List leads with optional board, CRM stage, status, email, and text filters. Search matches company, contact name, email, phone, and website; ignores accents and case; tolerates small typos; ranks stronger matches first. Each row includes stage, substage, About, contact methods, tags, country, source, owner, next action, and email-thread fields.",
+      "List leads with optional board, CRM stage, status, email, text, and interest filters. Search matches company, contact name, email, phone, and website; ignores accents and case; tolerates small typos; ranks stronger matches first. Each row includes stage, substage, About, contact methods, tags, country, source, owner, next action, email-thread fields, phones, firstOpenedAt, openCount, open_count, real_open_count, lastOpenedAt, firstClickedAt, clickCount, and bounceReason. Opens/clicks are Maileroo-only. min_opens / min_clicks / real_opens_only / sort=opens|clicks|last_opened filter the call list.",
     inputSchema: schema({
       board_id: str("Filter by board id"),
       stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
       status: str("Email workflow status"),
       has_email: bool("When true, only leads with at least one email"),
       search: str("Case-insensitive search across company, email, phone, location"),
+      min_opens: num("Minimum open count"),
+      min_clicks: num("Minimum click count"),
+      real_opens_only: bool("Only leads with at least one non-automatic open"),
+      sort: str("opens | clicks | last_opened"),
       limit: num("Page size (default 50, max 200)"),
       offset: num("Rows to skip"),
     }),
@@ -760,6 +819,10 @@ const TOOLS: RegisteredTool[] = [
           status: z.enum(LEAD_STATUSES).optional(),
           has_email: z.boolean().optional(),
           search: z.string().max(200).optional(),
+          min_opens: z.number().int().min(0).optional(),
+          min_clicks: z.number().int().min(0).optional(),
+          real_opens_only: z.boolean().optional(),
+          sort: z.enum(["opens", "clicks", "last_opened"]).optional(),
           limit: z.number().int().min(1).max(200).optional(),
           offset: z.number().int().min(0).optional(),
         }),
@@ -784,16 +847,34 @@ const TOOLS: RegisteredTool[] = [
       }
       const q = input.search?.trim();
       if (q) {
-        const ranked = rankLeadSearch(leads, q, leads.length);
-        leads = ranked.map((hit) => hit.lead);
+        const rankedSearch = rankLeadSearch(leads, q, leads.length);
+        leads = rankedSearch.map((hit) => hit.lead);
       }
-      const total = leads.length;
-      const page = leads.slice(offset, offset + limit);
+      const outreachRows = await ctx.db.listOutreachByLeadIds(
+        leads.map((l) => l.id),
+      );
+      const outreachByLead = new Map<string, Outreach>();
+      for (const o of outreachRows) {
+        if (!outreachByLead.has(o.leadId)) outreachByLead.set(o.leadId, o);
+      }
+      const interest = {
+        minOpens: input.min_opens,
+        minClicks: input.min_clicks,
+        realOpensOnly: input.real_opens_only,
+        sort: input.sort ?? null,
+      };
+      let ranked = leads.map((l) => ({
+        ...l,
+        outreach: outreachByLead.get(l.id) ?? null,
+      }));
+      ranked = applyInterestFilter(ranked, interest);
+      const total = ranked.length;
+      const page = ranked.slice(offset, offset + limit);
       return {
         total,
         limit,
         offset,
-        leads: page.map((l) => publicLead(l, null)),
+        leads: page.map((l) => publicLead(l, l.outreach)),
       };
     },
   },
@@ -839,7 +920,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "get_lead",
     description:
-      "Full lead record: company, emails with primary flag, phones, stage, substage, About, contact methods, tags, country, source, owner, next action + due date (YYYY-MM-DD), email-thread URL / last email date / summary, notes, draft, recent activity.",
+      "Full lead record: company, emails with primary flag, phones, stage, substage, About, contact methods, tags, country, source, owner, next action + due date (YYYY-MM-DD), email-thread URL / last email date / summary, notes, draft, recent activity, firstOpenedAt, openCount, open_count, real_open_count, lastOpenedAt, firstClickedAt, clickCount, bounceReason. Opens/clicks are Maileroo-only.",
     inputSchema: schema({ lead_id: str("Lead id") }, ["lead_id"]),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("leads:read");
@@ -873,7 +954,7 @@ const TOOLS: RegisteredTool[] = [
         about_blurb: str("About / company blurb"),
         about: str("Alias of about_blurb"),
         stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
-        substage: str("Conversation step when stage is in_conversation"),
+        substage: str("in_conversation step, or sent | opened | clicked when stage is contacted"),
         conversation_step: str("Alias of substage"),
         contact_methods: strArr("email | phone | contact_form | instagram | whatsapp | organic"),
         tags: strArr("Replace tags"),
@@ -1077,7 +1158,7 @@ const TOOLS: RegisteredTool[] = [
         website: str("Website"),
         location: str("Location"),
         stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
-        substage: str("Conversation step; only valid when stage is in_conversation"),
+        substage: str("in_conversation step, or sent | opened | clicked when stage is contacted"),
         conversation_step: str("Alias of substage"),
         status: str("Email workflow status"),
         notes: str("Notes"),
@@ -1097,9 +1178,9 @@ const TOOLS: RegisteredTool[] = [
         owner: str("Alex | Ona"),
         next_action: str("Next action / follow-up note; null marks the current one done"),
         next_action_due: str("YYYY-MM-DD due date"),
-        email_thread_url: str("http(s) URL of the email thread"),
-        last_email_at: str("YYYY-MM-DD of the last email"),
-        last_email_summary: str("Short last-email summary"),
+        email_thread_url: str("http(s) conversation URL. Hermes fills this after a send; an explicit value wins until the next email event"),
+        last_email_at: str("YYYY-MM-DD of the last email. Hermes fills this after a send; an explicit value wins until the next email event"),
+        last_email_summary: str("Short last-email summary. Hermes fills this after a send; an explicit value wins until the next email event"),
       },
       ["lead_id"],
     ),
@@ -1149,7 +1230,7 @@ const TOOLS: RegisteredTool[] = [
       {
         lead_ids: strArr("Lead ids (max 200)"),
         stage: str("CRM stage"),
-        substage: str("Conversation step"),
+        substage: str("in_conversation step, or sent | opened | clicked when stage is contacted"),
         conversation_step: str("Alias of substage"),
         status: str("Email workflow status"),
         notes: str("Notes to set on each lead"),
@@ -1701,7 +1782,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "get_board_metrics",
     description:
-      "Board pipeline funnel and daily stats: leads, email, drafted, sent, replied, bounced, CRM stages.",
+      "Board pipeline funnel and daily stats: leads, email, drafted, sent, delivered, replied, bounced, deferred, complained, deliveryRate, opened, openRate, clicked, clickRate, CRM stages. deliveryRate is delivered divided by sent. openRate is unique opens divided by delivered when any delivery webhook exists, otherwise unique opens divided by sent (non-bounced). Same denominator for clickRate. trackingAvailable is false for Resend/SMTP — opened/openRate/clicked/clickRate are null (not tracked), never 0%.",
     inputSchema: schema({ board_id: str("Board id") }, ["board_id"]),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("metrics:read");
@@ -1740,21 +1821,31 @@ const TOOLS: RegisteredTool[] = [
       const leadIds = new Set(
         (await ctx.db.listLeads({ boardId: board_id })).map((l) => l.id),
       );
-      let bounced = 0;
       let replied = 0;
       for (const o of outreach) {
         if (!leadIds.has(o.leadId)) continue;
-        if (o.deliveryStatus === "bounced") bounced++;
         if (o.deliveryStatus === "replied") replied++;
       }
+      const engagement = await boardEngagementStats(ctx, board_id);
+      const deliverability = await boardDeliverabilityStats(ctx, board_id);
       return {
         boardId: board_id,
         totalLeads: leadSummary.total,
         withEmail: funnel.withEmail,
         drafted: outreachSummary.draftedCount,
         sent: outreachSummary.sentCount,
+        delivered: deliverability.delivered,
         replied,
-        bounced,
+        bounced: deliverability.bounced,
+        deferred: deliverability.deferred,
+        complained: deliverability.complained,
+        deliveryRate: deliverability.deliveryRate,
+        opened: engagement.opened,
+        openRate: engagement.openRate,
+        clicked: engagement.clicked,
+        clickRate: engagement.clickRate,
+        trackingAvailable: engagement.trackingAvailable,
+        openRateBasis: engagement.openRateBasis,
         sentToday,
         dailyCap,
         byCrmStage,

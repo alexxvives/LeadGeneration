@@ -6,11 +6,13 @@
  */
 import type {
   ContactMethod,
+  ContactedStep,
   ConversationStep,
   CrmStage,
   FollowUp,
   Lead,
 } from "@/lib/types";
+import { isContactedStep } from "@/lib/contacted-steps";
 import { normalizeConversationStep, normalizeCrmStage } from "@/lib/types";
 import { isContactMethod } from "@/lib/contact-methods";
 import {
@@ -37,6 +39,8 @@ export const CONVERSATION_STEPS = [
   "onboarding",
   "unresponsive",
 ] as const;
+
+export const CONTACTED_SUBSTAGES = ["sent", "opened", "clicked"] as const;
 
 export const CONTACT_METHODS = [
   "email",
@@ -152,6 +156,20 @@ export function parseConversationStepStrict(
     );
   }
   return step;
+}
+
+export function parseLeadSubstageStrict(
+  raw: unknown,
+  stage: CrmStage,
+): ConversationStep | ContactedStep | null {
+  if (raw == null || raw === "") return null;
+  if (stage === "contacted") {
+    if (!isContactedStep(raw)) {
+      throw new Error("substage must be sent | opened | clicked when stage is contacted");
+    }
+    return raw;
+  }
+  return parseConversationStepStrict(raw);
 }
 
 export function parseContactMethodsStrict(raw: unknown): ContactMethod[] {
@@ -475,6 +493,8 @@ export function leadSchemaCatalog() {
     stages: [...CRM_STAGES],
     substages: [...CONVERSATION_STEPS],
     substagesApplyWhen: "in_conversation",
+    contactedSubstages: [...CONTACTED_SUBSTAGES],
+    contactedSubstagesApplyWhen: "contacted",
     contactMethods: [...CONTACT_METHODS],
     sources: [...LEAD_SOURCES],
     owners: [...LEAD_OWNERS],
@@ -496,7 +516,8 @@ export function leadSchemaCatalog() {
       add_tags: "string[]",
       remove_tags: "string[]",
       stage: "CRM stage",
-      substage: "conversation step; only valid in_conversation",
+      substage:
+        "in_conversation: evaluating_pre_demo | waiting_on_demo | evaluating_post_demo | onboarding | unresponsive. contacted: sent | opened | clicked",
       conversation_step: "alias of substage",
       contact_methods: "ContactMethod[]",
       notes: "string | null",
@@ -512,12 +533,26 @@ export function leadSchemaCatalog() {
 
 export function assertSubstageForStage(
   stage: CrmStage,
-  substage: ConversationStep | null | undefined,
+  substage: ConversationStep | ContactedStep | null | undefined,
 ): void {
   if (substage == null) return;
-  if (stage !== "in_conversation") {
-    throw new Error(
-      "substage is only valid when stage is in_conversation",
-    );
+  if (stage === "contacted") {
+    if (!isContactedStep(substage)) {
+      throw new Error(
+        "substage must be sent | opened | clicked when stage is contacted",
+      );
+    }
+    return;
   }
+  if (stage === "in_conversation") {
+    if (isContactedStep(substage) || !normalizeConversationStep(substage)) {
+      throw new Error(
+        "substage must be evaluating_pre_demo | waiting_on_demo | evaluating_post_demo | onboarding | unresponsive when stage is in_conversation",
+      );
+    }
+    return;
+  }
+  throw new Error(
+    "substage is only valid when stage is contacted or in_conversation",
+  );
 }

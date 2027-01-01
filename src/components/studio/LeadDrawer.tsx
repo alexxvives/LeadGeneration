@@ -9,6 +9,7 @@ import { DatePicker } from "@/components/ui/DatePicker";
 import {
   ArrowIcon,
   BuildingIcon,
+  ExternalLinkIcon,
   GlobeIcon,
   MailIcon,
   PhoneIcon,
@@ -48,6 +49,11 @@ import {
 import { ensureEmailSentHistory } from "@/lib/email-sent-history";
 import { normalizePitchHtml } from "@/lib/outreach/rich-text";
 import { PitchEditor } from "@/components/studio/PitchEditor";
+import { useToast } from "@/components/ui/Toaster";
+import {
+  isHermesConversationUrl,
+  leadConversationUrl,
+} from "@/lib/email-thread";
 import { Bone, LeadDrawerPendingSkeleton } from "@/components/studio/skeletons";
 import { LeadDocuments } from "@/components/studio/LeadDocuments";
 import { useDraftField } from "@/components/studio/use-draft-field";
@@ -59,12 +65,6 @@ import {
   contactMethodsEqual,
   mergeContactMethods,
 } from "@/lib/contact-methods";
-import {
-  LEAD_SOURCE_LABEL,
-  LEAD_SOURCES,
-  LEAD_OWNERS,
-  parseHttpUrl,
-} from "@/lib/lead-fields";
 
 function sameDraft(
   a: { subject: string; body: string; toEmail: string },
@@ -104,6 +104,8 @@ interface DrawerProps {
   /** Returns true when the email was actually sent (drawer should close). */
   onSend: (outreachId: string) => Promise<boolean | void>;
   onSetDelivery: (outreachId: string, deliveryStatus: DeliveryStatus) => Promise<void>;
+  /** Maileroo boards can show opens; Resend/SMTP show "not tracked". */
+  openTrackingAvailable?: boolean;
   onUpdateCrm: (
     leadId: string,
     patch: {
@@ -143,6 +145,14 @@ interface DrawerProps {
   profileId?: string | null;
   /** Open another lead from a duplicate warning. */
   onOpenLead?: (leadId: string) => void;
+}
+
+function leadHasEmailThread(lead: LeadWithOutreach): boolean {
+  return Boolean(
+    lead.emailThreadUrl?.trim() ||
+      lead.lastEmailAt?.trim() ||
+      lead.lastEmailSummary?.trim(),
+  );
 }
 
 function parseList(raw: string): string[] {
@@ -326,7 +336,7 @@ export function LeadDrawer(props: DrawerProps) {
     false | "call" | "missed" | "email"
   >(promptNote);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
+  const { toast } = useToast();
   const [treeOpen, setTreeOpen] = useState(false);
   const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const notesPaneRef = useRef<HTMLElement | null>(null);
@@ -337,6 +347,30 @@ export function LeadDrawer(props: DrawerProps) {
   const [editDate, setEditDate] = useState("");
   const [editText, setEditText] = useState("");
   const followUpsLeadIdRef = useRef(lead.id);
+  useEffect(() => {
+    const outreach = lead.outreach;
+    if (!outreach) return;
+    if (outreach.error) {
+      const text =
+        outreach.error === "invalid_email_removed"
+          ? "That address isn't a real email (needs name@example.com). We removed it from this lead."
+          : outreach.error.startsWith("verify_blocked:")
+            ? `Verifier isn't sure ${outreach.toEmail || "this address"} can receive mail (${outreach.error.slice("verify_blocked:".length)}). You can send anyway if you trust it.`
+            : outreach.status === "failed"
+              ? `Send failed: ${outreach.error}`
+              : outreach.status === "uncertain"
+                ? `Delivery uncertain: ${outreach.error}`
+                : outreach.error;
+      toast("err", text, 4500, `drawer-outreach-${outreach.id}`);
+    }
+    if (outreach.deliveryStatus === "bounced" && outreach.bounceReason) {
+      toast("err", `Bounce: ${outreach.bounceReason}`, 4500, `drawer-bounce-${outreach.id}`);
+    } else if (outreach.deliveryStatus === "deferred" && outreach.deferredReason) {
+      toast("err", `Deferred: ${outreach.deferredReason}`, 4500, `drawer-deferred-${outreach.id}`);
+    } else if (outreach.complainedAt) {
+      toast("err", "Complaint recorded", 4500, `drawer-complaint-${outreach.id}`);
+    }
+  }, [lead.id, lead.outreach, toast]);
   const healedEmailKeyRef = useRef<string | null>(null);
   const deletedNote = props.deletedNote ?? null;
 
@@ -522,6 +556,7 @@ export function LeadDrawer(props: DrawerProps) {
   onCloseRef.current = onClose;
 
   const flashCompanyRequired = () => {
+    toast("err", "Company name is required");
     setCompanyInvalid(true);
     setCompanyShaking(false);
     // Retrigger CSS animation on repeated submits.
@@ -876,15 +911,16 @@ export function LeadDrawer(props: DrawerProps) {
         aria-modal="true"
         aria-labelledby="lead-drawer-title"
         aria-busy={lead.detailLoaded !== true}
-        className={`relative flex w-full flex-col overflow-hidden border-white/10 bg-ink-900 shadow-2xl max-md:h-dvh max-md:border-0 md:animate-float-up md:border ${
+        className={`relative flex w-full flex-col overflow-visible border-white/10 bg-ink-900 shadow-2xl max-md:h-dvh max-md:border-0 md:animate-float-up md:border ${
           mode === "info"
             ? "max-md:max-h-none md:max-h-[min(90dvh,720px)] md:max-w-[67.1rem] md:rounded-xl2"
             : "max-md:max-h-none md:h-[min(90dvh,860px)] md:max-w-[56rem] md:rounded-xl2"
         }`}
       >
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden max-md:rounded-none md:rounded-xl2">
 
         {/* Header */}
-        <div className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-3 border-b border-white/5 bg-ink-900/90 p-4 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl md:p-6 md:pt-6">
+        <div className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-3 border-b border-white/5 bg-ink-900/90 p-4 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl max-md:pr-14 md:p-6 md:pt-6">
           <div className="min-w-0 flex-1 pr-2">
             {lead.detailLoaded !== true ? (
               <p className="sr-only" role="status">
@@ -955,11 +991,6 @@ export function LeadDrawer(props: DrawerProps) {
                       : "bg-transparent text-mist-100 placeholder:text-mist-500 focus:bg-ink-950/40 focus:underline focus:decoration-aurora-400/50"
                   } disabled:cursor-not-allowed disabled:opacity-70`}
                 />
-                {companyInvalid ? (
-                  <p className="mt-1 text-xs font-medium text-rose-300" role="alert">
-                    Company name is required
-                  </p>
-                ) : null}
                 {duplicateMatches.length > 0 ? (
                   <div
                     className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2"
@@ -1022,6 +1053,26 @@ export function LeadDrawer(props: DrawerProps) {
                   </button>
               )
             ) : null}
+            {leadHasEmailThread(lead) ? (
+              <a
+                href={
+                  lead.emailThreadUrl && !isHermesConversationUrl(lead.emailThreadUrl)
+                    ? lead.emailThreadUrl
+                    : leadConversationUrl(
+                        typeof window !== "undefined"
+                          ? window.location.origin
+                          : "http://localhost:3000",
+                        lead.id,
+                        lead.boardId,
+                      )
+                }
+                className="rounded-lg p-2 text-mist-500 transition-colors hover:bg-white/5 hover:text-aurora-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+                aria-label="Open conversation"
+                title="Open conversation"
+              >
+                <MailIcon className="h-5 w-5" />
+              </a>
+            ) : null}
             {mode === "info" ? (
               <button
                 type="button"
@@ -1033,15 +1084,6 @@ export function LeadDrawer(props: DrawerProps) {
                 <TreeIcon className="h-5 w-5" />
               </button>
             ) : null}
-            <button
-              type="button"
-              onClick={requestClose}
-              className="rounded-lg p-2 text-mist-500 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-              aria-label="Close (Esc)"
-              title="Close (Esc)"
-            >
-              <XIcon className="h-5 w-5" />
-            </button>
           </div>
         </div>
 
@@ -1147,38 +1189,26 @@ export function LeadDrawer(props: DrawerProps) {
 
           {/* Contact info — all fields editable */}
           <section className="grid min-w-0 gap-2.5">
-            <div className="grid min-w-0 gap-1">
-              <div className="flex min-w-0 items-center justify-end pl-7">
-                {isUsableWebsite(lead.website) ? (
-                  <a
-                    href={lead.website!}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={lead.website!}
-                    className="min-w-0 truncate text-[11px] text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-                  >
-                    Open {displayWebsite(lead.website)}
-                  </a>
-                ) : (
-                  <a
-                    href={`https://www.google.com/search?q=${encodeURIComponent(
-                      [lead.company, lead.location].filter(Boolean).join(" "),
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Search the web for this lead"
-                    className="min-w-0 truncate text-[11px] text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-                  >
-                    No website on file — Google search for this lead
-                  </a>
-                )}
-              </div>
               <EditableInfoRow
                 icon={<GlobeIcon className="h-4 w-4" />}
                 label="Website"
                 defaultValue={lead.website ?? ""}
                 fieldKey={`${lead.id}-website-${lead.website ?? ""}`}
                 placeholder="https://…"
+                trailing={
+                  isUsableWebsite(lead.website) ? (
+                    <a
+                      href={lead.website!}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`Open ${displayWebsite(lead.website)}`}
+                      aria-label={`Open ${displayWebsite(lead.website)}`}
+                      className="-my-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-mist-500 transition-colors hover:bg-white/5 hover:text-aurora-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+                    >
+                      <ExternalLinkIcon className="h-3.5 w-3.5" />
+                    </a>
+                  ) : null
+                }
                 onSave={(raw) => {
                   const next = raw.trim() || null;
                   if (next !== (lead.website ?? null)) {
@@ -1186,7 +1216,6 @@ export function LeadDrawer(props: DrawerProps) {
                   }
                 }}
               />
-            </div>
             <EditableInfoRow
               icon={<BuildingIcon className="h-4 w-4" />}
               label="Company type"
@@ -1200,7 +1229,6 @@ export function LeadDrawer(props: DrawerProps) {
                 }
               }}
             />
-            <FromSenderPill profileId={props.profileId} />
             <EmailsEditor
               key={`${lead.id}-emails-${lead.emails.join(",")}`}
               emails={lead.emails}
@@ -1253,139 +1281,6 @@ export function LeadDrawer(props: DrawerProps) {
                 }}
               />
             )}
-          </section>
-          <section className="grid min-w-0 gap-2.5">
-            <SectionLabel>Pipeline</SectionLabel>
-            <EditableInfoRow
-              icon={<PinIcon className="h-4 w-4" />}
-              label="Country"
-              defaultValue={lead.country ?? ""}
-              fieldKey={`${lead.id}-country-${lead.country ?? ""}`}
-              placeholder="ES or Spain"
-              onSave={(raw) => {
-                const next = raw.trim() || null;
-                if (next !== (lead.country ?? null)) {
-                  void props.onUpdateCrm(lead.id, { country: next });
-                }
-              }}
-            />
-            <label className="grid min-w-0 gap-1">
-              <span className="text-[11px] text-mist-500">Source</span>
-              <select
-                className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-                value={lead.leadSource ?? ""}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  void props.onUpdateCrm(lead.id, {
-                    leadSource:
-                      v === "web" ||
-                      v === "becon" ||
-                      v === "outreach" ||
-                      v === "direct_email"
-                        ? v
-                        : null,
-                  });
-                }}
-              >
-                <option value="">—</option>
-                {LEAD_SOURCES.map((s) => (
-                  <option key={s} value={s}>
-                    {LEAD_SOURCE_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid min-w-0 gap-1">
-              <span className="text-[11px] text-mist-500">Owner</span>
-              <select
-                className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-                value={lead.ownerName ?? ""}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  void props.onUpdateCrm(lead.id, {
-                    ownerName: v === "Alex" || v === "Ona" ? v : null,
-                  });
-                }}
-              >
-                <option value="">—</option>
-                {LEAD_OWNERS.map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <EditableInfoRow
-              icon={<BuildingIcon className="h-4 w-4" />}
-              label="Tags"
-              defaultValue={(lead.tags ?? []).join(", ")}
-              fieldKey={`${lead.id}-tags-${(lead.tags ?? []).join(",")}`}
-              placeholder="vip, barcelona"
-              onSave={(raw) => {
-                const next = raw
-                  .split(/[,;\n]+/)
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-                if (next.join("\0") !== (lead.tags ?? []).join("\0")) {
-                  void props.onUpdateCrm(lead.id, { tags: next });
-                }
-              }}
-            />
-          </section>
-          <section className="grid min-w-0 gap-2.5">
-            <SectionLabel>Email thread</SectionLabel>
-            {lead.emailThreadUrl ? (
-              <a
-                href={lead.emailThreadUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="truncate text-sm text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-              >
-                Open email thread
-              </a>
-            ) : null}
-            <EditableInfoRow
-              icon={<MailIcon className="h-4 w-4" />}
-              label="Thread URL"
-              defaultValue={lead.emailThreadUrl ?? ""}
-              fieldKey={`${lead.id}-thread-${lead.emailThreadUrl ?? ""}`}
-              placeholder="https://…"
-              onSave={(raw) => {
-                try {
-                  const next = parseHttpUrl(raw.trim() || null, "emailThreadUrl");
-                  if (next !== (lead.emailThreadUrl ?? null)) {
-                    void props.onUpdateCrm(lead.id, { emailThreadUrl: next });
-                  }
-                } catch {
-                  /* keep previous value if the URL is not http(s) */
-                }
-              }}
-            />
-            <label className="grid min-w-0 gap-1">
-              <span className="text-[11px] text-mist-500">Last email date</span>
-              <DatePicker
-                value={lead.lastEmailAt ?? ""}
-                onChange={(next) => {
-                  const day = next.trim() || null;
-                  if (day !== (lead.lastEmailAt ?? null)) {
-                    void props.onUpdateCrm(lead.id, { lastEmailAt: day });
-                  }
-                }}
-              />
-            </label>
-            <EditableInfoRow
-              icon={<MailIcon className="h-4 w-4" />}
-              label="Last email summary"
-              defaultValue={lead.lastEmailSummary ?? ""}
-              fieldKey={`${lead.id}-email-sum-${lead.lastEmailSummary ?? ""}`}
-              placeholder="Short summary of the last email"
-              onSave={(raw) => {
-                const next = raw.trim() || null;
-                if (next !== (lead.lastEmailSummary ?? null)) {
-                  void props.onUpdateCrm(lead.id, { lastEmailSummary: next });
-                }
-              }}
-            />
           </section>
           {crmStage === "closed" ? (
             <LeadDocuments
@@ -1762,34 +1657,44 @@ export function LeadDrawer(props: DrawerProps) {
                         }
                       } else if (next && next !== toEmail.trim()) {
                         setToEmail(next);
+                      } else if (toEmail.trim() && !next) {
+                        toast(
+                          "err",
+                          "Not a real address (needs name@example.com). It will be removed.",
+                        );
                       }
                     }}
                     disabled={sent}
                     placeholder="name@company.com"
-                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60"
+                    aria-invalid={
+                      toEmail.trim() && !parseRecipientEmail(toEmail)
+                        ? true
+                        : undefined
+                    }
+                    className={`w-full rounded-lg border bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60 ${
+                      toEmail.trim() && !parseRecipientEmail(toEmail)
+                        ? "border-rose-400/70"
+                        : "border-white/10"
+                    }`}
                   />
-                  {toEmail.trim() && !parseRecipientEmail(toEmail) ? (
-                    <p className="mt-1 text-[11px] text-rose-300">
-                      Not a real address (needs name@example.com). It will be
-                      removed.
-                    </p>
-                  ) : null}
                 </FieldMini>
                 <FieldMini label="Subject">
                   <input
                     value={subject}
                     onChange={(e) => {
                       setSubject(e.target.value);
-                      setSendError(null);
+                    }}
+                    onBlur={() => {
+                      if (!sent && subjectIssue) toast("err", subjectIssue);
                     }}
                     disabled={sent}
-                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60"
+                    aria-invalid={!sent && subjectIssue ? true : undefined}
+                    className={`w-full rounded-lg border bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60 ${
+                      !sent && subjectIssue
+                        ? "border-rose-400/70"
+                        : "border-white/10"
+                    }`}
                   />
-                  {!sent && (subjectIssue || sendError) ? (
-                    <span className="mt-1 block text-[11px] text-rose-300" role="alert">
-                      {sendError ?? subjectIssue}
-                    </span>
-                  ) : null}
                 </FieldMini>
                 <FieldMini label="Body">
                   {sent ? (
@@ -1821,7 +1726,10 @@ export function LeadDrawer(props: DrawerProps) {
                             { id: "replied", label: "Replied" },
                           ] as const
                         ).map((opt) => {
-                          const active = (outreach.deliveryStatus ?? "unknown") === opt.id;
+                          const status = outreach.deliveryStatus ?? "unknown";
+                          const active =
+                            status === opt.id ||
+                            (opt.id === "sent" && status === "delivered");
                           return (
                               <button key={opt.id}
                                 type="button"
@@ -1845,23 +1753,48 @@ export function LeadDrawer(props: DrawerProps) {
                         })}
                       </div>
                     </div>
+                    <div className="text-center text-xs text-mist-400">
+                      {props.openTrackingAvailable ? (
+                        <>
+                          <p>
+                            First opened{" "}
+                            <span className="text-mist-200">
+                              {outreach.firstOpenedAt
+                                ? new Date(outreach.firstOpenedAt).toLocaleString()
+                                : "—"}
+                            </span>
+                          </p>
+                          <p className="mt-1">
+                            Opens{" "}
+                            <span className="tabular-nums text-mist-200">
+                              {outreach.openCount ?? 0}
+                            </span>
+                            {" · "}
+                            Real{" "}
+                            <span className="tabular-nums text-mist-200">
+                              {outreach.realOpenCount ?? 0}
+                            </span>
+                          </p>
+                          <p className="mt-1">
+                            Last opened{" "}
+                            <span className="text-mist-200">
+                              {outreach.lastOpenedAt || outreach.firstOpenedAt
+                                ? new Date(
+                                    outreach.lastOpenedAt ??
+                                      outreach.firstOpenedAt ??
+                                      "",
+                                  ).toLocaleString()
+                                : "—"}
+                            </span>
+                          </p>
+                        </>
+                      ) : (
+                        <p>Opens not tracked</p>
+                      )}
+                    </div>
                   </div>
                 ) : null}
 
-                {outreach.error && (
-                  <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-                    {outreach.status === "failed"
-                      ? "Send failed: "
-                      : outreach.status === "uncertain"
-                        ? "Delivery uncertain: "
-                        : ""}
-                    {outreach.error === "invalid_email_removed"
-                      ? "That address isn't a real email (needs name@example.com). We removed it from this lead."
-                      : outreach.error.startsWith("verify_blocked:")
-                        ? `Verifier isn't sure ${toEmail || "this address"} can receive mail (${outreach.error.slice("verify_blocked:".length)}). Soft checks false-positive often — you can send anyway if you trust it.`
-                        : outreach.error}
-                  </p>
-                )}
 
                 {!sent && registerOnly ? (
                   <p className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-mist-400">
@@ -1896,13 +1829,17 @@ export function LeadDrawer(props: DrawerProps) {
                           void (async () => {
                             if (busy === "send") return;
                             if (subjectIssue) {
-                              setSendError(subjectIssue);
+                              toast("err", subjectIssue);
                               return;
                             }
                             try {
                               await persistIfDirty();
                             } catch (e) {
-                              setSendError((e as Error).message || "Could not save the draft. Try again.");
+                              toast(
+                                "err",
+                                (e as Error).message ||
+                                  "Could not save the draft. Try again.",
+                              );
                               return;
                             }
                             // Close immediately — progress lives on the studio toast.
@@ -1936,6 +1873,16 @@ export function LeadDrawer(props: DrawerProps) {
             </>
           )}
         </div>
+        </div>
+        <button
+          type="button"
+          onClick={requestClose}
+          className="absolute z-30 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-ink-800 text-mist-200 shadow-lg transition-colors hover:bg-ink-700 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 max-md:right-3 max-md:top-[max(0.75rem,env(safe-area-inset-top))] md:-right-4 md:-top-4"
+          aria-label="Close (Esc)"
+          title="Close (Esc)"
+        >
+          <XIcon className="h-4 w-4" />
+        </button>
       </aside>
       {treeOpen ? (
         <OnboardingTreeDialog
@@ -1984,48 +1931,63 @@ function EmailsEditor({
   disabled?: boolean;
 }) {
   const [rows, setRows] = useState(emails);
-  const [adding, setAdding] = useState("");
   const [warning, setWarning] = useState<string | null>(null);
+  const [focusIndex, setFocusIndex] = useState<number | null>(null);
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const { toast } = useToast();
 
-  const commit = (nextRows: string[], extra = "") => {
-    const typed = [...nextRows, extra].flatMap(parseList);
+  const commit = (nextRows: string[]) => {
+    const typed = nextRows.flatMap(parseList);
     const next = sanitizeEmailList(typed);
-    const rejected = typed.filter((t) => !parseRecipientEmail(t));
+    const rejected = typed.filter((t) => t.trim() && !parseRecipientEmail(t));
     setRows(next);
-    setAdding("");
-    setWarning(
-      rejected.length
-        ? `Not saved — not a valid email: ${rejected.join(", ")}`
-        : null,
-    );
+    const nextWarning = rejected.length
+      ? `Not saved — not a valid email: ${rejected.join(", ")}`
+      : null;
+    setWarning(nextWarning);
+    if (nextWarning) toast("err", nextWarning);
     if (next.join("\0") !== emails.join("\0")) onSave(next);
     return next;
   };
 
-  const atCap = rows.length >= MAX_LEAD_EMAILS;
+  const shown = rows.length > 0 ? rows : [""];
+  const atCap = rows.filter((row) => row.trim()).length >= MAX_LEAD_EMAILS;
+
+  useEffect(() => {
+    if (focusIndex == null) return;
+    inputRefs.current[focusIndex]?.focus();
+    setFocusIndex(null);
+  }, [focusIndex, shown.length]);
 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start gap-3 text-sm text-mist-100">
-        <span className="mt-2 shrink-0 text-mist-500" aria-hidden>
+        <span className="shrink-0 py-1.5 text-mist-500" aria-hidden>
           <MailIcon className="h-4 w-4" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          {rows.map((email, i) => (
+          {shown.map((email, i) => (
             <div
               key={i}
-              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border bg-ink-950/40 px-2.5 py-1.5 focus-within:border-aurora-400/50 ${
+              className={`flex min-w-0 items-center gap-1.5 rounded-lg border bg-ink-950/40 px-2.5 py-1.5 focus-within:border-aurora-400/50 ${
                 warning ? "border-rose-400/60" : "border-white/10"
               }`}
             >
               <input
+                ref={(node) => {
+                  inputRefs.current[i] = node;
+                }}
                 value={email}
                 onChange={(e) => {
                   const value = e.target.value;
-                  setRows((prev) => prev.map((row, j) => (j === i ? value : row)));
+                  setRows((prev) => {
+                    const base = prev.length > 0 ? prev : [""];
+                    return base.map((row, j) => (j === i ? value : row));
+                  });
                 }}
                 onBlur={(e) => {
-                  const next = rows.map((row, j) => (j === i ? e.target.value : row));
+                  const base = rows.length > 0 ? rows : [""];
+                  const next = base.map((row, j) => (j === i ? e.target.value : row));
                   commit(next);
                 }}
                 onKeyDown={(e) => {
@@ -2033,77 +1995,74 @@ function EmailsEditor({
                 }}
                 placeholder={i === 0 ? "name@company.com" : "another@company.com"}
                 aria-label={
-                  i === 0 && rows.length > 1
+                  i === 0 && shown.length > 1
                     ? "Primary email"
                     : `Email ${i + 1}`
                 }
                 disabled={disabled}
                 className={EMAIL_ROW_INPUT}
               />
-              {rows.length > 1 && i === 0 ? (
+              {shown.length > 1 && i === 0 ? (
                 <span className="shrink-0 rounded-md bg-aurora-400/15 px-2 py-0.5 text-[11px] font-medium text-aurora-300">
                   Primary
                 </span>
               ) : null}
-              {rows.length > 1 && i > 0 ? (
+              {shown.length > 1 && i > 0 ? (
                 <button
                   type="button"
                   onClick={() => {
-                    const next = [rows[i], ...rows.filter((_, j) => j !== i)];
+                    const base = rows.length > 0 ? rows : [""];
+                    const next = [base[i], ...base.filter((_, j) => j !== i)];
                     setRows(next);
                     commit(next);
                   }}
                   disabled={disabled}
-                  className="inline-flex min-h-8 shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-medium text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center self-stretch rounded-md px-2 text-[11px] font-medium text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
                 >
                   Make primary
                 </button>
               ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = rows.filter((_, j) => j !== i);
-                  setRows(next);
-                  commit(next);
-                }}
-                disabled={disabled}
-                aria-label={`Remove ${email || "email"}`}
-                className="shrink-0 rounded-md p-0.5 text-mist-500 transition-colors hover:bg-rose-400/10 hover:text-rose-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400/60 disabled:opacity-50"
-              >
-                <XIcon className="h-3.5 w-3.5" />
-              </button>
+              {email || shown.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const base = rows.length > 0 ? rows : [""];
+                    const next = base.filter((_, j) => j !== i);
+                    setRows(next);
+                    commit(next);
+                  }}
+                  disabled={disabled}
+                  aria-label={`Remove ${email || "email"}`}
+                  className="inline-flex w-6 shrink-0 items-center justify-center self-stretch rounded-md text-mist-500 transition-colors hover:bg-rose-400/10 hover:text-rose-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400/60 disabled:opacity-50"
+                >
+                  <XIcon className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+              {i === 0 && !atCap ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const base = rows.length > 0 ? [...rows] : [""];
+                    setRows([...base, ""]);
+                    setFocusIndex(base.length);
+                  }}
+                  disabled={disabled}
+                  aria-label="Add another email"
+                  className="inline-flex w-6 shrink-0 items-center justify-center self-stretch rounded-md text-mist-500 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
+                >
+                  <PlusIcon className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
             </div>
           ))}
           {atCap ? (
             <p className="text-[11px] text-mist-500">
               Up to {MAX_LEAD_EMAILS} emails per lead.
             </p>
-          ) : (
-            <div className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-stroke bg-ink-950/20 px-2.5 py-1.5 focus-within:border-aurora-400/50">
-              <PlusIcon className="h-3.5 w-3.5 shrink-0 text-mist-500" aria-hidden />
-              <input
-                value={adding}
-                onChange={(e) => setAdding(e.target.value)}
-                onBlur={() => {
-                  if (adding.trim()) commit(rows, adding);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-                placeholder={rows.length ? "Add another email" : "name@company.com"}
-                aria-label="Add email"
-                disabled={disabled}
-                className={EMAIL_ROW_INPUT}
-              />
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
-      {warning ? (
-        <p role="alert" className="pl-7 text-xs text-rose-300">
-          {warning}
-        </p>
-      ) : rows.length > 1 ? (
+      {rows.filter((row) => row.trim()).length > 1 ? (
         <p className="pl-7 text-[11px] text-mist-500">
           Outreach is sent to the primary email only.
         </p>
@@ -2119,6 +2078,7 @@ function EditableInfoRow({
   placeholder,
   onSave,
   disabled = false,
+  trailing,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -2127,8 +2087,13 @@ function EditableInfoRow({
   placeholder: string;
   onSave: (raw: string) => string | null | void;
   disabled?: boolean;
+  trailing?: React.ReactNode;
 }) {
   const draft = useDraftField(defaultValue, onSave, disabled);
+  const { toast } = useToast();
+  useEffect(() => {
+    if (draft.warning) toast("err", draft.warning);
+  }, [draft.warning, toast]);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-3 text-sm text-mist-100">
@@ -2154,13 +2119,9 @@ function EditableInfoRow({
               disabled={disabled}
               className="min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70"
             />
+            {trailing}
           </div>
       </div>
-      {draft.warning ? (
-        <p role="alert" className="pl-7 text-xs text-rose-300">
-          {draft.warning}
-        </p>
-      ) : null}
     </div>
   );
 }

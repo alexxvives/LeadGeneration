@@ -188,6 +188,7 @@ await check("test pitch fills placeholders from sample lead", () => {
     demoDone: false,
     conversationStep: null,
     conversationStepAt: null,
+    contactedStep: null,
     createdAt: new Date(0).toISOString(),
   } as Lead;
   const run = {

@@ -3,9 +3,15 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client-api";
 import type { BoardSummary, CrmStage, DashboardStats, WorkspaceSummary } from "@/lib/types";
+import {
+  clickRateHint,
+  formatRate,
+  openRateHint,
+} from "@/lib/outreach/engagement";
 import Link from "next/link";
 import { CRM_STAGE_DOT } from "@/components/ui";
 import { DashboardSkeleton, DeferredSkeleton } from "./skeletons";
+import { useToast } from "@/components/ui/Toaster";
 
 const STAGE_LABELS: Record<CrmStage, string> = {
   new: "New",
@@ -47,13 +53,15 @@ function StatCard({
   label,
   value,
   hint,
+  title,
 }: {
   label: string;
   value: string | number;
   hint?: string;
+  title?: string;
 }) {
   return (
-    <div className="studio-surface min-w-0 p-4 sm:p-5">
+    <div className="studio-surface min-w-0 p-4 sm:p-5" title={title}>
       <p className="kicker">{label}</p>
       <p className="mt-2 font-display text-3xl font-semibold tabular-nums tracking-tight text-mist-100">{value}</p>
       {hint ? <p className="mt-1 text-xs text-mist-500">{hint}</p> : null}
@@ -79,6 +87,7 @@ export function DashboardView({
   );
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -92,7 +101,11 @@ export function DashboardView({
         if (!cancelled) setData(d);
       })
       .catch((e) => {
-        if (!cancelled) setErr(e instanceof Error ? e.message : "Failed to load");
+        if (!cancelled) {
+          const message = e instanceof Error ? e.message : "Failed to load";
+          setErr(message);
+          toast("err", message);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -100,7 +113,7 @@ export function DashboardView({
     return () => {
       cancelled = true;
     };
-  }, [filter]);
+  }, [filter, toast]);
 
   const boardOptions = boardsProp ?? data?.boards ?? [];
 
@@ -108,7 +121,6 @@ export function DashboardView({
     <DeferredSkeleton loading={loading || !data} skeleton={<DashboardSkeleton />}>
       {err ? (
         <div className="py-12 text-center">
-          <p className="text-sm text-rose-300">{err}</p>
           <button
             type="button"
             className="mt-3 text-sm text-aurora-300 underline-offset-2 hover:underline"
@@ -119,9 +131,11 @@ export function DashboardView({
               void api
                 .dashboard(filter === "all" ? null : filter)
                 .then(setData)
-                .catch((e) =>
-                  setErr(e instanceof Error ? e.message : "Failed to load"),
-                )
+                .catch((e) => {
+                  const message = e instanceof Error ? e.message : "Failed to load";
+                  setErr(message);
+                  toast("err", message);
+                })
                 .finally(() => setLoading(false));
             }}
           >
@@ -175,6 +189,85 @@ function DashboardLoaded({
             (data.byCrmStage.closed ?? 0)
           }
           hint={filter === "all" ? "Past New across boards" : `On ${scopeLabel}`}
+        />
+      </div>
+
+      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <StatCard
+          label="Opened"
+          value={data.trackingAvailable ? (data.opened ?? 0) : "—"}
+          hint={data.trackingAvailable ? "Unique opens" : "Not tracked"}
+          title={
+            data.trackingAvailable
+              ? "Sends with at least one open"
+              : "Opens are tracked on Maileroo boards only"
+          }
+        />
+        <StatCard
+          label="Open rate"
+          value={data.trackingAvailable ? formatRate(data.openRate) : "—"}
+          hint={
+            data.trackingAvailable
+              ? openRateHint(data.openRateBasis)
+              : "Not tracked"
+          }
+          title={
+            data.trackingAvailable
+              ? openRateHint(data.openRateBasis)
+              : "Opens are tracked on Maileroo boards only"
+          }
+        />
+        <StatCard
+          label="Clicked"
+          value={data.trackingAvailable ? (data.clicked ?? 0) : "—"}
+          hint={data.trackingAvailable ? "Unique clicks" : "Not tracked"}
+          title={
+            data.trackingAvailable
+              ? "Sends with at least one click"
+              : "Clicks are tracked on Maileroo boards only"
+          }
+        />
+        <StatCard
+          label="Click rate"
+          value={data.trackingAvailable ? formatRate(data.clickRate) : "—"}
+          hint={
+            data.trackingAvailable
+              ? clickRateHint(data.openRateBasis)
+              : "Not tracked"
+          }
+          title={
+            data.trackingAvailable
+              ? clickRateHint(data.openRateBasis)
+              : "Clicks are tracked on Maileroo boards only"
+          }
+        />
+      </div>
+
+      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+        <StatCard
+          label="Delivered"
+          value={data.delivered ?? 0}
+          hint="Delivery webhooks"
+        />
+        <StatCard
+          label="Bounced"
+          value={data.bounced ?? 0}
+          hint="Includes SMTP reason on the lead"
+        />
+        <StatCard
+          label="Deferred"
+          value={data.deferred ?? 0}
+          hint="Delayed, not yet delivered"
+        />
+        <StatCard
+          label="Complaints"
+          value={data.complained ?? 0}
+          hint="Spam complaints"
+        />
+        <StatCard
+          label="Delivery rate"
+          value={formatRate(data.deliveryRate)}
+          hint="Delivered ÷ sent"
         />
       </div>
 
