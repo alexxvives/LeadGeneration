@@ -15,9 +15,9 @@ even after Hermes had already stored the send.
 - Validation, error, and status messages on those screens go to the existing
   toast system. An invalid field may keep a red border.
 - Hermes writes the email-thread fields from sends and provider events.
-  The drawer shows **Open conversation**, a Hermes deep link, because Maileroo
-  has no webmail. The drawer no longer offers a manual override; MCP
-  `update_lead` can still set `email_thread_url`.
+  The drawer shows a header mail icon, tooltip **Open conversation**, only
+  when a thread exists. Maileroo has no webmail. The drawer no longer offers
+  a manual override; MCP `update_lead` can still set `email_thread_url`.
 - A manual drawer or MCP value wins until the next real event.
 - Existing sends are backfilled idempotently on the first request after deploy.
   Empty fields and earlier automatic summaries can be filled. Manual text stays.

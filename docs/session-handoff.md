@@ -20,9 +20,10 @@ stays open. Do not merge until Alex reviews.
   filters and MCP `list_leads` (`min_opens`, `min_clicks`, `real_opens_only`,
   `sort`) stay.
 - Lead drawer no longer shows Source, Owner, Last email date, Last email
-  summary, From, Country, Tags, or the thread-link override. **Open
-  conversation** sits under the email field. The add-email control is on
-  the right of that field. DB columns and MCP fields are unchanged.
+  summary, From, Country, Tags, or the thread-link override. The website
+  open control is an icon inside the website field. **Open conversation**
+  is a header mail icon, shown only when a thread exists. Close is a round
+  button on the popup corner. DB columns and MCP fields are unchanged.
 - Maileroo boards with tracking on get a **Contacted** pipeline focus:
   Sent, Opened, Clicked. Other boards keep one Contacted column.
 - A real open moves Sent → Opened. A click moves to Clicked. Automatic

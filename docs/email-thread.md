@@ -10,8 +10,9 @@ webhook data.
   reply. A bounce looks like `Bounced: <reason>`.
 - **Open conversation** points at Hermes:
   `/app?view=conversations&board=<boardId>&lead=<leadId>`.
-  Maileroo has no webmail URL. The drawer shows **Open conversation** under
-  the email field. A custom thread URL can still be set with MCP `update_lead`.
+  Maileroo has no webmail URL. The drawer shows a mail icon in the header,
+  tooltip **Open conversation**, only when a thread exists. A custom thread
+  URL can still be set with MCP `update_lead`.
 - MCP `update_lead` (`email_thread_url`, `last_email_at`,
   `last_email_summary`) wins until the next real send, reply, or webhook event.
 

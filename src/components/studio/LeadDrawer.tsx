@@ -9,6 +9,7 @@ import { DatePicker } from "@/components/ui/DatePicker";
 import {
   ArrowIcon,
   BuildingIcon,
+  ExternalLinkIcon,
   GlobeIcon,
   MailIcon,
   PhoneIcon,
@@ -144,6 +145,14 @@ interface DrawerProps {
   profileId?: string | null;
   /** Open another lead from a duplicate warning. */
   onOpenLead?: (leadId: string) => void;
+}
+
+function leadHasEmailThread(lead: LeadWithOutreach): boolean {
+  return Boolean(
+    lead.emailThreadUrl?.trim() ||
+      lead.lastEmailAt?.trim() ||
+      lead.lastEmailSummary?.trim(),
+  );
 }
 
 function parseList(raw: string): string[] {
@@ -902,15 +911,16 @@ export function LeadDrawer(props: DrawerProps) {
         aria-modal="true"
         aria-labelledby="lead-drawer-title"
         aria-busy={lead.detailLoaded !== true}
-        className={`relative flex w-full flex-col overflow-hidden border-white/10 bg-ink-900 shadow-2xl max-md:h-dvh max-md:border-0 md:animate-float-up md:border ${
+        className={`relative flex w-full flex-col overflow-visible border-white/10 bg-ink-900 shadow-2xl max-md:h-dvh max-md:border-0 md:animate-float-up md:border ${
           mode === "info"
             ? "max-md:max-h-none md:max-h-[min(90dvh,720px)] md:max-w-[67.1rem] md:rounded-xl2"
             : "max-md:max-h-none md:h-[min(90dvh,860px)] md:max-w-[56rem] md:rounded-xl2"
         }`}
       >
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden max-md:rounded-none md:rounded-xl2">
 
         {/* Header */}
-        <div className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-3 border-b border-white/5 bg-ink-900/90 p-4 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl md:p-6 md:pt-6">
+        <div className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-3 border-b border-white/5 bg-ink-900/90 p-4 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl max-md:pr-14 md:p-6 md:pt-6">
           <div className="min-w-0 flex-1 pr-2">
             {lead.detailLoaded !== true ? (
               <p className="sr-only" role="status">
@@ -1043,6 +1053,26 @@ export function LeadDrawer(props: DrawerProps) {
                   </button>
               )
             ) : null}
+            {leadHasEmailThread(lead) ? (
+              <a
+                href={
+                  lead.emailThreadUrl && !isHermesConversationUrl(lead.emailThreadUrl)
+                    ? lead.emailThreadUrl
+                    : leadConversationUrl(
+                        typeof window !== "undefined"
+                          ? window.location.origin
+                          : "http://localhost:3000",
+                        lead.id,
+                        lead.boardId,
+                      )
+                }
+                className="rounded-lg p-2 text-mist-500 transition-colors hover:bg-white/5 hover:text-aurora-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+                aria-label="Open conversation"
+                title="Open conversation"
+              >
+                <MailIcon className="h-5 w-5" />
+              </a>
+            ) : null}
             {mode === "info" ? (
               <button
                 type="button"
@@ -1054,15 +1084,6 @@ export function LeadDrawer(props: DrawerProps) {
                 <TreeIcon className="h-5 w-5" />
               </button>
             ) : null}
-            <button
-              type="button"
-              onClick={requestClose}
-              className="rounded-lg p-2 text-mist-500 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-              aria-label="Close (Esc)"
-              title="Close (Esc)"
-            >
-              <XIcon className="h-5 w-5" />
-            </button>
           </div>
         </div>
 
@@ -1168,38 +1189,26 @@ export function LeadDrawer(props: DrawerProps) {
 
           {/* Contact info — all fields editable */}
           <section className="grid min-w-0 gap-2.5">
-            <div className="grid min-w-0 gap-1">
-              <div className="flex min-w-0 items-center justify-end pl-7">
-                {isUsableWebsite(lead.website) ? (
-                  <a
-                    href={lead.website!}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={lead.website!}
-                    className="min-w-0 truncate text-[11px] text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-                  >
-                    Open {displayWebsite(lead.website)}
-                  </a>
-                ) : (
-                  <a
-                    href={`https://www.google.com/search?q=${encodeURIComponent(
-                      [lead.company, lead.location].filter(Boolean).join(" "),
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Search the web for this lead"
-                    className="min-w-0 truncate text-[11px] text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-                  >
-                    No website on file — Google search for this lead
-                  </a>
-                )}
-              </div>
               <EditableInfoRow
                 icon={<GlobeIcon className="h-4 w-4" />}
                 label="Website"
                 defaultValue={lead.website ?? ""}
                 fieldKey={`${lead.id}-website-${lead.website ?? ""}`}
                 placeholder="https://…"
+                trailing={
+                  isUsableWebsite(lead.website) ? (
+                    <a
+                      href={lead.website!}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`Open ${displayWebsite(lead.website)}`}
+                      aria-label={`Open ${displayWebsite(lead.website)}`}
+                      className="-my-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-mist-500 transition-colors hover:bg-white/5 hover:text-aurora-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+                    >
+                      <ExternalLinkIcon className="h-3.5 w-3.5" />
+                    </a>
+                  ) : null
+                }
                 onSave={(raw) => {
                   const next = raw.trim() || null;
                   if (next !== (lead.website ?? null)) {
@@ -1207,7 +1216,6 @@ export function LeadDrawer(props: DrawerProps) {
                   }
                 }}
               />
-            </div>
             <EditableInfoRow
               icon={<BuildingIcon className="h-4 w-4" />}
               label="Company type"
@@ -1230,22 +1238,6 @@ export function LeadDrawer(props: DrawerProps) {
                 }
               }}
             />
-            <a
-              href={
-                lead.emailThreadUrl && !isHermesConversationUrl(lead.emailThreadUrl)
-                  ? lead.emailThreadUrl
-                  : leadConversationUrl(
-                      typeof window !== "undefined"
-                        ? window.location.origin
-                        : "http://localhost:3000",
-                      lead.id,
-                      lead.boardId,
-                    )
-              }
-              className="pl-7 text-sm text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-            >
-              Open conversation
-            </a>
             <EditableInfoRow
               icon={<PhoneIcon className="h-4 w-4" />}
               label="Phones"
@@ -1881,6 +1873,16 @@ export function LeadDrawer(props: DrawerProps) {
             </>
           )}
         </div>
+        </div>
+        <button
+          type="button"
+          onClick={requestClose}
+          className="absolute z-30 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-ink-800 text-mist-200 shadow-lg transition-colors hover:bg-ink-700 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 max-md:right-3 max-md:top-[max(0.75rem,env(safe-area-inset-top))] md:-right-4 md:-top-4"
+          aria-label="Close (Esc)"
+          title="Close (Esc)"
+        >
+          <XIcon className="h-4 w-4" />
+        </button>
       </aside>
       {treeOpen ? (
         <OnboardingTreeDialog
@@ -2076,6 +2078,7 @@ function EditableInfoRow({
   placeholder,
   onSave,
   disabled = false,
+  trailing,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -2084,6 +2087,7 @@ function EditableInfoRow({
   placeholder: string;
   onSave: (raw: string) => string | null | void;
   disabled?: boolean;
+  trailing?: React.ReactNode;
 }) {
   const draft = useDraftField(defaultValue, onSave, disabled);
   const { toast } = useToast();
@@ -2115,6 +2119,7 @@ function EditableInfoRow({
               disabled={disabled}
               className="min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 placeholder:text-mist-500 disabled:cursor-not-allowed disabled:opacity-70"
             />
+            {trailing}
           </div>
       </div>
     </div>
