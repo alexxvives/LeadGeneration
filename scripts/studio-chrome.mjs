@@ -44,35 +44,30 @@ async function runPhone(page) {
   await page.goto(`${BASE}/app?view=leads`, { waitUntil: "networkidle" });
   await page.locator('[data-testid="leads-filter-menu"]').waitFor({ timeout: 25000 });
 
-  const searchToggle = page.locator('[data-testid="lead-search-toggle"]');
-  const alwaysField = page.locator('input[placeholder="Search leads…"]');
+  const phoneSearch = page.locator('[data-testid="leads-phone-search"]');
   const filterMenu = page.locator('[data-testid="leads-filter-menu"]');
-  const exportBtn = page.getByRole("button", { name: /export excel/i });
   const addBtn = page.getByRole("button", { name: /^add lead$/i });
-  check("Leads: search is an icon, not a full-width field", await visible(searchToggle));
-  check(
-    "Leads: no always-visible Search leads input",
-    (await countVisible(alwaysField)) === 0,
-  );
+  check("Leads: iOS search field is visible", await visible(phoneSearch));
   check("Leads: filter menu is one control", await visible(filterMenu));
-  check("Leads: Export reachable", await visible(exportBtn));
-  check("Leads: Add reachable", await visible(addBtn));
+  check("Leads: Add is the floating button", await visible(addBtn));
+  check(
+    "Leads: no default checkboxes",
+    (await page.locator('[data-testid="mobile-lead-list"] input[type="checkbox"]').count()) === 0,
+  );
   check(
     "Leads: Table/Cards/Map not a full-width row",
     (await countVisible(page.getByRole("button", { name: /^table$/i }))) === 0,
   );
 
-  await searchToggle.click();
-  const searchInput = page.locator('[data-testid="lead-search-input"]:visible');
-  await searchInput.waitFor({ state: "visible", timeout: 4000 });
-  await searchInput.fill("acme");
-  check("Leads: search icon expands and accepts type", (await searchInput.inputValue()) === "acme");
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
+  await phoneSearch.fill("acme");
+  check("Leads: search field accepts type", (await phoneSearch.inputValue()) === "acme");
+  await phoneSearch.fill("");
 
   await filterMenu.click();
-  const cardsOpt = page.getByRole("button", { name: /^cards$/i });
-  check("Leads: filter menu lists layout", await visible(cardsOpt));
+  const listOpt = page.getByRole("button", { name: /^list$/i });
+  const exportRow = page.getByText(/export excel/i);
+  check("Leads: filter sheet lists layout", await visible(listOpt));
+  check("Leads: Export lives in the filter sheet", await visible(exportRow));
   await page.keyboard.press("Escape");
 
   await page.goto(`${BASE}/app?view=pipeline`, { waitUntil: "networkidle" });
@@ -96,15 +91,14 @@ async function runPhone(page) {
   const tabs = page.locator('[data-testid="pipeline-stage-tabs"] [role="tab"]');
   const tabCount = await tabs.count();
   check("Pipeline: all stage tabs present", tabCount >= 5, `got ${tabCount}`);
-  let allFullyVisible = true;
+  const tabBoxes = [];
   for (let i = 0; i < tabCount; i++) {
-    const box = await tabs.nth(i).boundingBox();
-    if (!box || box.x + box.width > 390 + 1 || box.x < -1) allFullyVisible = false;
+    tabBoxes.push(await tabs.nth(i).boundingBox());
   }
-  check("Pipeline: no clipped stage tab", allFullyVisible);
+  const tabTops = tabBoxes.map((box) => box?.y ?? 0);
+  const sameRow = tabTops.every((y) => Math.abs(y - tabTops[0]) < 4);
+  check("Pipeline: stage tabs stay on one scrollable row", sameRow);
 
-  const moveHint = page.getByText("move to change stage");
-  check("Pipeline: phone move hint", await visible(moveHint));
   check(
     "Pipeline: no full-width Move to… under cards",
     (await page.getByText("Move to…").count()) === 0,
@@ -134,10 +128,14 @@ async function runPhone(page) {
     (await countVisible(page.locator('input[placeholder="Search leads…"]'))) === 0,
   );
 
-  await page.getByRole("button", { name: /open menu/i }).click();
+  await page.getByRole("button", { name: /^more$/i }).click();
   const overlay = page.locator("#studio-nav-sheet");
   await overlay.waitFor({ state: "visible", timeout: 5000 }).catch(() => null);
-  check("Overlay opens", await visible(overlay));
+  check("More sheet opens", await visible(overlay));
+  check(
+    "Tab bar is visible",
+    await visible(page.locator('[data-testid="studio-tab-bar"]')),
+  );
   const settings = overlay.getByRole("link", { name: /^settings$/i });
   check("Overlay: Settings visible without scrolling past profile", await visible(settings));
   const logout = overlay.getByRole("button", { name: /sign out/i });

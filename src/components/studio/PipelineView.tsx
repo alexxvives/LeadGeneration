@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -27,10 +27,11 @@ import {
   contactedBucket,
   isContactedStep,
 } from "@/lib/contacted-steps";
-import { WaitingIcon } from "@/components/icons";
+import { PipelineIcon, WaitingIcon } from "@/components/icons";
 import { CRM_STAGE_DOT } from "@/components/ui";
 import { hasPendingTask } from "@/lib/follow-ups";
 import { Bone, useStableDuringLoad } from "./skeletons";
+import { MobileSheet, SheetChoice } from "./MobileSheet";
 import { VirtualColumnList } from "./virtual-list";
 import {
   countryFlagEmoji,
@@ -136,7 +137,7 @@ export type PipelineFocus = "stages" | "conversation" | "contacted";
 const TAB_SHORT: Record<CrmStage, string> = {
   new: "New",
   contacted: "Contacted",
-  in_conversation: "In convo",
+  in_conversation: "In conversation",
   closed: "Closed",
   not_interested: "Not interested",
 };
@@ -174,7 +175,7 @@ function useStageLeads(
     () => allLeads.filter((l) => l.crmStage === stage),
     [allLeads, stage],
   );
-  const compare = useCallback(compareColumnLeads(stage), [stage]);
+  const compare = useMemo(() => compareColumnLeads(stage), [stage]);
   return useStableDuringLoad(raw, compare, backfilling);
 }
 
@@ -262,11 +263,13 @@ export function PipelineFocusToggle({
   onChange,
   className = "",
   showContacted = false,
+  compact = false,
 }: {
   value: PipelineFocus;
   onChange: (next: PipelineFocus) => void;
   className?: string;
   showContacted?: boolean;
+  compact?: boolean;
 }) {
   const options: Array<[PipelineFocus, string]> = [
     ["stages", "Stages"],
@@ -287,7 +290,11 @@ export function PipelineFocusToggle({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(id)}
-            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+            className={`inline-flex items-center rounded-full font-medium transition-colors ${
+              compact
+                ? "min-h-11 px-2.5 text-xs"
+                : "min-h-11 px-3 text-sm md:min-h-0 md:py-1 md:text-xs"
+            } ${
               on
                 ? "bg-aurora-400 text-on-accent"
                 : "text-mist-300 hover:text-mist-100"
@@ -346,7 +353,10 @@ export function PipelineView({
   });
   const [unresponsiveOpen, setUnresponsiveOpen] = useState(false);
   const [narrowStage, setNarrowStage] = useState<CrmStage>("new");
+  const [moveLeadId, setMoveLeadId] = useState<string | null>(null);
   const [narrowBucket, setNarrowBucket] = useState<string>(CONVERSATION_STEPS[0]!.id);
+  const pickedNarrowStage = useRef(false);
+  const swipeStartX = useRef<number | null>(null);
   const [zoomedColumnId, setZoomedColumnId] = useState<string | null>(null);
   const wideBoard = useWideBoard();
 
@@ -366,6 +376,22 @@ export function PipelineView({
   useEffect(() => {
     setZoomedColumnId(null);
   }, [focus]);
+
+  useEffect(() => {
+    if (pickedNarrowStage.current || leads.length === 0) return;
+    const currentCount = leads.filter(
+      (l) => (l.crmStage ?? "new") === narrowStage,
+    ).length;
+    if (currentCount > 0) {
+      pickedNarrowStage.current = true;
+      return;
+    }
+    const first = ALL_STAGE_TABS.find((col) =>
+      leads.some((l) => (l.crmStage ?? "new") === col.stage),
+    );
+    if (first) setNarrowStage(first.stage);
+    pickedNarrowStage.current = true;
+  }, [leads, narrowStage]);
 
   const activeLead = activeId ? leads.find((l) => l.id === activeId) : null;
 
@@ -502,6 +528,22 @@ export function PipelineView({
       : focus === "contacted"
         ? narrowContactedLeads.length
         : narrowCount;
+  const stageTabsRef = useRef<HTMLDivElement>(null);
+  const activeStageKey =
+    focus === "contacted"
+      ? narrowContacted
+      : focus === "conversation"
+        ? narrowBucket
+        : narrowStage;
+
+  useEffect(() => {
+    const root = stageTabsRef.current;
+    if (!root) return;
+    const active = root.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!active) return;
+    const left = active.offsetLeft - (root.clientWidth - active.offsetWidth) / 2;
+    root.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+  }, [activeStageKey, focus]);
 
   return (
     <PipelineCardActions.Provider
@@ -511,14 +553,6 @@ export function PipelineView({
       }}
     >
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-3">
-      {onFocusChange ? (
-        <PipelineFocusToggle
-          value={focus}
-          onChange={onFocusChange}
-          showContacted={showContacted}
-          className="self-start lg:hidden"
-        />
-      ) : null}
       <DndContext
         sensors={sensors}
         collisionDetection={pointerWithin}
@@ -526,21 +560,36 @@ export function PipelineView({
         onDragEnd={handleDragEnd}
       >
       <>
-      <p className="shrink-0 text-xs uppercase tracking-widest text-mist-500">
+      <div className="flex shrink-0 items-center justify-between gap-2 lg:hidden">
+        <p className="text-sm text-mist-500">
+          <span className="tabular-nums text-mist-300">{headCount}</span>{" "}
+          {focus === "conversation"
+            ? `conversation${headCount === 1 ? "" : "s"}`
+            : `lead${headCount === 1 ? "" : "s"}`}
+        </p>
+        {onFocusChange ? (
+          <PipelineFocusToggle
+            value={focus}
+            onChange={onFocusChange}
+            showContacted={showContacted}
+            compact
+          />
+        ) : null}
+      </div>
+      <p className="hidden shrink-0 text-xs uppercase tracking-widest text-mist-500 lg:block">
         <span className="font-semibold text-mist-200">{headCount}</span>{" "}
         {focus === "conversation"
           ? `conversation${headCount === 1 ? "" : "s"}`
           : `lead${headCount === 1 ? "" : "s"}`}
-          <span className="hidden lg:inline">
-            {focus === "conversation" || focus === "contacted"
-              ? " · drag to change where they are"
-              : " · drag to change stage"}
-          </span>
+        {focus === "conversation" || focus === "contacted"
+          ? " · drag to change where they are"
+          : " · drag to change stage"}
       </p>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:hidden">
         <div
-          className="flex shrink-0 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          ref={stageTabsRef}
+          className="pipeline-stage-strip -mx-4 flex shrink-0 flex-nowrap gap-2 overflow-x-auto px-4 pb-1 pr-8 [scrollbar-width:none]"
           role="tablist"
           aria-label={
             focus === "conversation"
@@ -562,7 +611,7 @@ export function PipelineView({
                     active={active}
                     dropEnabled={!wideBoard}
                     onClick={() => setNarrowContacted(col.id)}
-                    className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                    className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors ${
                       active
                         ? "bg-aurora-400 text-on-accent"
                         : "border border-white/10 bg-ink-900/60 text-mist-300 hover:text-mist-100"
@@ -585,7 +634,7 @@ export function PipelineView({
                     active={active}
                     dropEnabled={!wideBoard}
                     onClick={() => setNarrowBucket(col.id)}
-                    className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                    className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors ${
                       active
                         ? "bg-aurora-400 text-on-accent"
                         : "border border-white/10 bg-ink-900/60 text-mist-300 hover:text-mist-100"
@@ -603,7 +652,7 @@ export function PipelineView({
                   active={narrowBucket === "unresponsive"}
                   dropEnabled={!wideBoard}
                   onClick={() => setNarrowBucket("unresponsive")}
-                  className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors ${
                     narrowBucket === "unresponsive"
                       ? "bg-aurora-400 text-on-accent"
                       : "border border-white/10 bg-ink-900/60 text-mist-300 hover:text-mist-100"
@@ -627,7 +676,7 @@ export function PipelineView({
                 active={active}
                 dropEnabled={!wideBoard}
                 onClick={() => setNarrowStage(col.stage)}
-                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors ${
                   active
                     ? "bg-aurora-400 text-on-accent"
                     : "border border-white/10 bg-ink-900/60 text-mist-300 hover:text-mist-100"
@@ -640,7 +689,41 @@ export function PipelineView({
             );
           })}
         </div>
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl2 border border-white/10 bg-ink-950/40">
+        <div
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          onTouchStart={(e) => {
+            swipeStartX.current = e.changedTouches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const start = swipeStartX.current;
+            swipeStartX.current = null;
+            if (start == null) return;
+            const dx = (e.changedTouches[0]?.clientX ?? start) - start;
+            if (Math.abs(dx) < 56) return;
+            const dir = dx < 0 ? 1 : -1;
+            if (focus === "contacted") {
+              const ids = CONTACTED_COLUMNS.map((c) => c.id);
+              const i = ids.indexOf(narrowContacted);
+              const next = ids[i + dir];
+              if (next) setNarrowContacted(next);
+              return;
+            }
+            if (focus === "conversation") {
+              const ids = [
+                ...CONVERSATION_COLUMNS.map((c) => c.id),
+                "unresponsive",
+              ];
+              const i = ids.indexOf(narrowBucket);
+              const next = ids[i + dir];
+              if (next) setNarrowBucket(next);
+              return;
+            }
+            const ids = ALL_STAGE_TABS.map((c) => c.stage);
+            const i = ids.indexOf(narrowStage);
+            const next = ids[i + dir];
+            if (next) setNarrowStage(next);
+          }}
+        >
           {mobileLeads.length === 0 ? (
             backfilling && !filterActive && focus !== "conversation" && mobileCount > 0 ? (
               <div
@@ -659,21 +742,28 @@ export function PipelineView({
                 ))}
               </div>
             ) : (
-              <p className="px-2 py-6 text-center text-xs leading-relaxed text-mist-500">
-                {filterActive ? "No matching leads." : mobileEmpty}
-              </p>
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/5 text-mist-400" aria-hidden>
+                  <PipelineIcon className="h-6 w-6" />
+                </span>
+                <p className="text-base text-mist-300">
+                  {filterActive ? "No matching leads." : mobileEmpty}
+                </p>
+              </div>
             )
           ) : (
             <VirtualColumnList
               items={mobileLeads}
-              estimateSize={148}
-              padding={12}
-              gap={8}
+              estimateSize={72}
+              padding={0}
+              gap={0}
+              itemClassName=""
+              className="-mx-4"
               renderItem={(l) => (
-                <DraggablePipelineCard
+                <PhonePipelineCard
                   lead={l}
                   onOpen={openIfClick}
-                  isDragging={l.id === activeId}
+                  onLongPress={() => setMoveLeadId(l.id)}
                 />
               )}
             />
@@ -806,6 +896,26 @@ export function PipelineView({
       </>
       </DndContext>
     </div>
+      <MobileSheet
+        open={Boolean(moveLeadId)}
+        title="Move to stage"
+        onClose={() => setMoveLeadId(null)}
+      >
+        {ALL_STAGE_TABS.map((col) => (
+          <SheetChoice
+            key={col.stage}
+            label={col.title}
+            selected={
+              leads.find((l) => l.id === moveLeadId)?.crmStage === col.stage
+            }
+            onClick={() => {
+              if (!moveLeadId) return;
+              onMoveStage(moveLeadId, col.stage);
+              setMoveLeadId(null);
+            }}
+          />
+        ))}
+      </MobileSheet>
     </PipelineCardActions.Provider>
   );
 }
@@ -1101,10 +1211,12 @@ function PipelineCardFace({
   lead,
   onOpen,
   className = "",
+  phone = false,
 }: {
   lead: LeadWithOutreach;
   onOpen: (id: string) => void;
   className?: string;
+  phone?: boolean;
 }) {
   const { tasksByLeadId } = usePipelineCardActions();
   const { waitingOnUs, replied } =
@@ -1119,15 +1231,23 @@ function PipelineCardFace({
     <div
       onClick={() => onOpen(lead.id)}
       data-testid="pipeline-lead-card"
-      className={`group relative flex h-auto cursor-pointer items-start gap-1 rounded-xl px-3 py-2.5 transition-all ${
-        replied
-          ? "border border-sky-400/50 bg-sky-400/10 shadow-[0_0_0_1px_rgba(56,189,248,0.25)] ring-1 ring-sky-400/30 hover:bg-sky-400/15"
-          : "border border-white/5 bg-ink-900/60 hover:bg-white/[0.03]"
+      className={`group relative flex h-auto min-h-11 cursor-pointer items-start gap-1 transition-all ${
+        phone
+          ? `min-h-[4.5rem] border-b border-stroke px-4 py-3 ${
+              replied ? "bg-sky-400/10" : "bg-transparent active:bg-white/[0.04]"
+            }`
+          : `rounded-xl px-3 py-3 lg:py-2.5 ${
+              replied
+                ? "border border-sky-400/50 bg-sky-400/10 shadow-[0_0_0_1px_rgba(56,189,248,0.25)] ring-1 ring-sky-400/30 hover:bg-sky-400/15"
+                : "border border-white/5 bg-ink-900/60 hover:bg-white/[0.03]"
+            }`
       } ${className}`}
     >
       {lead.unseenNote ? (
         <span
-          className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-ink-950"
+          className={`absolute h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-ink-950 ${
+            phone ? "right-4 top-3" : "-right-1 -top-1"
+          }`}
           title="Unseen note"
           aria-label="Unseen note"
           data-testid="pipeline-unseen-note"
@@ -1141,7 +1261,7 @@ function PipelineCardFace({
               aria-hidden
             />
           ) : null}
-          <p className="min-w-0 break-words text-sm font-medium leading-snug text-mist-100">
+          <p className="min-w-0 break-words text-base font-medium leading-snug text-mist-100 lg:text-sm">
             {lead.company}
           </p>
           {flag && country ? (
@@ -1167,7 +1287,7 @@ function PipelineCardFace({
           >
             {type ? (
               <span
-                className="max-w-[70%] truncate rounded-full bg-ink-800/80 px-1.5 py-0.5 text-[10px] font-medium text-mist-300 ring-1 ring-ink-600/40"
+                className="max-w-[70%] truncate rounded-full bg-ink-800/80 px-2 py-0.5 text-xs font-medium text-mist-300 ring-1 ring-ink-600/40 lg:px-1.5 lg:text-[10px]"
                 title={`Business type: ${type}`}
               >
                 {type}
@@ -1177,7 +1297,7 @@ function PipelineCardFace({
             )}
             {days != null ? (
               <span
-                className={`ml-auto shrink-0 tabular-nums text-[10px] font-medium ${
+                className={`ml-auto shrink-0 tabular-nums text-xs font-medium lg:text-[10px] ${
                   daysStale ? "text-rose-500" : "text-mist-500"
                 }`}
                 title={
@@ -1274,6 +1394,48 @@ function DroppableTab({
     >
       {children}
     </button>
+  );
+}
+
+function PhonePipelineCard({
+  lead,
+  onOpen,
+  onLongPress,
+}: {
+  lead: LeadWithOutreach;
+  onOpen: (id: string) => void;
+  onLongPress: () => void;
+}) {
+  const timer = useRef<number | null>(null);
+  const held = useRef(false);
+  const clear = () => {
+    if (timer.current != null) {
+      window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+  };
+  return (
+    <div
+      onPointerDown={() => {
+        held.current = false;
+        clear();
+        timer.current = window.setTimeout(() => {
+          held.current = true;
+          onLongPress();
+        }, 480);
+      }}
+      onPointerUp={clear}
+      onPointerCancel={clear}
+      onPointerMove={clear}
+      onClickCapture={(e) => {
+        if (!held.current) return;
+        e.preventDefault();
+        e.stopPropagation();
+        held.current = false;
+      }}
+    >
+      <PipelineCardFace lead={lead} onOpen={onOpen} phone />
+    </div>
   );
 }
 

@@ -59,13 +59,15 @@ Search  →  Enrich  →  Draft  →  Send
 - **`/app` Studio** — the core app (behind login when auth is enforced). Nav
   destinations: **Dashboard · Search · Leads · Pipeline · Conversations · Outreach · Tasks · Calendar · Collaborators · Boards · Runs**.
   At **`lg+`** these live in the left sidebar; the board filter sits above the
-  account card. **Below `lg`** the sidebar is hidden — a top bar opens a
-  labeled overlay (ADR 0037) and the board pill sits in that bar. Settings
-  is a labeled overlay row above the account card (logout icon on that
-  card, same as `lg+`) — not a top-bar gear. Settings follows the board
+  account card. **Below `lg`** the sidebar is hidden — the large-title row
+  shows the view name, a compact board chip, and search, and a bottom tab
+  bar holds Search, Leads, Pipeline, Outreach, and More (ADR 0056 / 0057 / 0058).
+  More opens the remaining
+  destinations plus Settings and the account card (logout icon on that
+  card, same as `lg+`). Settings follows the board
   selected in the sidebar (pitch, From/keys, mailbox pool, Test Send).
-  Settings uses four wrapping tabs: **Pitch & Test Send**, **Sending &
-  Mailboxes**, **Team**, and **MCP**. Plan, resources, and
+  Settings uses four tabs: **Pitch**, **Sending**, **Team**, and **MCP**
+  on phones, with the longer labels from `sm`. Plan, resources, and
   Danger zone stay below the tabs.
   **Platform admins** get a slim
   ops nav (**Dashboard · Users**) in the sidebar.
@@ -103,8 +105,8 @@ Search  →  Enrich  →  Draft  →  Send
     to widen that column by about 25%; click it again to restore. Other
     columns keep a readable minimum width, and the board scrolls sideways
     instead of clipping headers. Below `lg` it is one stage at a time
-    (a single scrolling row of tabs — no on-card stage select). Hold a card,
-    then drop it on a stage or conversation-step tab to move it.
+    (one scrolling stage row, swipe to change stage — no on-card stage select).
+    Long-press a card to move it from a sheet.
     A **Stages / In conversation** toggle beside the title switches the board
     to in-conversation steps only. On a Maileroo board with tracking on, the
     same toggle also offers **Contacted**, which splits that stage into
@@ -165,8 +167,10 @@ Search  →  Enrich  →  Draft  →  Send
 
   - **Leads** (`?view=leads`) — full list for the active board filter (table /
     map) with a shared **Pipeline** stage filter; Notes + Type columns
-    always on. **Add lead** opens a draft form (Save creates, Cancel
-    discards) and **Export Excel** sit beside the page title.
+    always on. Below `md` the list is native rows with swipe actions; Add is
+    a floating button and Export sits in the filter sheet (ADR 0057).
+    **Add lead** opens a draft form (Save creates, Cancel
+    discards) and **Export Excel** sit beside the page title on desktop.
     **All stages** sits immediately left of Search. Import stays on Search.
     The table has no Fit column so company names and primary emails have
     more room. Table shows a short city label; the drawer keeps the full
@@ -187,11 +191,11 @@ Search  →  Enrich  →  Draft  →  Send
   - **Outreach** (`?view=outreach`) — uncontacted ready leads in a compact
     queue rail from `lg`. Each queue row shows the company and the email
     (or phone if there is no email). Delete leads from the Leads page. The
-    composer is the draft itself. Below `lg` the queue hides behind a pager
-    and Queue sheet so the composer keeps the full height. **All / Email /
-    Phone** sit centered on desktop. Previous and next sit in the sticky
-    pager on phones; `j`/`k` still move the queue on desktop. **?** sits
-    left and **Send and next** is centered under the draft. **Send and next**
+    composer is the draft itself. Below `lg` the queue is a list; tapping a
+    row opens the composer full screen, with Skip and Send on a sticky bar.
+    **All / Email / Phone** sit centered on desktop and in a filter sheet on
+    phones. `j`/`k` still move the queue on desktop. **?** sits
+    left and **Send and next** is centered under the draft on desktop. **Send and next**
     sends that email and opens the following lead, unless another lead was
     opened while the send was in flight — then the queue stays on that lead.
     Keyboard: `j`/`k` next/prev, `e` editor, `a` focus Send, `s` send, `x`
@@ -232,8 +236,8 @@ Search  →  Enrich  →  Draft  →  Send
     holds the board, the tick stays on screen but is disabled; hover explains they
     must **Take control**. Desktop shows a compact **Live · name · Take**
     pill beside the title. Below `lg` a pulsating dot sits next to the
-    phone top-bar title (tap to see who and take control). Search is the
-    top-bar icon; the active board pill sits in the same top bar.
+    phone title (tap to see who and take control). Search is the
+    title-row icon; the active board chip sits on the same title row.
     Day cells use that same split on phone and desktop: text for notes and
     tasks, icon plus count for the rest.
     The lead drawer
@@ -312,10 +316,10 @@ Search  →  Enrich  →  Draft  →  Send
     Opening the drawer marks it seen and accents those notes. New MCP notes
     are stored as `AI: …` with author `AI (<key name>)`. Empty values are
     omitted. Closed leads also get a **Documents** drop zone (PDF / Office /
-    images, 4 MB — ADR 0038). Sales-stage chips scroll sideways on phone
-    instead of wrapping. The header no longer repeats the CRM stage pill.
+    images, 4 MB — ADR 0038). On phones, Stage and Reached via open bottom
+    sheets. The header no longer repeats the CRM stage pill.
 
-- **`/app/settings`** — four wrapping tabs for the board selected in the
+- **`/app/settings`** — four tabs for the board selected in the
   sidebar: **Pitch & Test Send** (sender profile; language flag persists as
   `templateLang` and only changes the **preview** — template editors stay as
   written; preview may translate for display; Test Send uses `TEST` as the

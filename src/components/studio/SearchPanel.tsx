@@ -183,7 +183,7 @@ function LocationCombobox({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={activeId}
-          className={`w-full rounded-lg border bg-ink-900/60 px-4 py-3 pr-8 text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60 ${
+          className={`w-full rounded-lg border bg-ink-900/60 px-4 py-3 pr-8 text-base text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60 max-lg:rounded-xl max-lg:border-0 max-lg:bg-ink-900/80 ${
             needsPick ? "border-amber-400/40" : "border-white/10"
           }`}
           aria-describedby={needsPick ? `${listId}-hint` : undefined}
@@ -360,7 +360,6 @@ export function SearchPanel({
     });
   };
 
-  const active = STRATEGIES.find((s) => s.id === searchStrategy) ?? STRATEGIES[0]!;
 
   const applyIcp = (icp: SavedIcp) => {
     setNiche(icp.niche);
@@ -401,7 +400,7 @@ export function SearchPanel({
   return (
     <form
       onSubmit={submit}
-      className="studio-surface w-full p-5 sm:p-6"
+      className="studio-surface studio-surface-phone-plain w-full p-5 sm:p-6"
       data-tour="search-panel"
     >
       <div className="grid gap-4 min-[520px]:grid-cols-[1.4fr_1fr]">
@@ -411,7 +410,7 @@ export function SearchPanel({
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
             placeholder="e.g. dentist clinics"
-            className="w-full rounded-lg border border-stroke bg-ink-900/60 px-4 py-3 text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60"
+            className="w-full rounded-lg border border-stroke bg-ink-900/60 px-4 py-3 text-base text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 transition-colors placeholder:text-mist-500 focus:border-aurora-400/60 max-lg:rounded-xl max-lg:border-0 max-lg:bg-ink-900/80"
           />
         </Field>
         <Field label="Location" hint="Optional">
@@ -534,7 +533,7 @@ export function SearchPanel({
                   aria-checked={isActive}
                   title={s.summary}
                   onClick={() => setSearchStrategy(s.id)}
-                  className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+                  className={`min-h-11 rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
                     isActive
                       ? "bg-aurora-400 text-on-accent"
                       : "text-mist-300 hover:text-mist-100"
@@ -575,7 +574,7 @@ export function SearchPanel({
                         : `Find ${n} leads`
                   }
                   onClick={() => !disabled && setMaxLeads(n)}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
+                  className={`min-h-11 min-w-11 rounded-md px-3 py-1.5 text-sm font-medium tabular-nums transition-colors ${
                     isActive
                       ? "bg-aurora-400 text-on-accent"
                       : disabled
@@ -591,10 +590,6 @@ export function SearchPanel({
               );
             })}
           </div>
-        </div>
-        <div className="mt-3 rounded-xl border border-white/10 bg-ink-950/40 px-4 py-3">
-          <p className="text-sm font-medium text-mist-100">{active.summary}</p>
-          <p className="mt-1.5 text-xs leading-relaxed text-mist-400">{active.detail}</p>
         </div>
       </div>
       <div className="mt-5 flex items-center justify-center gap-4">

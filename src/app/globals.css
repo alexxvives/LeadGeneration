@@ -391,10 +391,30 @@ html[data-theme="light"] {
     font-variant-numeric: tabular-nums;
   }
 
+  @media (max-width: 1023px) {
+    html,
+    body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+    .studio-root {
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+  }
+
   .studio-surface {
     border-radius: var(--radius-card);
     border: 1px solid var(--border-subtle);
     background-color: var(--ink-900);
+  }
+  @media (max-width: 1023px) {
+    .studio-surface.studio-surface-phone-plain {
+      border: 0;
+      background: transparent;
+      border-radius: 0;
+      box-shadow: none;
+    }
   }
 
   .btn-primary,
@@ -453,7 +473,7 @@ html[data-theme="light"] {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--aurora-400) 70%, transparent);
   }
 
-  @media (max-width: 767px) {
+  @media (max-width: 1023px) {
     .studio-root input,
     .studio-root select,
     .studio-root textarea {
@@ -464,6 +484,63 @@ html[data-theme="light"] {
     .btn-ghost {
       min-height: 2.75rem;
     }
+  }
+
+  .studio-tabbar {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .pipeline-stage-strip {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 1.5rem,
+      #000 calc(100% - 2.5rem),
+      transparent
+    );
+  }
+
+  /* Tap focus must not paint the UA rectangle; keyboard focus stays visible. */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  /* Next.js dev badge sits on the phone UI. Keep it out of the studio. */
+  nextjs-portal,
+  [data-nextjs-dev-overlay],
+  [data-next-badge-root] {
+    display: none !important;
+  }
+
+  /* Full-screen lead sheet covers the phone header, so a top toast would hide the name. */
+  @media (max-width: 767px) {
+    body:has([data-lead-drawer]) .studio-toast-host {
+      top: auto;
+      bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+  }
+
+  /* Expanded lead search takes the title row; title and board would overflow. */
+  .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) .studio-phone-title,
+  .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) .studio-phone-board {
+    display: none;
+  }
+  .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) #studio-phone-search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) {
+    overflow: visible;
+  }
+
+  .studio-icon-btn {
+    display: inline-flex;
+    height: 2.75rem;
+    width: 2.75rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
   }
 
   .glass {

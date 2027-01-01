@@ -81,7 +81,7 @@ export function SettingsTeamPanel() {
     return (
       <div className="rounded-xl border border-stroke p-5">
         <p className="text-sm text-mist-300">
-          Select a board in the sidebar to manage its team.
+          Select a board from the board picker to manage its team.
         </p>
       </div>
     );

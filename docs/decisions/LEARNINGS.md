@@ -4,6 +4,48 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Phone board chrome belongs on the large-title row
+- A 56px bar above every large title wasted a row on 390×844. The title
+  row now holds the view name, a compact board chip, and search.
+- Opening a sheet focused the first control, so the More logo and stage
+  close button painted the UA rectangle. Sheets focus the dialog panel;
+  outlines stay on `:focus-visible`.
+- Untracked dashboard metrics rendered as a column of dashes. Phone
+  hides those rows and shows one empty card until the first tracked send.
+
+### 2027-01-01 — Phone lead fields must shrink or the open icon clips
+- A long website URL set the grouped field row to its min-content width.
+  The section stayed 358px and `overflow: hidden` clipped the 44px open icon
+  past the right edge. Field rows need `min-w-0` so the URL truncates and
+  the icon stays on screen.
+- Search is `?view=board` as well as `/app`. The phone tab bar treated only
+  an empty view as Search, so More looked selected on the Search screen.
+
+### 2027-01-01 — Phone toasts and search hits stay on screen
+- A 28rem search-results list aligned to the right of the phone field hung
+  36px off the left edge. On phones the list now matches the field width.
+- Bottom toasts covered Outreach Send and the tab bar. Phone toasts sit
+  under the status bar; desktop toasts stay bottom-right.
+- The full-screen lead sheet covers that phone header, so a top toast hid
+  the company name. While the sheet is open, phone toasts sit at the bottom.
+
+### 2027-01-01 — Phone header search must own the top bar
+- Expanding the 44px search field beside the view title and board pill made
+  `.studio-root` scroll sideways even when `document.scrollWidth` stayed 390.
+- While the search input is open, the phone header hides the title and board
+  pill and lets the field take the row.
+
+### 2027-01-01 — Phone studio needed a tab bar, not a hamburger
+- At 390×844 the lead drawer header put the company field, trash, tree, and
+  close X on one row, and stage / Reached via chips scrolled off-screen.
+- Primary destinations now sit on a bottom tab bar. More holds the rest
+  (Dashboard, Tasks, Calendar, Collaborators, Boards, Runs, Settings).
+  Chips wrap. The drawer is a full-screen sheet with the name on its own row.
+- A spacer under the studio pane keeps lists and Settings from sitting under
+  the tab bar. Desktop sidebar and kanban stay as they were.
+
+
+
 ### 2027-01-01 — Lead drawer email row was taller because of min-h-11
 - Other drawer fields use `px-2.5 py-1.5` and no minimum height. The email
   row and the old “Add another email” row also set `min-h-11` (44px), so

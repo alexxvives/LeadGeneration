@@ -70,7 +70,7 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0029 — Draft is Ready to Contact — no Approve step](0029-draft-is-ready-no-approve.md) _(amends constitution Art. I.1)_
 - [0030 — Board lock: Live chip + take control](0030-board-lock-take-control.md) _(amends 0015)_
 - [0036 — Board-scoped collaborators (Contacts)](0036-board-contacts.md)
-- [0037 — Studio overlay nav below `lg`](0037-studio-overlay-nav.md)
+- [0037 — Studio overlay nav below `lg`](0037-studio-overlay-nav.md) _(phone nav superseded by [0056](0056-mobile-studio-redesign.md))_
 - [0038 — Documents on closed leads](0038-closed-lead-documents.md)
 - [0039 — First-class Tasks unified with journal `kind: "task"`](0039-first-class-tasks.md)
 - [0040 — In-conversation steps on the pipeline](0040-conversation-steps.md) _(step list superseded by 0041)_
@@ -89,5 +89,8 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0053 — Toast-only errors and automatic email-thread fields](0053-toast-errors-and-auto-email-thread.md)
 - [0054 — Contacted substages from Maileroo opens and clicks](0054-contacted-substages.md)
 - [0055 — Per-board one-shot follow-up emails](0055-board-follow-up-emails.md)
+- [0056 — Mobile studio redesign: tab bar, wrapping chips, full-screen lead sheet](0056-mobile-studio-redesign.md) _(phone list/chip/pager patterns superseded by [0057](0057-native-phone-studio.md))_
+- [0057 — Native phone studio: lists, sheets, and swipe actions](0057-native-phone-studio.md)
+- [0058 — Phone title row holds the board chip and search](0058-phone-title-row-chrome.md)
 ### Research notes (not ADRs)
 - [Competitor features backlog (Smartlead / Instantly / Lemlist) — 2026-07](competitor-features-2026-07.md)

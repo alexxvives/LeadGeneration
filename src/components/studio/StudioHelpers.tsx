@@ -91,7 +91,7 @@ export function ErrorBanner({
 
 /** One scrolling row of note actions in the lead and collaborator drawers. */
 export const noteActionRowClass =
-  "flex min-w-0 flex-nowrap items-center justify-end gap-x-2.5 overflow-x-auto [scrollbar-width:thin]";
+  "grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end";
 
 export function noteActionClass(tone: "amber" | "violet" | "aurora" | "mist") {
   const color = {
@@ -100,7 +100,7 @@ export function noteActionClass(tone: "amber" | "violet" | "aurora" | "mist") {
     aurora: "text-aurora-300",
     mist: "text-mist-400",
   }[tone];
-  return `shrink-0 whitespace-nowrap text-[11px] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/60 disabled:opacity-50 ${color}`;
+  return `inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-white/10 bg-white/[0.03] px-3 text-sm font-medium underline-offset-2 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/60 disabled:opacity-50 sm:justify-start sm:border-0 sm:bg-transparent sm:px-2 md:min-h-0 md:px-0 md:text-[11px] md:font-normal md:hover:underline ${color}`;
 }
 
 const SEARCH_PHASES = [

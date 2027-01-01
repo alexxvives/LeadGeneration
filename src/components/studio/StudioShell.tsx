@@ -15,6 +15,7 @@ import {
 import { XIcon } from "@/components/icons";
 import { signOut, useSession } from "next-auth/react";
 import { BrandMark } from "@/components/BrandMark";
+import { useTheme } from "@/components/ThemeProvider";
 import { AuthModal } from "@/components/AuthModal";
 import {
   GettingStartedWizard,
@@ -181,7 +182,7 @@ function StudioNavSheet({
             ),
           ).filter((el) => !el.hasAttribute("disabled"))
         : [];
-    focusables()[0]?.focus();
+    panel?.focus();
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -230,8 +231,10 @@ function StudioNavSheet({
       />
       <div
         ref={panelRef}
-        className="absolute inset-y-0 left-0 flex w-[min(20rem,100%)] flex-col border-r border-stroke bg-ink-950 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] shadow-2xl"
+        tabIndex={-1}
+        className="absolute inset-x-0 bottom-0 flex max-h-[min(44rem,94dvh)] flex-col rounded-t-2xl border-t border-stroke bg-ink-950 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl outline-none"
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-mist-500/40" aria-hidden />
         {children}
       </div>
     </div>
@@ -569,7 +572,7 @@ export function StudioShell({
           href: "/app",
           label: "Search",
           icon: SearchIcon,
-          active: onApp && displayView === "",
+          active: onApp && (displayView === "" || displayView === "board"),
         },
         {
           href: "/app?view=leads",
@@ -655,12 +658,28 @@ export function StudioShell({
   ];
 
   const wide = !sidebarCollapsed;
+  const { theme, toggleTheme } = useTheme();
   const viewTitle = studioViewTitle(settingsActive, displayView);
   const showBoardChrome =
     displayView !== "admin" && displayView !== "admin-users";
 
+  const TAB_VIEWS = new Set(["", "leads", "pipeline", "outreach"]);
   const renderNavItems = (variant: "rail" | "sheet") =>
-    navSections.map((section) => (
+    navSections.map((section) => {
+      const items =
+        variant === "sheet"
+          ? section.items.filter((item) => {
+              const q = item.href.indexOf("?");
+              const viewKey =
+                q < 0
+                  ? ""
+                  : (new URLSearchParams(item.href.slice(q + 1)).get("view") ??
+                    "");
+              return !TAB_VIEWS.has(viewKey);
+            })
+          : section.items;
+      if (items.length === 0) return null;
+      return (
       <div
         key={section.label}
         className={`flex flex-col ${variant === "sheet" ? "gap-0.5" : "gap-1"}`}
@@ -672,7 +691,7 @@ export function StudioShell({
         >
           {section.label}
         </p>
-        {section.items.map((item) => {
+        {items.map((item) => {
           const viewKey = (() => {
             const q = item.href.indexOf("?");
             if (q < 0) return "";
@@ -695,47 +714,32 @@ export function StudioShell({
           );
         })}
       </div>
-    ));
+      );
+    });
 
   return (
     <div className="studio-root relative flex h-dvh flex-col overflow-hidden lg:flex-row">
       <div className="pointer-events-none fixed inset-0 -z-10 aurora-glow opacity-40" />
 
-      <header className="sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-stroke bg-ink-950/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
-        <button
-          type="button"
-          aria-expanded={navOpen}
-          aria-controls="studio-nav-sheet"
-          aria-label={navOpen ? "Close menu" : "Open menu"}
-          onClick={() => setNavOpen((v) => !v)}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stroke text-mist-100 transition-colors hover:border-stroke-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-        >
-          {navOpen ? (
-            <XIcon className="h-4 w-4" />
-          ) : (
-            <span className="flex flex-col gap-1" aria-hidden>
-              <span className="block h-0.5 w-4 rounded-full bg-mist-100" />
-              <span className="block h-0.5 w-4 rounded-full bg-mist-100" />
-              <span className="block h-0.5 w-3 rounded-full bg-mist-100" />
-            </span>
-          )}
-        </button>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <p className="flex min-w-0 flex-1 items-center gap-0.5 font-display text-lg font-semibold tracking-tight text-mist-100">
+      <header className="studio-phone-header sticky top-0 z-40 flex shrink-0 flex-col overflow-visible bg-ink-950/90 px-4 pb-1 pt-[max(0.4rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+        <div className="flex min-h-11 min-w-0 items-center gap-1.5">
+          <h1 className="studio-phone-title flex min-w-0 flex-1 items-center gap-1 font-display text-[1.75rem] font-semibold leading-none tracking-tight text-mist-100">
             <span className="truncate">{viewTitle}</span>
             <span id="studio-phone-live" className="inline-flex shrink-0" />
-          </p>
+          </h1>
           {showBoardChrome ? (
-            <MobileBoardButton
-              boards={boards}
-              activeBoardId={activeBoardId}
-              onChange={setBoardFilter}
-              variant="bar"
-            />
+            <div className="studio-phone-board min-w-0 shrink">
+              <MobileBoardButton
+                boards={boards}
+                activeBoardId={activeBoardId}
+                onChange={setBoardFilter}
+                variant="chip"
+              />
+            </div>
           ) : null}
           <div
             id="studio-phone-search"
-            className="flex shrink-0 items-center justify-end"
+            className="flex min-w-0 shrink-0 items-center justify-end"
           />
         </div>
       </header>
@@ -896,7 +900,105 @@ export function StudioShell({
         </div>
       </aside>
 
-      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
+        <div
+          className="h-[calc(3.75rem+env(safe-area-inset-bottom))] shrink-0 lg:hidden"
+          aria-hidden
+        />
+      </div>
+
+      <nav
+        data-testid="studio-tab-bar"
+        aria-label="Studio"
+        className="studio-tabbar fixed inset-x-0 bottom-0 z-40 border-t border-stroke bg-ink-950/95 backdrop-blur-xl lg:hidden"
+      >
+        <div className="grid h-[3.75rem] grid-cols-5">
+          {(
+            [
+              {
+                href: "/app",
+                label: "Search",
+                icon: SearchIcon,
+                active: onApp && (displayView === "" || displayView === "board"),
+                viewKey: "",
+              },
+              {
+                href: "/app?view=leads",
+                label: "Leads",
+                icon: UsersIcon,
+                active: onApp && displayView === "leads",
+                viewKey: "leads",
+              },
+              {
+                href: "/app?view=pipeline",
+                label: "Pipeline",
+                icon: FolderKanbanIcon,
+                active: onApp && displayView === "pipeline",
+                viewKey: "pipeline",
+              },
+              {
+                href: "/app?view=outreach",
+                label: "Outreach",
+                icon: MailboxIcon,
+                active: onApp && displayView === "outreach",
+                viewKey: "outreach",
+              },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={boardHref(item.href)}
+                onClick={() => {
+                  setPendingNavView(item.viewKey);
+                  closeNav();
+                }}
+                className={`flex min-h-11 flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition-colors ${
+                  item.active ? "text-aurora-300" : "text-mist-500"
+                }`}
+              >
+                <Icon size={20} className="flex" aria-hidden />
+                {item.label}
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            aria-expanded={navOpen}
+            aria-controls="studio-nav-sheet"
+            aria-label="More"
+            onClick={() => setNavOpen((v) => !v)}
+            className={`flex min-h-11 flex-col items-center justify-center gap-0.5 text-[12px] font-medium transition-colors ${
+              navOpen ||
+              settingsActive ||
+              (onApp &&
+                displayView !== "" &&
+                displayView !== "board" &&
+                displayView !== "leads" &&
+                displayView !== "pipeline" &&
+                displayView !== "outreach")
+                ? "text-aurora-300"
+                : "text-mist-500"
+            }`}
+          >
+            <span className="flex h-5 items-center gap-0.5" aria-hidden>
+              <span className="h-1 w-1 rounded-full bg-current" />
+              <span className="h-1 w-1 rounded-full bg-current" />
+              <span className="h-1 w-1 rounded-full bg-current" />
+            </span>
+            More
+            {quotaWarn ? (
+              <span
+                data-testid="settings-quota-badge"
+                className="absolute mt-[-2.4rem] ml-5 h-2 w-2 rounded-full bg-amber-400"
+                aria-label="Usage near plan limit"
+              />
+            ) : null}
+          </button>
+        </div>
+      </nav>
 
       <StudioNavSheet
         open={navOpen}
@@ -905,38 +1007,50 @@ export function StudioShell({
       >
         <div id="studio-nav-sheet" className="flex min-h-0 flex-1 flex-col">
           <div className="mb-3 flex items-center justify-between gap-2 px-1">
-            <Link href="/" onClick={closeNav} className="transition-opacity hover:opacity-80">
+            <Link
+              href="/"
+              onClick={closeNav}
+              className="rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+            >
               <BrandMark />
             </Link>
             <button
               type="button"
               onClick={closeNav}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100"
+              className="studio-icon-btn text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100"
               aria-label="Close menu"
             >
-              <XIcon className="h-4 w-4" />
+              <XIcon className="h-5 w-5" />
             </button>
           </div>
           <h2 id={navTitleId} className="sr-only">
             Studio navigation
           </h2>
-          <nav className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain pb-3 [mask-image:linear-gradient(to_bottom,transparent,#000_0.75rem,#000_calc(100%-1.25rem),transparent)]">
-            {renderNavItems("sheet")}
+          <nav className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pb-3">
+            <div className="overflow-hidden rounded-xl bg-ink-900/70">
+              {renderNavItems("sheet")}
+            </div>
           </nav>
-          <div className="mt-2 shrink-0 border-t border-stroke pt-2">
+          <div className="mt-2 shrink-0 space-y-3 border-t border-stroke pt-3">
             {showBoardChrome ? (
-              <div className="mb-2">
-                <BoardPicker
-                  boards={boards}
-                  activeBoardId={activeBoardId}
-                  onChange={(id) => {
-                    setBoardFilter(id);
-                    closeNav();
-                  }}
-                />
-              </div>
+              <BoardPicker
+                boards={boards}
+                activeBoardId={activeBoardId}
+                onChange={(id) => {
+                  setBoardFilter(id);
+                  closeNav();
+                }}
+              />
             ) : null}
-            <div className="mb-2">
+            <div className="overflow-hidden rounded-xl bg-ink-900/70">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-base text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-aurora-400/70"
+              >
+                <span className="min-w-0 flex-1">Appearance</span>
+                <span className="text-sm text-mist-500">{theme === "light" ? "Light" : "Dark"}</span>
+              </button>
               <StudioNavLink
                 href="/app/settings"
                 label="Settings"
@@ -948,59 +1062,42 @@ export function StudioShell({
                 badgeLabel="Usage near plan limit — open Settings"
                 onNavigate={closeNav}
               />
-            </div>
-            <Link
-              href="/app/settings"
-              onClick={closeNav}
-              className={`block rounded-xl border p-2 transition-colors ${
-                settingsActive
-                  ? "border-aurora-400/30 bg-aurora-400/10"
-                  : "border-stroke bg-white/[0.03] hover:border-stroke-strong hover:bg-white/[0.05]"
-              }`}
-              title="Open settings"
-            >
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-aurora-400/15 text-xs font-semibold text-aurora-300">
-                  {signedIn ? (displayName?.[0] ?? userEmail?.[0] ?? "U").toUpperCase() : "G"}
-                </div>
-                <div className="min-w-0 flex-1 leading-tight">
-                  <p className="truncate text-base font-medium text-mist-100">
-                    {signedIn ? (displayName ?? userEmail ?? "Account") : "Guest"}
-                  </p>
-                  <p className="truncate text-sm text-mist-500">
-                    {signedIn && userEmail && displayName
-                      ? userEmail
-                      : "Settings"}
-                  </p>
-                </div>
-                {signedIn ? (
+              {signedIn ? (
+                <div className="flex min-h-11 items-center gap-3 px-3 py-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-aurora-400/15 text-sm font-semibold text-aurora-300">
+                    {(displayName?.[0] ?? userEmail?.[0] ?? "U").toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="truncate text-base font-medium text-mist-100">
+                      {displayName ?? userEmail ?? "Account"}
+                    </p>
+                    {userEmail && displayName ? (
+                      <p className="truncate text-sm text-mist-500">{userEmail}</p>
+                    ) : null}
+                  </div>
                   <MotionIconControl
                     label="Sign out"
                     icon={LogoutIcon}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
+                    onClick={() => {
                       closeNav();
                       void signOut({ callbackUrl: "/" });
                     }}
-                    className="rounded-lg p-1.5 text-mist-500 transition-colors hover:bg-white/5 hover:text-mist-200"
+                    className="studio-icon-btn text-mist-500"
                   />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      closeNav();
-                      setAuthOpen(true);
-                    }}
-                    className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-aurora-300 transition-colors hover:bg-aurora-400/10"
-                  >
-                    Sign in
-                  </button>
-                )}
-              </div>
-            </Link>
+                </div>
+              ) : authRequired ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeNav();
+                    setAuthOpen(true);
+                  }}
+                  className="flex min-h-11 w-full items-center px-3 text-base font-medium text-aurora-300"
+                >
+                  Sign in
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       </StudioNavSheet>

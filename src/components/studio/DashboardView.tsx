@@ -63,8 +63,27 @@ function StatCard({
   return (
     <div className="studio-surface min-w-0 p-4 sm:p-5" title={title}>
       <p className="kicker">{label}</p>
-      <p className="mt-2 font-display text-3xl font-semibold tabular-nums tracking-tight text-mist-100">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-mist-500">{hint}</p> : null}
+      <p className="mt-2 font-display text-2xl font-semibold tabular-nums tracking-tight text-mist-100 sm:text-3xl">{value}</p>
+      {hint ? (
+        <p className="mt-1 hidden text-xs text-mist-500 lg:block">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function MetricRow({
+  label,
+  value,
+  title,
+}: {
+  label: string;
+  value: string | number;
+  title?: string;
+}) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3 px-4 py-2" title={title}>
+      <span className="text-sm text-mist-400">{label}</span>
+      <span className="font-display text-lg font-semibold tabular-nums text-mist-100">{value}</span>
     </div>
   );
 }
@@ -192,7 +211,61 @@ function DashboardLoaded({
         />
       </div>
 
-      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="space-y-3 lg:hidden">
+        {data.trackingAvailable ? (
+          <div className="studio-surface divide-y divide-stroke">
+            <MetricRow
+              label="Opened"
+              value={data.opened ?? 0}
+              title="Sends with at least one open"
+            />
+            <MetricRow
+              label="Open rate"
+              value={formatRate(data.openRate)}
+              title={openRateHint(data.openRateBasis)}
+            />
+            <MetricRow
+              label="Clicked"
+              value={data.clicked ?? 0}
+              title="Sends with at least one click"
+            />
+            <MetricRow
+              label="Click rate"
+              value={formatRate(data.clickRate)}
+              title={clickRateHint(data.openRateBasis)}
+            />
+          </div>
+        ) : (
+          <div className="studio-surface px-4 py-4">
+            <p className="text-sm leading-relaxed text-mist-300">
+              Open and click stats appear after your first tracked send.
+            </p>
+          </div>
+        )}
+        {data.sentCount > 0 ? (
+          <div className="studio-surface divide-y divide-stroke">
+            <MetricRow label="Delivered" value={data.delivered ?? 0} title="Delivery webhooks" />
+            <MetricRow
+              label="Bounced"
+              value={data.bounced ?? 0}
+              title="Includes SMTP reason on the lead"
+            />
+            <MetricRow
+              label="Deferred"
+              value={data.deferred ?? 0}
+              title="Delayed, not yet delivered"
+            />
+            <MetricRow label="Complaints" value={data.complained ?? 0} title="Spam complaints" />
+            <MetricRow
+              label="Delivery rate"
+              value={formatRate(data.deliveryRate)}
+              title="Delivered ÷ sent"
+            />
+          </div>
+        ) : null}
+      </div>
+
+      <div className="hidden min-w-0 grid-cols-2 gap-3 lg:grid lg:grid-cols-4 lg:gap-4">
         <StatCard
           label="Opened"
           value={data.trackingAvailable ? (data.opened ?? 0) : "—"}
@@ -243,7 +316,7 @@ function DashboardLoaded({
         />
       </div>
 
-      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+      <div className="hidden min-w-0 grid-cols-2 gap-3 lg:grid lg:grid-cols-5 lg:gap-4">
         <StatCard
           label="Delivered"
           value={data.delivered ?? 0}
@@ -271,14 +344,11 @@ function DashboardLoaded({
         />
       </div>
 
-      <div className="studio-surface min-w-0 p-4 sm:p-6">
-        <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
+      <div className="studio-surface min-w-0 p-4 max-lg:rounded-xl max-lg:p-0 sm:p-6">
+        <h2 className="px-4 pt-3 font-display text-lg font-semibold tracking-tight text-mist-100 lg:px-0 lg:pt-0">
           Conversion funnel
         </h2>
-        <p className="mt-1 text-xs text-mist-500">
-          Imported → With email → Drafted → Sent → Replied → Closed · {scopeLabel}
-        </p>
-        <ol className="mt-5 grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <ol className="mt-2 divide-y divide-stroke lg:mt-4 lg:grid lg:min-w-0 lg:grid-cols-6 lg:gap-3 lg:divide-y-0">
           {(
             [
               ["Imported", data.funnel?.imported ?? data.totalLeads],
@@ -289,9 +359,9 @@ function DashboardLoaded({
               ["Closed", data.funnel?.closed ?? data.byCrmStage.closed ?? 0],
             ] as const
           ).map(([label, value]) => (
-            <li key={label} className="min-w-0 rounded-lg border border-stroke bg-ink-950/40 px-3 py-3">
+            <li key={label} className="flex min-h-11 min-w-0 items-center justify-between px-4 py-2 lg:block lg:rounded-lg lg:border lg:border-stroke lg:bg-ink-950/40 lg:px-3 lg:py-3">
               <p className="kicker truncate">{label}</p>
-              <p className="mt-1 font-display text-2xl font-semibold tabular-nums tracking-tight text-mist-100">
+              <p className="font-display text-lg font-semibold tabular-nums tracking-tight text-mist-100 lg:mt-1 lg:text-2xl">
                 {value}
               </p>
             </li>
@@ -304,9 +374,6 @@ function DashboardLoaded({
           <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
             Mailbox health
           </h2>
-          <p className="mt-1 text-xs text-mist-500">
-            Daily cap, pause state, and last send
-          </p>
           <table className="mt-4 w-full min-w-0 text-left text-sm">
             <thead className="text-xs text-mist-500">
               <tr>
@@ -358,10 +425,7 @@ function DashboardLoaded({
           <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">
             Pipeline stages
           </h2>
-          <p className="mt-1 text-xs text-mist-500">
-            CRM stage · {scopeLabel}
-          </p>
-          <div className="mt-5">
+          <div className="mt-4">
             <BarChart items={stageItems} />
           </div>
         </div>
@@ -370,11 +434,10 @@ function DashboardLoaded({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-display text-lg font-semibold tracking-tight text-mist-100">Boards</h2>
-              <p className="mt-1 text-xs text-mist-500">Leads and closes per board</p>
             </div>
             <Link
               href="/app?view=boards"
-              className="text-xs font-medium text-aurora-300 hover:underline"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-aurora-300 hover:underline lg:min-h-0 lg:text-xs"
             >
               Manage
             </Link>

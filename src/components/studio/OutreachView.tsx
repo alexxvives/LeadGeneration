@@ -13,8 +13,7 @@ import {
 } from "@/lib/outreach/locale";
 import { Spinner } from "@/components/ui";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  FilterIcon,
   MailIcon,
   PencilIcon,
   PhoneIcon,
@@ -25,9 +24,9 @@ import { isOutreachReadyStatus } from "@/lib/lead-lanes";
 import { PitchEditor } from "./PitchEditor";
 import { BulkLockable, useBoardLockUi } from "./board-lock";
 import { VirtualColumnList } from "./virtual-list";
-import { TypeFilterMenu } from "./TypeFilterMenu";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toaster";
+import { MobileSheet, SheetChoice } from "./MobileSheet";
 
 type OutreachBucket = "review" | "ready" | "contacted";
 /** Send-list contact-channel filter. */
@@ -309,7 +308,8 @@ export function OutreachView({
   const [readyChannel, setReadyChannel] = useState<ReadyChannelFilter>("all");
   const [drafting, setDrafting] = useState<null | "remaining" | "redraft">(null);
   const [queueOpen, setQueueOpen] = useState(false);
-  const [headerOpen, setHeaderOpen] = useState(false);
+  const [phoneComposer, setPhoneComposer] = useState(false);
+  const [phoneFilterOpen, setPhoneFilterOpen] = useState(false);
   const skipReadyChannelPersist = useRef(true);
   const [focusId, setFocusId] = useState<string | null>(null);
   const pendingFocus = useRef<string | null>(null);
@@ -535,7 +535,7 @@ export function OutreachView({
                   type="button"
                   onClick={() => setReadyChannel(id)}
                   aria-pressed={active}
-                  className={`min-h-8 rounded-md px-2.5 py-1 text-sm font-medium transition-colors sm:px-3 ${
+                  className={`min-h-11 rounded-md px-3 py-1 text-sm font-medium transition-colors ${
                     active
                       ? "bg-aurora-400 text-on-accent"
                       : "text-mist-300 hover:text-mist-100"
@@ -560,24 +560,18 @@ export function OutreachView({
             />
           ) : null}
         </div>
-        <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto justify-self-start [scrollbar-width:none] lg:hidden">
-          {onTypeFilterChange ? (
-            <div className="shrink-0">
-              <TypeFilterMenu
-                value={typeFilter}
-                options={typeOptions}
-                onChange={onTypeFilterChange}
-              />
-            </div>
-          ) : null}
-          {channelFilter}
-          {!lead || rows.length === 0 ? (
-            <ShortcutHintButton
-              open={shortcutHint}
-              onToggle={() => setShortcutHint((v) => !v)}
-              onClose={() => setShortcutHint(false)}
-            />
-          ) : null}
+        <div className={`flex items-center justify-between gap-2 lg:hidden ${phoneComposer ? "hidden" : ""}`}>
+          <p className="text-sm text-mist-500">
+            <span className="tabular-nums text-mist-300">{rows.length}</span> in queue
+          </p>
+          <button
+            type="button"
+            onClick={() => setPhoneFilterOpen(true)}
+            className="studio-icon-btn text-mist-200"
+            aria-label="Filter queue"
+          >
+            <FilterIcon className="h-5 w-5" />
+          </button>
         </div>
         <div className="hidden justify-center lg:flex">
           {channelFilter}
@@ -669,7 +663,7 @@ export function OutreachView({
         className="flex min-h-0 flex-1 flex-col"
       >
         {rows.length === 0 || !lead ? (
-          <div className="m-0 flex flex-1 items-center justify-center rounded-xl border border-dashed border-stroke px-6 py-10 text-center">
+          <div className="m-0 flex flex-1 items-center justify-center rounded-xl2 border border-dashed border-stroke px-6 py-10 text-center">
             {draftRemainingCount > 0 && readyChannel !== "phone" && !backfilling ? (
               <DraftAllPrompt
                 count={draftRemainingCount}
@@ -677,96 +671,53 @@ export function OutreachView({
                 onDraft={() => void runDraft("remaining")}
               />
             ) : (
-              <p className="text-sm text-mist-300">
-                {backfilling
-                  ? "Loading the queue…"
-                  : emptyCopy(leads, readyChannel)}
-              </p>
+              <div>
+                <p className="font-display text-xl font-semibold text-mist-100">
+                  {backfilling ? "Loading the queue" : "Queue is clear"}
+                </p>
+                <p className="mt-2 text-sm text-mist-300">
+                  {backfilling
+                    ? "Loading the queue…"
+                    : emptyCopy(leads, readyChannel)}
+                </p>
+              </div>
             )}
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-            <div className="hidden min-h-0 lg:flex">
+            <div className={`min-h-0 lg:flex ${phoneComposer ? "hidden" : "flex flex-1"}`}>
               <LeadQueue
                 rows={rows}
                 langRouting={langRouting}
                 focusId={lead.id}
                 activeIndex={index}
-                onSelect={setFocusId}
+                onSelect={(id) => {
+                  setFocusId(id);
+                  setPhoneComposer(true);
+                }}
                 dueLeadIds={dueFollowUpLeadIds}
               />
             </div>
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
+            <div className={`min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden ${phoneComposer ? "fixed inset-0 z-[1200] flex bg-ink-950 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] lg:static lg:z-auto lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0" : "hidden lg:flex"}`}>
               <div className="flex shrink-0 items-center gap-2 lg:hidden">
-                <LeadPager
-                  index={index}
-                  total={rows.length}
-                  onPrev={() => go(-1)}
-                  onNext={() => go(1)}
-                />
                 <button
                   type="button"
-                  onClick={() => setQueueOpen(true)}
-                  className="inline-flex min-h-11 items-center rounded-full border border-stroke px-3 text-sm font-medium text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+                  onClick={() => setPhoneComposer(false)}
+                  className="inline-flex min-h-11 items-center rounded-full px-2 text-base font-medium text-aurora-300"
                 >
                   Queue
                 </button>
-                {redraftAllAvailable ? (
-                  <BulkLockable>
-                    <button
-                      type="button"
-                      onClick={() => void runDraft("redraft")}
-                      disabled={editLocked || draftBusy}
-                      title={
-                        editLocked
-                          ? lockHint
-                          : "Rewrite queued drafts and draft anything still remaining"
-                      }
-                      className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-mist-100 disabled:opacity-50"
-                    >
-                      {drafting === "redraft" ? (
-                        <Spinner className="h-3.5 w-3.5" />
-                      ) : (
-                        <PencilIcon className="h-3.5 w-3.5" />
-                      )}
-                      <span className="sr-only sm:not-sr-only">Re-draft all</span>
-                    </button>
-                  </BulkLockable>
-                ) : null}
-              </div>
-              <div className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-stroke px-3 lg:hidden">
+                <p className="min-w-0 flex-1 truncate text-base font-semibold text-mist-100">
+                  {lead.company}
+                </p>
                 <button
                   type="button"
-                  className="flex min-h-11 min-w-0 flex-1 items-center justify-between text-left"
-                  onClick={() => setHeaderOpen((v) => !v)}
-                  aria-expanded={headerOpen}
+                  onClick={() => onOpenInfo(lead.id)}
+                  className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-aurora-300"
                 >
-                  <span className="min-w-0 truncate text-sm font-medium text-mist-100">
-                    {lead.company}
-                    {leadEmail(lead) ? ` · ${leadEmail(lead)}` : ""}
-                  </span>
-                  <span className="ml-2 shrink-0 text-xs text-mist-500">
-                    {headerOpen ? "Hide" : "Details"}
-                  </span>
+                  Lead
                 </button>
-                <span className="shrink-0 text-xs tabular-nums text-mist-500">
-                  Fit {lead.fitScore}
-                </span>
               </div>
-              {headerOpen ? (
-                <div className="max-h-40 overflow-y-auto rounded-xl border border-stroke px-3 py-2 text-sm text-mist-300 lg:hidden">
-                  {lead.contactName ? <p>{lead.contactName}</p> : null}
-                  {lead.location ? <p>{lead.location}</p> : null}
-                  {leadPhone(lead) ? <p>{leadPhone(lead)}</p> : null}
-                  <button
-                    type="button"
-                    onClick={() => onOpenInfo(lead.id)}
-                    className="mt-2 text-xs font-medium text-aurora-300 hover:underline"
-                  >
-                    Open full lead
-                  </button>
-                </div>
-              ) : null}
             <ReviewAction
               lead={lead}
               langRouting={langRouting}
@@ -793,6 +744,47 @@ export function OutreachView({
           </div>
         )}
       </section>
+
+      <MobileSheet
+        open={phoneFilterOpen}
+        title="Filter queue"
+        onClose={() => setPhoneFilterOpen(false)}
+      >
+        {(
+          [
+            ["all", "All"],
+            ["email", "Email"],
+            ["phone", "Phone"],
+          ] as const
+        ).map(([id, label]) => (
+          <SheetChoice
+            key={id}
+            label={label}
+            selected={readyChannel === id}
+            onClick={() => setReadyChannel(id)}
+          />
+        ))}
+        {onTypeFilterChange && typeOptions.length > 0 ? (
+          <>
+            <p className="mt-3 px-1 pb-1 text-xs font-medium uppercase tracking-wider text-mist-500">
+              Type
+            </p>
+            <SheetChoice
+              label="All types"
+              selected={typeFilter === "all"}
+              onClick={() => onTypeFilterChange("all")}
+            />
+            {typeOptions.map((opt) => (
+              <SheetChoice
+                key={opt}
+                label={opt}
+                selected={typeFilter === opt}
+                onClick={() => onTypeFilterChange(opt)}
+              />
+            ))}
+          </>
+        ) : null}
+      </MobileSheet>
 
       <Modal
         open={queueOpen}
@@ -837,7 +829,7 @@ function ShortcutHintButton({
         onClick={onToggle}
         aria-expanded={open}
         aria-label="Keyboard shortcuts"
-        className="inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-stroke px-2 text-[11px] text-mist-500 hover:text-mist-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+        className="hidden h-11 min-w-11 items-center justify-center rounded-lg border border-stroke px-2 text-sm text-mist-500 hover:text-mist-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 lg:inline-flex lg:h-8 lg:min-w-8 lg:text-[11px]"
       >
         ?
       </button>
@@ -864,41 +856,6 @@ function ShortcutHintButton({
   );
 }
 
-function LeadPager({
-  index,
-  total,
-  onPrev,
-  onNext,
-}: {
-  index: number;
-  total: number;
-  onPrev: () => void;
-  onNext: () => void;
-}) {
-  return (
-    <div className="inline-flex items-center gap-1 rounded-full border border-stroke bg-ink-900/60 px-1 py-0.5">
-      <button
-        type="button"
-        onClick={onPrev}
-        disabled={index <= 0}
-        aria-label="Previous lead"
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-mist-300 hover:bg-white/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:h-9 sm:w-9"
-      >
-        <ChevronLeftIcon className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        onClick={onNext}
-        disabled={index >= total - 1}
-        aria-label="Next lead"
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-mist-300 hover:bg-white/5 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 sm:h-9 sm:w-9"
-      >
-        <ChevronRightIcon className="h-4 w-4" />
-      </button>
-    </div>
-  );
-}
-
 function LeadQueue({
   rows,
   langRouting,
@@ -917,9 +874,9 @@ function LeadQueue({
   return (
     <aside
       aria-label="Leads to contact"
-      className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-900/40 lg:w-[20.125rem]"
+      className="flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden lg:w-[20.125rem] lg:rounded-xl lg:border lg:border-stroke lg:bg-ink-900/40"
     >
-      <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-white/5 px-3 py-2.5">
+      <div className="hidden min-h-11 shrink-0 items-center gap-2 border-b border-white/5 px-3 py-2.5 lg:flex">
         <span className="h-2 w-2 shrink-0 rounded-full bg-aurora-400" aria-hidden />
         <h2 className="truncate text-sm font-semibold leading-none text-mist-100">
           To contact
@@ -941,9 +898,9 @@ function LeadQueue({
           const meta = leadLangMeta(row, langRouting);
           return (
             <div
-              className={`flex w-full min-h-11 items-center rounded-lg border-l-2 pr-1 transition-colors ${
+                className={`flex w-full min-h-[4.25rem] items-center border-b border-white/5 pr-1 transition-colors lg:min-h-11 lg:rounded-lg lg:border-b-0 lg:border-l-2 ${
                 selected
-                  ? "border-aurora-400 bg-aurora-400/15 text-mist-100"
+                  ? "text-mist-100 lg:border-aurora-400 lg:bg-aurora-400/15"
                   : "border-transparent text-mist-200 hover:bg-white/5"
               }`}
             >
@@ -957,11 +914,11 @@ function LeadQueue({
               >
                 <span className="flex w-full min-w-0 items-center gap-1.5">
                   {email ? (
-                    <MailIcon className="h-3.5 w-3.5 shrink-0 text-mist-500" />
+                    <MailIcon className="hidden h-3.5 w-3.5 shrink-0 text-mist-500 lg:block" />
                   ) : (
-                    <PhoneIcon className="h-3.5 w-3.5 shrink-0 text-mist-500" />
+                    <PhoneIcon className="hidden h-3.5 w-3.5 shrink-0 text-mist-500 lg:block" />
                   )}
-                  <span className="truncate text-sm font-medium">{row.company}</span>
+                  <span className="truncate text-base font-semibold lg:text-sm lg:font-medium">{row.company}</span>
                   {dueLeadIds.has(row.id) ? (
                     <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide bg-amber-400/15 text-amber-200">
                       Follow-up
@@ -991,12 +948,12 @@ function LeadQueue({
                   ) : null}
                 </span>
                 {leadEmail(row) ? (
-                  <span className="w-full truncate pl-5 text-xs text-mist-400">
+                  <span className="w-full truncate text-sm text-mist-500 lg:pl-5 lg:text-xs lg:text-mist-400">
                     {leadEmail(row)}
                   </span>
                 ) : null}
                 {leadPhone(row) ? (
-                  <span className="w-full truncate pl-5 text-xs text-mist-300">
+                  <span className="w-full truncate text-sm text-mist-500 lg:pl-5 lg:text-xs lg:text-mist-300">
                     {leadPhone(row)}
                   </span>
                 ) : null}
@@ -1096,7 +1053,7 @@ function ReviewAction({
   const phoneOnly = !email && Boolean(phone);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-stroke bg-ink-900/40 lg:h-full">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:h-full lg:rounded-xl lg:border lg:border-stroke lg:bg-ink-900/40">
       {email && lead.outreach ? (
         lead.detailLoaded === true ? (
           <EmailComposer
@@ -1109,6 +1066,7 @@ function ReviewAction({
             onSaveDraft={onSaveDraft}
             onSend={onSend}
             onAdvance={onAdvance}
+            onSkip={onSkip}
             shortcutHint={shortcutHint}
             onToggleShortcuts={onToggleShortcuts}
             onCloseShortcuts={onCloseShortcuts}
@@ -1212,6 +1170,7 @@ function EmailComposer({
   onSaveDraft,
   onSend,
   onAdvance,
+  onSkip,
   shortcutHint,
   onToggleShortcuts,
   onCloseShortcuts,
@@ -1228,6 +1187,7 @@ function EmailComposer({
   ) => Promise<void>;
   onSend: (outreachId: string) => Promise<boolean>;
   onAdvance: (ok: boolean, sentLeadId: string) => void;
+  onSkip: () => void;
   shortcutHint: boolean;
   onToggleShortcuts: () => void;
   onCloseShortcuts: () => void;
@@ -1272,7 +1232,7 @@ function EmailComposer({
   const send = async () => {
     if (busy) return;
     if (!addressOk) {
-      toast("err", "Needs a real address (name@example.com).");
+      toast("err", "Needs a real email address.");
       return;
     }
     if (subjectIssue) {
@@ -1309,12 +1269,10 @@ function EmailComposer({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-3 p-4 pb-3 sm:p-5 sm:pb-3">
+      <div className="shrink-0 space-y-3 p-4 pb-3 max-lg:space-y-0 max-lg:overflow-hidden max-lg:rounded-xl max-lg:bg-ink-950/45 max-lg:p-0 sm:p-5 sm:pb-3">
         <p className="kicker hidden sm:block">Draft</p>
-        <label className={`flex min-w-0 items-center gap-2 rounded-lg border bg-ink-900/60 px-3 py-1.5 focus-within:border-aurora-400/60 focus-within:ring-2 focus-within:ring-aurora-400/70 ${
-          toEmail.trim() && !addressOk ? "border-rose-400/70" : "border-stroke"
-        }`}>
-          <span className="shrink-0 text-xs font-medium text-mist-500">To</span>
+        <label className="block max-lg:border-b max-lg:border-white/5 max-lg:px-4 max-lg:py-2.5">
+          <span className="mb-1.5 block text-sm font-medium text-mist-100 max-lg:mb-0.5 max-lg:text-xs max-lg:text-mist-500">To</span>
           <input
             value={toEmail}
             onChange={(e) => {
@@ -1324,16 +1282,16 @@ function EmailComposer({
               const next = parseRecipientEmail(toEmail);
               if (next && next !== toEmail.trim()) setToEmail(next);
               else if (toEmail.trim() && !next) {
-                toast("err", "Needs a real address (name@example.com).");
+                toast("err", "Needs a real email address.");
               }
             }}
             placeholder="name@company.com"
             aria-invalid={toEmail.trim() && !addressOk ? true : undefined}
-            className="min-h-9 min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none placeholder:text-mist-500 disabled:opacity-60"
+            className="min-h-11 w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-base text-mist-100 outline-none placeholder:text-mist-500 focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60 max-lg:min-h-0 max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:px-0 max-lg:py-0 lg:min-h-9 lg:text-sm"
           />
         </label>
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-medium text-mist-100">Subject</span>
+        <label className="block max-lg:px-4 max-lg:py-2.5">
+          <span className="mb-1.5 block text-sm font-medium text-mist-100 max-lg:mb-0.5 max-lg:text-xs max-lg:text-mist-500">Subject</span>
           <input
             value={subject}
             onChange={(e) => {
@@ -1344,23 +1302,22 @@ function EmailComposer({
               else if (langIssue) toast("err", langIssue);
             }}
             aria-invalid={subjectIssue || langIssue ? true : undefined}
-            className={`w-full rounded-lg border bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60 ${
-              subjectIssue || langIssue ? "border-rose-400/70" : "border-stroke"
-            }`}
+            className="min-h-11 w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-base text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60 max-lg:min-h-0 max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:px-0 max-lg:py-0 lg:min-h-0 lg:text-sm"
           />
         </label>
       </div>
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-5" data-outreach-editor>
-        <span className="mb-1.5 block shrink-0 text-sm font-medium text-mist-100">Body</span>
+        <span className="mb-1.5 hidden shrink-0 text-sm font-medium text-mist-100 lg:block">Body</span>
         <PitchEditor
           value={body}
           onChange={setBody}
           placeholder="Email body…"
           fill
+          plain
         />
       </div>
-      <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-stroke px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2 justify-self-start">
+      <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-stroke px-4 py-3 max-lg:grid-cols-2 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+        <div className="flex items-center gap-2 justify-self-start max-lg:hidden">
           <ShortcutHintButton
             open={shortcutHint}
             onToggle={onToggleShortcuts}
@@ -1379,8 +1336,15 @@ function EmailComposer({
         </div>
         <button
           type="button"
+          onClick={onSkip}
+          className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-base font-medium text-mist-200 lg:hidden"
+        >
+          Skip
+        </button>
+        <button
+          type="button"
           data-outreach-send
-          disabled={busy || saving || !addressOk || outreach.status === "uncertain"}
+          disabled={busy || saving || outreach.status === "uncertain"}
           onClick={() => void send()}
           title={
             canSendEmail
@@ -1389,12 +1353,13 @@ function EmailComposer({
                   : "Send"
                 : "Send (simulate)"
           }
-          className="btn-primary justify-self-center"
+          className="btn-primary justify-self-center max-lg:w-full max-lg:justify-self-stretch"
         >
           {busy ? <Spinner className="h-3.5 w-3.5" /> : <SendIcon className="h-3.5 w-3.5" />}
-          {hasNext ? "Send and next" : "Send"}
+          <span className="lg:hidden">Send</span>
+          <span className="hidden lg:inline">{hasNext ? "Send and next" : "Send"}</span>
         </button>
-        <div aria-hidden className="justify-self-end" />
+        <div aria-hidden className="justify-self-end max-lg:hidden" />
       </div>
     </div>
   );

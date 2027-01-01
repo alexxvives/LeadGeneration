@@ -121,7 +121,7 @@ import { PhoneTopBarSlot } from "./PhoneTopBarSlot";
 import { LeadsFilterMenu } from "./LeadsFilterMenu";
 import { quotaPressure, useQuotaHint } from "./quota-hint";
 import { useMinBreakpoint } from "./use-min-breakpoint";
-import { PlusIcon } from "@/components/icons";
+import { PlusIcon, SearchIcon } from "@/components/icons";
 import type { BoardSummary, ImportLeadRow } from "@/lib/types";
 // Heavy views/panels load on first use instead of in the main Studio chunk.
 const LeadMap = dynamic(() => import("./LeadMap").then((m) => m.LeadMap), {
@@ -347,6 +347,10 @@ export function Studio() {
   const [layoutTab, setLayoutTab] = useState<LeadsLayout>("table");
   /** Explicit pick on narrow screens — does not overwrite the desktop-stored layout. */
   const [narrowLayout, setNarrowLayout] = useState<LeadsLayout | null>(null);
+  const [phoneSelectMode, setPhoneSelectMode] = useState(false);
+  const pendingLeadDeletes = useRef<
+    Map<string, { lead: LeadWithOutreach; timer: number }>
+  >(new Map());
   const isLg = useMinBreakpoint("lg");
   const { setWarn: setQuotaWarn } = useQuotaHint();
   /** Keep each layout mounted after first visit so switching stays instant. */
@@ -460,6 +464,11 @@ export function Studio() {
       if (noteUndoTimerRef.current != null) {
         window.clearTimeout(noteUndoTimerRef.current);
       }
+      for (const [id, pending] of pendingLeadDeletes.current) {
+        window.clearTimeout(pending.timer);
+        void api.deleteLead(id);
+      }
+      pendingLeadDeletes.current.clear();
     },
     [],
   );
@@ -2517,7 +2526,6 @@ export function Studio() {
   const leadsPending = loading || leadsHydrating || !board || boardLite;
   const retryBoard = () => setBoardReloadKey((k) => k + 1);
   const searchHref = `/app${queryForView("board", filterBoardId)}`;
-  const canSearchLive = board?.capabilities.canSearchLive ?? false;
   /** Pipeline / outreach / leads fill the shell; other views scroll inside it. */
   const fillViewport =
     view === "pipeline" ||
@@ -2585,6 +2593,60 @@ export function Studio() {
         ),
         ...(counts ? { crmStageCounts: counts } : {}),
       };
+    });
+  };
+
+  const commitDeletedLead = async (leadId: string) => {
+    try {
+      await enqueueLeadWrite(leadId, async () => {
+        try {
+          await api.deleteLead(leadId);
+        } catch (e) {
+          if ((e as { status?: number }).status !== 404) throw e;
+        }
+      });
+    } catch (e) {
+      droppedLeadIdsRef.current.delete(leadId);
+      await refresh();
+      toast("err", `Lead was not deleted: ${(e as Error).message}`);
+    }
+  };
+
+  const onDeleteLeadUndoable = (leadId: string) => {
+    if (!canEditLeadNow(leadId)) return;
+    const lead = board?.leads.find((l) => l.id === leadId);
+    if (!lead) return;
+    importAbortRef.current?.abort();
+    dropLeadsLocally([leadId]);
+    const existing = pendingLeadDeletes.current.get(leadId);
+    if (existing) window.clearTimeout(existing.timer);
+    const timer = window.setTimeout(() => {
+      pendingLeadDeletes.current.delete(leadId);
+      void commitDeletedLead(leadId);
+    }, 5000);
+    pendingLeadDeletes.current.set(leadId, { lead, timer });
+    toast("ok", "Lead deleted.", 5000, `undo-lead-${leadId}`, {
+      label: "Undo",
+      onClick: () => {
+        const pending = pendingLeadDeletes.current.get(leadId);
+        if (!pending) return;
+        window.clearTimeout(pending.timer);
+        pendingLeadDeletes.current.delete(leadId);
+        droppedLeadIdsRef.current.delete(leadId);
+        setBoard((b) => {
+          if (!b) return b;
+          if (b.leads.some((l) => l.id === leadId)) return b;
+          const stage = pending.lead.crmStage ?? "new";
+          const counts = b.crmStageCounts ? { ...b.crmStageCounts } : undefined;
+          if (counts) counts[stage] = (counts[stage] ?? 0) + 1;
+          return {
+            ...b,
+            leads: [...b.leads, pending.lead],
+            leadsTotal: (b.leadsTotal ?? b.leads.length) + 1,
+            ...(counts ? { crmStageCounts: counts } : {}),
+          };
+        });
+      },
     });
   };
 
@@ -2659,7 +2721,7 @@ export function Studio() {
 
   return (
     <BoardLockUiProvider locked={editLocked} holder={lockHolder} kind={lockKind}>
-    <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pt-8 lg:px-6 lg:pt-8">
+    <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-4 pb-3 pt-2 sm:px-4 sm:pt-8 lg:px-6 lg:pb-[max(1rem,env(safe-area-inset-bottom))] lg:pt-8">
       <div
         className={`flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:gap-3 ${
           phoneHeader ? "mb-2 lg:mb-6" : "mb-0 lg:mb-6"
@@ -2750,7 +2812,7 @@ export function Studio() {
             <BulkActivityChip holder={lockHolder} kind={lockKind} />
           </PhoneTopBarSlot>
         ) : null}
-        {showLeadSearch ? (
+        {showLeadSearch && view !== "leads" ? (
           <PhoneTopBarSlot id="studio-phone-search">
             <CollapsibleLeadSearch
               value={leadSearch}
@@ -2878,10 +2940,12 @@ export function Studio() {
       >
       {/* Dashboard */}
       {view === "dashboard" && (
-        <DashboardView
-          boardFilterId={filterBoardId ?? boards[0]?.id ?? null}
-          boards={boards}
-        />
+        <div className="min-w-0">
+          <DashboardView
+            boardFilterId={filterBoardId ?? boards[0]?.id ?? null}
+            boards={boards}
+          />
+        </div>
       )}
 
       {/* Admin (platform + users) — nav gated in StudioShell */}
@@ -2932,12 +2996,6 @@ export function Studio() {
             }
           />
           {running && <SearchProgress running={running} />}
-          {!canSearchLive && !running && (
-            <p className="mt-3 text-xs text-mist-500">
-              Live search is unavailable right now. Import leads below, or add a
-              search connection in Settings.
-            </p>
-          )}
           {!running && (
             <ImportLeadsPanel
               onPickFile={async (leads) => {
@@ -3015,54 +3073,68 @@ export function Studio() {
           }
           aria-hidden={view !== "leads"}
         >
-          <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
-            <p className="min-w-0 flex-1 truncate text-xs text-mist-500">
-              <span className="font-semibold tabular-nums text-mist-200">
-                {loading ||
-                leadsHydrating ||
-                !board ||
-                leadsFilterPending ||
-                (hasLeads && !leadsBodyReady)
-                  ? "…"
-                  : filteredLeads.length}
-              </span>
-              {board &&
-              hasLeads &&
-              (pipelineFilter !== "all" || leadSearch.trim()) ? (
-                <>
-                  {" "}
-                  of{" "}
-                  <span className="font-semibold tabular-nums text-mist-200">
-                    {board.leadsTotal ?? board.leads.length}
+          <div
+            data-phone-large-title=""
+            className="relative z-10 flex shrink-0 flex-col gap-3 lg:hidden"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm text-mist-500">
+                  <span className="tabular-nums text-mist-300">
+                    {loading ||
+                    leadsHydrating ||
+                    !board ||
+                    leadsFilterPending ||
+                    (hasLeads && !leadsBodyReady)
+                      ? "…"
+                      : filteredLeads.length}
                   </span>
-                </>
-              ) : null}{" "}
-              leads
-            </p>
-            <LeadsFilterMenu
-              layout={shownLayoutTab}
-              onLayout={selectLayout}
-              stage={pipelineFilter}
-              onStage={setPipelineFilter}
-            />
-            {hasLeads ? <ExportButton compact boardId={filterBoardId} /> : null}
-            {board ? (
-              <button
-                type="button"
-                onClick={() => onAddLead()}
-                disabled={loading || leadsHydrating}
-                aria-label="Add lead"
-                className="btn-primary h-11 w-11 shrink-0 px-0"
-              >
-                <PlusIcon className="h-4 w-4" />
-              </button>
-            ) : null}
-          </div>
-          <div className="lg:hidden">
-            <InterestFilterBar
-              value={interestFilter}
-              onChange={setInterestFilter}
-            />
+                  {board &&
+                  hasLeads &&
+                  (pipelineFilter !== "all" || leadSearch.trim()) ? (
+                    <>
+                      {" "}
+                      of{" "}
+                      <span className="tabular-nums text-mist-300">
+                        {board.leadsTotal ?? board.leads.length}
+                      </span>
+                    </>
+                  ) : null}{" "}
+                  leads
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPhoneSelectMode((v) => !v)}
+                  className="inline-flex min-h-11 items-center rounded-full px-3 text-base font-medium text-aurora-300 active:bg-white/5"
+                >
+                  {phoneSelectMode ? "Done" : "Select"}
+                </button>
+                <LeadsFilterMenu
+                  layout={shownLayoutTab}
+                  onLayout={selectLayout}
+                  stage={pipelineFilter}
+                  onStage={setPipelineFilter}
+                  interest={interestFilter}
+                  onInterest={setInterestFilter}
+                  boardId={filterBoardId}
+                  canExport={hasLeads}
+                />
+              </div>
+            </div>
+            <label className="relative block">
+              <span className="sr-only">Search leads</span>
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mist-500" />
+              <input
+                type="search"
+                value={leadSearch}
+                onChange={(e) => setLeadSearch(e.target.value)}
+                placeholder="Search"
+                data-testid="leads-phone-search"
+                className="min-h-11 w-full rounded-xl bg-ink-900/80 py-2 pl-9 pr-3 text-base text-mist-100 outline-none placeholder:text-mist-500 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+              />
+            </label>
           </div>
           <div className="hidden shrink-0 items-center justify-between gap-2 lg:flex">
             <p className="text-sm text-mist-500">
@@ -3110,6 +3182,25 @@ export function Studio() {
               <LeadsLayoutSkeleton layout={shownLayoutTab} />
             ) : !hasLeads ? (
               <EmptyState actionHref={searchHref} />
+            ) : filteredLeads.length === 0 ? (
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4">
+                <EmptyState
+                  title="No matching leads"
+                  body="Clear search or filters to see the rest of this board."
+                  showAction={false}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLeadSearch("");
+                    setPipelineFilter("all");
+                    setInterestFilter({});
+                  }}
+                  className="btn-secondary"
+                >
+                  Clear filters
+                </button>
+              </div>
             ) : (
               <>
                 {/* Mount heavy panes only after Leads chrome has painted. */}
@@ -3148,6 +3239,9 @@ export function Studio() {
                       onMoveStage={onMoveStage}
                       onUpdateLead={onUpdateLeadCrm}
                       onDeleteLead={(id) => void onDeleteLead(id)}
+                      onDeleteLeadUndoable={onDeleteLeadUndoable}
+                      phoneSelectMode={phoneSelectMode}
+                      onPhoneSelectModeChange={setPhoneSelectMode}
                       onDeleteLeads={onDeleteLeads}
                       onBulkUpdate={() => {
                         void refresh();
@@ -3168,6 +3262,17 @@ export function Studio() {
               </>
             )}
           </div>
+          {view === "leads" && board && !phoneSelectMode ? (
+            <button
+              type="button"
+              onClick={() => onAddLead()}
+              disabled={loading || leadsHydrating}
+              aria-label="Add lead"
+              className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-aurora-400 text-on-accent shadow-lg active:scale-95 lg:hidden"
+            >
+              <PlusIcon className="h-6 w-6" />
+            </button>
+          ) : null}
         </div>
       )}
 

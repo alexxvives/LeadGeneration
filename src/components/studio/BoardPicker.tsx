@@ -6,6 +6,7 @@ import { BoardsIcon, ChevronDownIcon } from "@/components/icons";
 import { readMigratedKey } from "@/lib/browser-storage";
 import { loadOutreachProfiles } from "@/lib/sender-profile";
 import { Modal } from "@/components/ui/Modal";
+import { MobileSheet, SheetChoice } from "./MobileSheet";
 
 const STORAGE_KEY = "hermes_active_board";
 const STORAGE_LEGACY = ["leadify_active_board", "lodestar_active_board"];
@@ -134,7 +135,7 @@ export function BoardPicker({
   );
 }
 
-/** Board switcher for the phone top bar (icon or named pill). */
+/** Board switcher for the phone title row (icon, named pill, or compact chip). */
 export function MobileBoardButton({
   boards,
   activeBoardId,
@@ -144,7 +145,7 @@ export function MobileBoardButton({
   boards: BoardSummary[];
   activeBoardId: string | null;
   onChange: (boardId: string) => void;
-  variant?: "icon" | "bar";
+  variant?: "icon" | "bar" | "chip";
 }) {
   const [open, setOpen] = useState(false);
   const titleId = useId();
@@ -159,53 +160,86 @@ export function MobileBoardButton({
         type="button"
         onClick={() => setOpen(true)}
         className={
-          variant === "bar"
-            ? "inline-flex h-11 max-w-[11rem] items-center gap-1.5 rounded-xl border border-stroke bg-white/[0.03] px-2.5 text-aurora-300 transition-colors hover:border-stroke-strong hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-            : "mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-stroke bg-white/[0.03] text-aurora-300 transition-colors hover:border-stroke-strong hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+          variant === "chip"
+            ? "inline-flex h-11 max-w-[12rem] items-center gap-0.5 rounded-full px-2 text-mist-300 outline-none transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+            : variant === "bar"
+              ? "inline-flex h-11 max-w-[11rem] items-center gap-1.5 rounded-xl border border-stroke bg-white/[0.03] px-2.5 text-aurora-300 transition-colors hover:border-stroke-strong hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+              : "mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-stroke bg-white/[0.03] text-aurora-300 transition-colors hover:border-stroke-strong hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
         }
         aria-label={active ? `Board: ${active.name}` : "Select board"}
         title={active?.name ?? "Select board"}
       >
-        <BoardsIcon className="h-5 w-5 shrink-0" />
-        {variant === "bar" ? (
-          <span className="min-w-0 truncate text-sm font-medium text-mist-100">
-            {active?.name ?? "Board"}
-          </span>
-        ) : null}
+        {variant === "chip" ? (
+          <>
+            <span className="min-w-0 truncate text-sm font-medium">
+              {active?.name ?? "Board"}
+            </span>
+            <ChevronDownIcon className="h-4 w-4 shrink-0" />
+          </>
+        ) : (
+          <>
+            <BoardsIcon className="h-5 w-5 shrink-0" />
+            {variant === "bar" ? (
+              <span className="min-w-0 truncate text-sm font-medium text-mist-100">
+                {active?.name ?? "Board"}
+              </span>
+            ) : null}
+          </>
+        )}
       </button>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Board"
-        titleId={titleId}
-        className="max-w-sm"
-      >
-        <ul className="max-h-72 space-y-1 overflow-y-auto">
+      {variant === "chip" ? (
+        <MobileSheet open={open} title="Board" onClose={() => setOpen(false)}>
           {boards.length === 0 ? (
-            <li className="px-1 py-2 text-sm text-mist-500">No boards yet</li>
+            <p className="px-1 py-2 text-sm text-mist-500">No boards yet</p>
           ) : (
             boards.map((b) => (
-              <li key={b.id}>
-                <button
-                  type="button"
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm ${
-                    active?.id === b.id
-                      ? "bg-aurora-400/10 text-aurora-300"
-                      : "text-mist-200 hover:bg-white/5"
-                  }`}
-                  onClick={() => {
-                    onChange(b.id);
-                    setOpen(false);
-                  }}
-                >
-                  <span className="min-w-0 truncate">{b.name}</span>
-                  <span className="shrink-0 text-xs text-mist-500">{b.leadCount}</span>
-                </button>
-              </li>
+              <SheetChoice
+                key={b.id}
+                label={`${b.name} · ${b.leadCount}`}
+                selected={active?.id === b.id}
+                onClick={() => {
+                  onChange(b.id);
+                  setOpen(false);
+                }}
+              />
             ))
           )}
-        </ul>
-      </Modal>
+        </MobileSheet>
+      ) : (
+        <Modal
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Board"
+          titleId={titleId}
+          className="max-w-sm"
+        >
+          <ul className="max-h-72 space-y-1 overflow-y-auto">
+            {boards.length === 0 ? (
+              <li className="px-1 py-2 text-sm text-mist-500">No boards yet</li>
+            ) : (
+              boards.map((b) => (
+                <li key={b.id}>
+                  <button
+                    type="button"
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm ${
+                      active?.id === b.id
+                        ? "bg-aurora-400/10 text-aurora-300"
+                        : "text-mist-200 hover:bg-white/5"
+                    }`}
+                    onClick={() => {
+                      onChange(b.id);
+                      setOpen(false);
+                    }}
+                  >
+                    <span className="min-w-0 truncate">{b.name}</span>
+                    <span className="shrink-0 text-xs text-mist-500">{b.leadCount}</span>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        </Modal>
+      )}
     </>
   );
 }

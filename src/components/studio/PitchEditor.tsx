@@ -28,6 +28,7 @@ export function PitchEditor({
   compact,
   fill = false,
   disabled = false,
+  plain = false,
 }: {
   value: string;
   onChange: (html: string) => void;
@@ -39,6 +40,8 @@ export function PitchEditor({
   /** Grow to fill a flex parent (Outreach composer). */
   fill?: boolean;
   disabled?: boolean;
+  /** Phone composer: no bordered card around the body. */
+  plain?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const lastExternal = useRef<string>("");
@@ -101,9 +104,11 @@ export function PitchEditor({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border border-stroke bg-ink-900/60 focus-within:border-aurora-400/60 ${
-        fill ? "flex min-h-0 flex-1 flex-col" : ""
-      } ${disabled ? "opacity-70" : ""}`}
+      className={`overflow-hidden ${
+        plain
+          ? "bg-transparent lg:rounded-lg lg:border lg:border-stroke lg:bg-ink-900/60 lg:focus-within:border-aurora-400/60"
+          : "rounded-lg border border-stroke bg-ink-900/60 focus-within:border-aurora-400/60"
+      } ${fill ? "flex min-h-0 flex-1 flex-col" : ""} ${disabled ? "opacity-70" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-1 border-b border-white/5 px-2 py-1.5">
         <ToolbarBtn
@@ -198,7 +203,7 @@ export function PitchEditor({
           }
           onBlur?.();
         }}
-        className={`pitch-editor px-4 py-3 text-sm leading-relaxed text-mist-100 outline-none empty:before:pointer-events-none empty:before:text-mist-500 empty:before:content-[attr(data-placeholder)] [&_*]:!bg-transparent [&_:not([data-ph])]:!text-inherit [&_[data-ph]]:!text-aurora-300 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 ${
+        className={`pitch-editor px-4 py-3 text-base leading-relaxed text-mist-100 outline-none empty:before:pointer-events-none empty:before:text-mist-500 empty:before:content-[attr(data-placeholder)] md:text-sm [&_*]:!bg-transparent [&_:not([data-ph])]:!text-inherit [&_[data-ph]]:!text-aurora-300 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 ${
           fill
             ? "min-h-[8rem] flex-1 overflow-y-auto"
             : compact
@@ -228,7 +233,7 @@ function ToolbarBtn({
       aria-label={label}
       disabled={disabled}
       onMouseDown={onMouseDown}
-      className="inline-flex h-7 min-w-[1.75rem] items-center justify-center rounded-md px-2 text-mist-300 transition-colors hover:bg-white/5 hover:text-mist-100 disabled:opacity-40"
+      className="inline-flex h-11 min-w-11 items-center justify-center rounded-md px-2 text-mist-300 transition-colors hover:bg-white/5 hover:text-mist-100 disabled:opacity-40 md:h-7 md:min-w-[1.75rem]"
     >
       {children}
     </button>
