@@ -87,5 +87,6 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0051 — Maileroo open and click tracking](0051-maileroo-open-tracking.md)
 - [0052 — Per-lead signature UTMs, interest filters, and board deliverability](0052-utm-interest-deliverability.md)
 - [0053 — Toast-only errors and automatic email-thread fields](0053-toast-errors-and-auto-email-thread.md)
+- [0054 — Contacted substages from Maileroo opens and clicks](0054-contacted-substages.md)
 ### Research notes (not ADRs)
 - [Competitor features backlog (Smartlead / Instantly / Lemlist) — 2026-07](competitor-features-2026-07.md)

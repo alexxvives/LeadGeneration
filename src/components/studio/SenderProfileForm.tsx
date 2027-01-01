@@ -89,6 +89,7 @@ const PREVIEW_LEAD: Lead = {
   demoDone: false,
   conversationStep: null,
   conversationStepAt: null,
+  contactedStep: null,
   createdAt: new Date(0).toISOString(),
 };
 

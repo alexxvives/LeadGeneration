@@ -4,6 +4,13 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Contacted substages only on Maileroo boards with tracking on
+- Resend and SMTP boards keep one Contacted column. A tracking board uses
+  the same Stages / In conversation toggle, plus Contacted, to show Sent,
+  Opened, and Clicked.
+- Backfill writes `contacted_step` only when it is null. A later manual drag
+  is not recomputed from old opens on the next request.
+
 ### 2027-01-01 — Demo `.example.com` addresses fail send hygiene
 - `parseRecipientEmail` rejects `example.com` via `JUNK_EMAIL_HINTS`. Seeded
   demo leads can show the real-address error even when the address looks

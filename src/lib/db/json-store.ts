@@ -158,6 +158,12 @@ function normalizeLead(l: Lead): Lead {
       typeof raw.conversationStepAt === "string"
         ? raw.conversationStepAt.slice(0, 10)
         : null,
+    contactedStep:
+      raw.contactedStep === "sent" ||
+      raw.contactedStep === "opened" ||
+      raw.contactedStep === "clicked"
+        ? raw.contactedStep
+        : null,
     country: typeof raw.country === "string" ? raw.country : null,
     leadSource:
       raw.leadSource === "web" ||

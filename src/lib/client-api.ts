@@ -554,6 +554,7 @@ export const api = {
       demoDone?: boolean;
       conversationStep?: ConversationStep | null;
       conversationStepAt?: string | null;
+      contactedStep?: import("@/lib/types").ContactedStep | null;
       leadTree?: string[];
       tags?: string[];
       country?: string | null;

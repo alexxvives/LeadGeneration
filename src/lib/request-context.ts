@@ -182,6 +182,10 @@ export async function getCtx(): Promise<Ctx> {
       console.error("[getCtx] email-thread backfill failed", err);
     },
   );
+  const { backfillContactedSteps } = await import("@/lib/service");
+  await backfillContactedSteps(ctx.db, workspaceId).catch((err) => {
+    console.error("[getCtx] contacted-step backfill failed", err);
+  });
   return ctx;
 }
 

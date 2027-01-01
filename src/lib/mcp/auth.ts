@@ -44,6 +44,8 @@ export async function authenticateMcpRequest(
   await backfillLeadEmailThreads(ctx.db, ctx.workspaceId, env.appUrl()).catch(
     () => undefined,
   );
+  const { backfillContactedSteps } = await import("@/lib/service");
+  await backfillContactedSteps(ctx.db, ctx.workspaceId).catch(() => undefined);
   return { key: found, ctx };
 }
 

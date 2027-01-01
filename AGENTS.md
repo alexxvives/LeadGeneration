@@ -154,7 +154,7 @@ src/lib/
   api-keys.ts        Hashed `hm_…` agent keys + scopes (`email:send` is opt-in).
 docs/                All long-form docs (see index above).
 scripts/             seed + smoke.
-migrations/          D1 SQL 0001–**0053** (init … Maileroo open/click tracking).
+migrations/          D1 SQL 0001–**0054** (init … Contacted substages).
 wrangler.jsonc, open-next.config.ts   Cloudflare Workers deploy config.
 data/                Local JSON DB (git-ignored).
 ```

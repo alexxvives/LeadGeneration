@@ -185,6 +185,11 @@ import {
   withAiNotePrefix,
 } from "@/lib/note-seen";
 import { conversationStepPatch } from "@/lib/conversation-steps";
+import {
+  advanceContactedStep,
+  boardUsesContactedSubstages,
+  contactedStepFromOutreach,
+} from "@/lib/contacted-steps";
 import { CREATED_BY_FIELD, preserveCreatorStamp } from "@/lib/lead-ownership";
 import {
   appendJournalTaskLine,
@@ -1127,6 +1132,7 @@ export async function createAndRunSearch(
         demoDone: false,
         conversationStep: null,
         conversationStepAt: null,
+        contactedStep: null,
         createdAt: nowIso(),
       }));
       await db.createLeads(leads);
@@ -2502,6 +2508,9 @@ async function sendClaimedOutreach(
       if (attr) Object.assign(crmPatch, attr);
     }
     await db.updateLead(outreach.leadId, crmPatch);
+    await advanceLeadContactedStep(ctx, outreach.leadId, "sent").catch((err) =>
+      console.error("[contacted-step] send advance failed", err),
+    );
     if (!skipMonthlySendMeter(poolMailbox?.mailbox)) {
       await db.incrementWorkspaceUsage(ctx.workspaceId, { sends: 1 });
     }
@@ -2963,6 +2972,86 @@ async function boardSignatureUtm(
   };
 }
 
+async function leadBoardUsesContactedSubstages(
+  ctx: Ctx,
+  boardId: string | null,
+): Promise<boolean> {
+  if (!boardId) return false;
+  const board =
+    (await ctx.db.getBoard(boardId)) ?? (await ctx.db.getBoardAnywhere(boardId));
+  if (!board) return false;
+  const provider = await providerForBoard(ctx, boardId);
+  return boardUsesContactedSubstages({
+    openTrackingAvailable: outreachTracksOpens(provider),
+    openTrackingEnabled: board.openTrackingEnabled,
+  });
+}
+
+/** Move a contacted lead forward. Never moves backwards. No-op off tracking boards. */
+export async function advanceLeadContactedStep(
+  ctx: Ctx,
+  leadId: string,
+  next: "sent" | "opened" | "clicked",
+): Promise<void> {
+  const lead = await ctx.db.getLead(leadId);
+  if (!lead || lead.crmStage !== "contacted") return;
+  if (!(await leadBoardUsesContactedSubstages(ctx, lead.boardId))) return;
+  const advanced = advanceContactedStep(lead.contactedStep, next);
+  if (!advanced) return;
+  await ctx.db.updateLead(leadId, { contactedStep: advanced });
+}
+
+const contactedBackfillDone = new Set<string>();
+
+/**
+ * Fill empty Contacted substages from stored sends, real opens, and clicks.
+ * Idempotent: a lead that already has a step is left alone, so a manual drag wins.
+ */
+export async function backfillContactedSteps(
+  db: Ctx["db"],
+  workspaceId: string,
+): Promise<number> {
+  if (contactedBackfillDone.has(workspaceId)) return 0;
+  contactedBackfillDone.add(workspaceId);
+  const ctx: Ctx = {
+    db,
+    workspaceId,
+    metered: false,
+    userId: null,
+    userEmail: null,
+    userName: null,
+    scopeToWorkspace: () => db,
+  };
+  const boards = await db.listBoards();
+  const tracking = new Set<string>();
+  for (const board of boards) {
+    if (await leadBoardUsesContactedSubstages(ctx, board.id)) tracking.add(board.id);
+  }
+  if (tracking.size === 0) return 0;
+  const leads = (await db.listLeads()).filter(
+    (lead) =>
+      lead.crmStage === "contacted" &&
+      !lead.contactedStep &&
+      lead.boardId &&
+      tracking.has(lead.boardId),
+  );
+  if (leads.length === 0) return 0;
+  const rows = await db.listOutreachByLeadIds(leads.map((lead) => lead.id));
+  const byLead = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const list = byLead.get(row.leadId) ?? [];
+    list.push(row);
+    byLead.set(row.leadId, list);
+  }
+  let updated = 0;
+  for (const lead of leads) {
+    const step = contactedStepFromOutreach(byLead.get(lead.id) ?? []);
+    await db.updateLead(lead.id, { contactedStep: step });
+    updated += 1;
+  }
+  return updated;
+}
+
 async function providerForBoard(
   ctx: Ctx,
   boardId: string | null,
@@ -3092,6 +3181,15 @@ export async function applyMailerooOutreachEvent(
       kind: mapped.kind === "click" ? "clicked" : "opened",
       at,
     });
+    if (mapped.kind === "click") {
+      await advanceLeadContactedStep(ctx, outreach.leadId, "clicked").catch(
+        (err) => console.error("[contacted-step] click advance failed", err),
+      );
+    } else if (patch.lastOpenAutomatic === false) {
+      await advanceLeadContactedStep(ctx, outreach.leadId, "opened").catch(
+        (err) => console.error("[contacted-step] open advance failed", err),
+      );
+    }
   }
   return { outreach, duplicate: false };
 }
@@ -3641,6 +3739,7 @@ export async function updateLeadCrm(
     demoDone?: boolean;
     conversationStep?: ConversationStep | null;
     conversationStepAt?: string | null;
+    contactedStep?: import("@/lib/types").ContactedStep | null;
     leadTree?: string[];
     tags?: string[];
     country?: string | null;
@@ -3793,11 +3892,27 @@ async function applyLeadCrmPatch(
   }
   const stageAfter = next.crmStage ?? lead.crmStage;
   const stepAfter =
-    next.conversationStep !== undefined
-      ? next.conversationStep
-      : lead.conversationStep;
-  if (next.conversationStep !== undefined || next.crmStage !== undefined) {
+    stageAfter === "contacted"
+      ? next.contactedStep !== undefined
+        ? next.contactedStep
+        : lead.contactedStep
+      : next.conversationStep !== undefined
+        ? next.conversationStep
+        : lead.conversationStep;
+  if (
+    next.conversationStep !== undefined ||
+    next.contactedStep !== undefined ||
+    next.crmStage !== undefined
+  ) {
     assertSubstageForStage(stageAfter, stepAfter);
+  }
+  if (
+    stageAfter === "contacted" &&
+    next.contactedStep === undefined &&
+    !lead.contactedStep &&
+    (await leadBoardUsesContactedSubstages(ctx, lead.boardId))
+  ) {
+    next.contactedStep = "sent";
   }
 
   const stageAfterPreview =
@@ -4184,6 +4299,7 @@ export async function createManualLead(
     demoDone: false,
     conversationStep: null,
     conversationStepAt: null,
+    contactedStep: null,
     createdAt: nowIso(),
   };
 
@@ -4579,6 +4695,7 @@ export async function importLeads(
           demoDone: false,
           conversationStep: null,
           conversationStepAt: null,
+          contactedStep: null,
           createdAt: nowIso(),
         };
       });

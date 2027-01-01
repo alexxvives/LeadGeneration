@@ -202,6 +202,7 @@ type LeadRow = {
   demo_done: number | boolean | string | null;
   conversation_step: string | null;
   conversation_step_at: string | null;
+  contacted_step?: string | null;
   created_at: string;
 };
 
@@ -314,6 +315,7 @@ const CARD_LEAD_SELECT = `l.id, l.workspace_id, l.run_id, l.board_id, l.company,
          l.status, l.crm_stage, l.contact_method, l.contacted_by_user_id,
          l.contacted_by_name, l.created_at, l.custom_fields, l.follow_ups,
          l.waiting_on_us, l.demo_done, l.conversation_step, l.conversation_step_at,
+         l.contacted_step,
          l.version, l.updated_by_name, l.lead_tree`;
 
 type OutreachRow = {
@@ -651,6 +653,12 @@ function rowToLead(r: LeadRow): Lead {
     demoDone: isSqliteOn(r.demo_done),
     conversationStep: normalizeConversationStep(r.conversation_step),
     conversationStepAt: r.conversation_step_at?.slice(0, 10) || null,
+    contactedStep:
+      r.contacted_step === "sent" ||
+      r.contacted_step === "opened" ||
+      r.contacted_step === "clicked"
+        ? r.contacted_step
+        : null,
     createdAt: r.created_at,
     version: r.version ?? 0,
     updatedByName: r.updated_by_name ?? null,
@@ -1723,6 +1731,9 @@ export class D1Store implements LeadRepository {
     }
     if ("conversationStepAt" in patch) {
       row.conversation_step_at = patch.conversationStepAt ?? null;
+    }
+    if ("contactedStep" in patch) {
+      row.contacted_step = patch.contactedStep ?? null;
     }
     if ("createdAt" in patch) row.created_at = patch.createdAt;
     return row;

@@ -149,6 +149,9 @@ export function mergeSlimIntoCached(
   const conversationStepAt = stale
     ? prev.conversationStepAt
     : (incoming.conversationStepAt ?? prev.conversationStepAt);
+  const contactedStep = stale
+    ? prev.contactedStep
+    : (incoming.contactedStep ?? prev.contactedStep);
   const company = stale ? prev.company : incoming.company;
   const website = stale ? prev.website : incoming.website;
   const location = stale ? prev.location : incoming.location;
@@ -212,6 +215,7 @@ export function mergeSlimIntoCached(
     demoDone,
     conversationStep,
     conversationStepAt,
+    contactedStep,
     contactMethods,
     emails,
     phones,

@@ -11,42 +11,27 @@ first, and update the top block at the end of any session that changes state.**
 
 ## ⏱️ Status — updated 2027-01-01 (UTC)
 
-**Feature:** Maileroo open/click tracking, per-lead signature UTMs, interest
-filters, and board deliverability.
-Branch `cursor/maileroo-open-tracking-84ce`. PR
-[#15](https://github.com/alexxvives/LeadGeneration/pull/15); do not merge until
-Alex reviews.
+**Feature:** Maileroo tracking plus Contacted substages.
+Branch `cursor/maileroo-open-tracking-84ce`, rebased onto master `045a856`
+(PR #14). PR [#15](https://github.com/alexxvives/LeadGeneration/pull/15)
+stays open. Do not merge until Alex reviews.
 
-- Maileroo sends pass `tracking` from per-board `openTrackingEnabled`
-  (default on). Settings → Sending can turn it off.
-- Webhook maps delivered / opened / clicked / bounce / deferred / complaint
-  / reply, verifies HMAC `x-maileroo-signature`, and ignores duplicate
-  `event_id`s. Bounce SMTP reason is stored per send.
-- Per-board signature website + UTM switch. HTML wraps the visible host;
-  plain text stays unchanged.
-- Leads and Outreach can sort/filter by opens, clicks, last opened, and
-  real opens. Phone is shown on those rows. MCP `list_leads` accepts
-  `min_opens`, `min_clicks`, `real_opens_only`, `sort`.
-- Dashboard and MCP `get_board_metrics` show delivered, bounced, deferred,
-  complaints, and delivery rate.
-- Migration **0053** is additive. Runtime `ensureWave3Schema` adds columns
-  if production D1 lags. Rebased onto master `045a856` (PR #14).
-- **Prod blocker:** live Maileroo webhook returns 503 because
-  `MAILEROO_WEBHOOK_SECRET` is unset. Alex must set it and configure the
-  Maileroo dashboard — [`docs/maileroo-open-tracking.md`](maileroo-open-tracking.md).
-  Same doc covers Google Postmaster TXT verification for `itsrelify.com`.
-- Send / `email:send` unchanged. No unsubscribe line. No reply classification
-  or automatic follow-ups.
-- Validation and delivery errors on Outreach, Leads, the lead drawer,
-  Dashboard, and Settings → Sending toast instead of inline text.
-- Email thread fields fill from sends and webhooks. **Open conversation**
-  deep-links to `/app?view=conversations&lead=…`. Backfill is idempotent and
-  runs on the first request after deploy — [`docs/email-thread.md`](email-thread.md).
-  It has not been run against production.
+- Outreach is back to the previous queue. Phone stays on the rows. Leads
+  filters and MCP `list_leads` (`min_opens`, `min_clicks`, `real_opens_only`,
+  `sort`) stay.
+- Lead drawer no longer shows Source, Owner, Last email date, or Last email
+  summary. **Open conversation** stays in Email thread, with Override link.
+  DB columns and MCP fields are unchanged.
+- Maileroo boards with tracking on get a **Contacted** pipeline focus:
+  Sent, Opened, Clicked. Other boards keep one Contacted column.
+- A real open moves Sent → Opened. A click moves to Clicked. Automatic
+  opens do not. Steps never move backwards. Backfill fills only a null step.
+- Migration **0054**. Runtime `ensureWave3Schema` adds `contacted_step` if
+  D1 lags. The backfill runs on the first request after deploy and has not
+  been run against production.
 
 **Previously shipped:** Pipeline zoom, duplicate warnings, ranked search, and
-mobile drag (PR #14, master `045a856`). MCP lead fields + pipeline tags (PR #13).
-Opt-in MCP email send (PR #12).
+mobile drag (PR #14, master `045a856`).
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

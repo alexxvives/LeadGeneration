@@ -64,7 +64,7 @@ import {
   leadSchemaCatalog,
   nextActionOf,
   parseContactMethodsStrict,
-  parseConversationStepStrict,
+  parseLeadSubstageStrict,
   parseCountry,
   parseCrmStageStrict,
   parseHttpUrl,
@@ -195,6 +195,11 @@ function publicLead(lead: Lead, outreach: Outreach | null) {
     status: lead.status,
     crmStage: lead.crmStage,
     conversationStep: lead.conversationStep,
+    contactedStep: lead.contactedStep ?? null,
+    substage:
+      lead.crmStage === "contacted"
+        ? (lead.contactedStep ?? "sent")
+        : lead.conversationStep,
     contactMethods: lead.contactMethods,
     notes: lead.notes,
     followUps: lead.followUps,
@@ -323,12 +328,16 @@ function crmPatchFromMcp(
   const stage = input.stage !== undefined ? parseCrmStageStrict(input.stage) : undefined;
   const subRaw =
     input.substage !== undefined ? input.substage : input.conversation_step;
-  const conversationStep =
-    subRaw !== undefined ? parseConversationStepStrict(subRaw) : undefined;
   const stageAfter = stage ?? current.crmStage;
+  const parsedSubstage =
+    subRaw !== undefined ? parseLeadSubstageStrict(subRaw, stageAfter) : undefined;
   const stepAfter =
-    conversationStep !== undefined ? conversationStep : current.conversationStep;
-  if (conversationStep !== undefined || stage !== undefined) {
+    parsedSubstage !== undefined
+      ? parsedSubstage
+      : stageAfter === "contacted"
+        ? current.contactedStep
+        : current.conversationStep;
+  if (parsedSubstage !== undefined || stage !== undefined) {
     assertSubstageForStage(stageAfter, stepAfter);
   }
   const about =
@@ -346,7 +355,13 @@ function crmPatchFromMcp(
   if (input.website !== undefined) patch.website = input.website;
   if (input.location !== undefined) patch.location = input.location;
   if (stage !== undefined) patch.crmStage = stage;
-  if (conversationStep !== undefined) patch.conversationStep = conversationStep;
+  if (parsedSubstage !== undefined) {
+    if (stageAfter === "contacted") {
+      patch.contactedStep = parsedSubstage as "sent" | "opened" | "clicked" | null;
+    } else {
+      patch.conversationStep = parsedSubstage as typeof current.conversationStep;
+    }
+  }
   if (input.notes !== undefined) patch.notes = input.notes;
   if (input.emails !== undefined) patch.emails = input.emails;
   if (input.phones !== undefined) patch.phones = input.phones;
@@ -699,7 +714,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "get_lead_schema",
     description:
-      "Discover writable lead fields and allowed values: stages (new | contacted | in_conversation | closed | not_interested), substages (evaluating_pre_demo | waiting_on_demo | evaluating_post_demo | onboarding | unresponsive; only when stage is in_conversation), contact methods, sources (web | becon | outreach | direct_email), owners (Alex | Ona), and date format YYYY-MM-DD.",
+      "Discover writable lead fields and allowed values: stages (new | contacted | in_conversation | closed | not_interested), substages (evaluating_pre_demo | waiting_on_demo | evaluating_post_demo | onboarding | unresponsive when stage is in_conversation; sent | opened | clicked when stage is contacted), contact methods, sources (web | becon | outreach | direct_email), owners (Alex | Ona), and date format YYYY-MM-DD.",
     inputSchema: schema({}),
     handler: async (_args, { requireScope }) => {
       requireScope("leads:read");
@@ -939,7 +954,7 @@ const TOOLS: RegisteredTool[] = [
         about_blurb: str("About / company blurb"),
         about: str("Alias of about_blurb"),
         stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
-        substage: str("Conversation step when stage is in_conversation"),
+        substage: str("in_conversation step, or sent | opened | clicked when stage is contacted"),
         conversation_step: str("Alias of substage"),
         contact_methods: strArr("email | phone | contact_form | instagram | whatsapp | organic"),
         tags: strArr("Replace tags"),
@@ -1143,7 +1158,7 @@ const TOOLS: RegisteredTool[] = [
         website: str("Website"),
         location: str("Location"),
         stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
-        substage: str("Conversation step; only valid when stage is in_conversation"),
+        substage: str("in_conversation step, or sent | opened | clicked when stage is contacted"),
         conversation_step: str("Alias of substage"),
         status: str("Email workflow status"),
         notes: str("Notes"),
@@ -1215,7 +1230,7 @@ const TOOLS: RegisteredTool[] = [
       {
         lead_ids: strArr("Lead ids (max 200)"),
         stage: str("CRM stage"),
-        substage: str("Conversation step"),
+        substage: str("in_conversation step, or sent | opened | clicked when stage is contacted"),
         conversation_step: str("Alias of substage"),
         status: str("Email workflow status"),
         notes: str("Notes to set on each lead"),

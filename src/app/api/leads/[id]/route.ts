@@ -55,6 +55,7 @@ const PatchSchema = z.object({
     .nullable()
     .optional(),
   conversationStepAt: z.string().max(10).nullable().optional(),
+  contactedStep: z.enum(["sent", "opened", "clicked"]).nullable().optional(),
   notes: z.string().nullable().optional(),
   companyType: z.string().max(120).nullable().optional(),
   company: z.string().min(1).max(200).optional(),

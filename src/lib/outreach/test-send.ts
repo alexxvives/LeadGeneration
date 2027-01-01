@@ -111,6 +111,7 @@ export function testSendLead(workspaceId: string): Lead {
     demoDone: false,
     conversationStep: null,
     conversationStepAt: null,
+    contactedStep: null,
     createdAt: now,
   };
 }

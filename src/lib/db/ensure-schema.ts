@@ -103,6 +103,7 @@ async function runEnsure(db: D1Database): Promise<void> {
     "email_thread_url",
     "email_thread_url TEXT",
   );
+  await addColumnIfMissing(db, "leads", "contacted_step", "contacted_step TEXT");
   await addColumnIfMissing(db, "leads", "last_email_at", "last_email_at TEXT");
   await addColumnIfMissing(
     db,

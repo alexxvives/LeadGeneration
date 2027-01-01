@@ -16,12 +16,17 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import type { ContactMethod, ConversationStep, CrmStage, LeadWithOutreach, Task } from "@/lib/types";
+import type { ContactMethod, ContactedStep, ConversationStep, CrmStage, LeadWithOutreach, Task } from "@/lib/types";
 import {
   CONVERSATION_STEPS,
   conversationBucket,
   isConversationStep,
 } from "@/lib/conversation-steps";
+import {
+  CONTACTED_STEPS,
+  contactedBucket,
+  isContactedStep,
+} from "@/lib/contacted-steps";
 import { WaitingIcon } from "@/components/icons";
 import { CRM_STAGE_DOT } from "@/components/ui";
 import { hasPendingTask } from "@/lib/follow-ups";
@@ -110,7 +115,23 @@ const CONVERSATION_COLUMNS: {
   })),
 ];
 
+const CONTACTED_COLUMNS: {
+  id: ContactedStep;
+  title: string;
+  empty: string;
+  color: string;
+  acceptsDrop: boolean;
+}[] = CONTACTED_STEPS.map((step) => ({
+  id: step.id,
+  title: step.label,
+  empty: step.hint,
+  color: step.dotClass,
+  acceptsDrop: true,
+}));
+
 const ALL_STAGE_TABS = [...MAIN_COLUMNS, ...PARKED_COLUMNS];
+
+export type PipelineFocus = "stages" | "conversation" | "contacted";
 
 const TAB_SHORT: Record<CrmStage, string> = {
   new: "New",
@@ -240,23 +261,25 @@ export function PipelineFocusToggle({
   value,
   onChange,
   className = "",
+  showContacted = false,
 }: {
-  value: "stages" | "conversation";
-  onChange: (next: "stages" | "conversation") => void;
+  value: PipelineFocus;
+  onChange: (next: PipelineFocus) => void;
   className?: string;
+  showContacted?: boolean;
 }) {
+  const options: Array<[PipelineFocus, string]> = [
+    ["stages", "Stages"],
+    ["conversation", "In conversation"],
+  ];
+  if (showContacted) options.push(["contacted", "Contacted"]);
   return (
     <div
       role="group"
       aria-label="Pipeline focus"
       className={`inline-flex rounded-full border border-white/10 bg-ink-900/60 p-0.5 ${className}`}
     >
-      {(
-        [
-          ["stages", "Stages"],
-          ["conversation", "In conversation"],
-        ] as const
-      ).map(([id, label]) => {
+      {options.map(([id, label]) => {
         const on = value === id;
         return (
           <button
@@ -289,6 +312,8 @@ export function PipelineView({
   onOpen,
   onMoveStage,
   onSetConversationStep,
+  onSetContactedStep,
+  showContacted = false,
 }: {
   leads: LeadWithOutreach[];
   /** DB totals — column badges stay honest while leads are still paging in. */
@@ -298,9 +323,10 @@ export function PipelineView({
   /** Search is filtering — don't treat empty columns as still paging. */
   filterActive?: boolean;
   /** Stages = CRM kanban. Conversation = in-conversation buckets. */
-  focus?: "stages" | "conversation";
+  focus?: PipelineFocus;
   /** Phone title row is hidden — the toggle sits on the board instead. */
-  onFocusChange?: (next: "stages" | "conversation") => void;
+  onFocusChange?: (next: PipelineFocus) => void;
+  showContacted?: boolean;
   tasksByLeadId?: Map<string, Task[]>;
   onOpen: (id: string) => void;
   onCompleteTask?: (leadId: string) => void;
@@ -311,6 +337,7 @@ export function PipelineView({
     contactMethods?: ContactMethod[] | null,
   ) => void;
   onSetConversationStep?: (leadId: string, step: ConversationStep) => void;
+  onSetContactedStep?: (leadId: string, step: ContactedStep) => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const dragStartedRef = useRef(false);
@@ -365,6 +392,13 @@ export function PipelineView({
       onSetConversationStep(lead.id, bucket);
       return;
     }
+    if (focus === "contacted") {
+      const bucket = String(over.id).replace(/^tab:/, "");
+      if (!isContactedStep(bucket) || !onSetContactedStep) return;
+      if (contactedBucket(lead) === bucket) return;
+      onSetContactedStep(lead.id, bucket);
+      return;
+    }
     const newStage = String(over.id).replace(/^tab:/, "") as CrmStage;
     if (lead.crmStage === newStage) return;
     onMoveStage(String(active.id), newStage);
@@ -407,6 +441,24 @@ export function PipelineView({
     }
     return groups;
   }, [inConversation]);
+  const contactedLeads = useMemo(
+    () => leads.filter((l) => (l.crmStage ?? "new") === "contacted"),
+    [leads],
+  );
+  const byContacted = useMemo(() => {
+    const groups = new Map<string, LeadWithOutreach[]>();
+    for (const col of CONTACTED_COLUMNS) groups.set(col.id, []);
+    for (const lead of contactedLeads) {
+      groups.get(contactedBucket(lead))?.push(lead);
+    }
+    for (const list of groups.values()) {
+      list.sort((a, b) =>
+        a.company.localeCompare(b.company, undefined, { sensitivity: "base" }),
+      );
+    }
+    return groups;
+  }, [contactedLeads]);
+  const [narrowContacted, setNarrowContacted] = useState<ContactedStep>("sent");
   const narrowBucketCol =
     CONVERSATION_COLUMNS.find((c) => c.id === narrowBucket) ??
     CONVERSATION_COLUMNS[0]!;
@@ -415,20 +467,41 @@ export function PipelineView({
   const narrowBucketLeads = showingUnresponsive
     ? unresponsiveLeads
     : (byBucket.get(narrowBucketCol.id) ?? []);
-  const headCount = focus === "conversation" ? inConversation.length : leads.length;
-  const mobileLeads = focus === "conversation" ? narrowBucketLeads : narrowLeads;
+  const narrowContactedCol =
+    CONTACTED_COLUMNS.find((c) => c.id === narrowContacted) ?? CONTACTED_COLUMNS[0]!;
+  const narrowContactedLeads = byContacted.get(narrowContactedCol.id) ?? [];
+  const headCount =
+    focus === "conversation"
+      ? inConversation.length
+      : focus === "contacted"
+        ? contactedLeads.length
+        : leads.length;
+  const mobileLeads =
+    focus === "conversation"
+      ? narrowBucketLeads
+      : focus === "contacted"
+        ? narrowContactedLeads
+        : narrowLeads;
   const mobileTitle = showingUnresponsive
     ? "Unresponsive"
     : focus === "conversation"
       ? narrowBucketCol.title
-      : narrowCol.title;
+      : focus === "contacted"
+        ? narrowContactedCol.title
+        : narrowCol.title;
   const mobileEmpty = showingUnresponsive
     ? "Drag a conversation here when they go quiet."
     : focus === "conversation"
       ? narrowBucketCol.empty
-      : narrowCol.empty;
+      : focus === "contacted"
+        ? narrowContactedCol.empty
+        : narrowCol.empty;
   const mobileCount =
-    focus === "conversation" ? narrowBucketLeads.length : narrowCount;
+    focus === "conversation"
+      ? narrowBucketLeads.length
+      : focus === "contacted"
+        ? narrowContactedLeads.length
+        : narrowCount;
 
   return (
     <PipelineCardActions.Provider
@@ -442,6 +515,7 @@ export function PipelineView({
         <PipelineFocusToggle
           value={focus}
           onChange={onFocusChange}
+          showContacted={showContacted}
           className="self-start lg:hidden"
         />
       ) : null}
@@ -458,7 +532,7 @@ export function PipelineView({
           ? `conversation${headCount === 1 ? "" : "s"}`
           : `lead${headCount === 1 ? "" : "s"}`}
           <span className="hidden lg:inline">
-            {focus === "conversation"
+            {focus === "conversation" || focus === "contacted"
               ? " · drag to change where they are"
               : " · drag to change stage"}
           </span>
@@ -468,10 +542,39 @@ export function PipelineView({
         <div
           className="flex shrink-0 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="tablist"
-          aria-label={focus === "conversation" ? "Conversation step" : "Pipeline stage"}
+          aria-label={
+            focus === "conversation"
+              ? "Conversation step"
+              : focus === "contacted"
+                ? "Contacted step"
+                : "Pipeline stage"
+          }
           data-testid="pipeline-stage-tabs"
         >
-          {focus === "conversation"
+          {focus === "contacted"
+            ? CONTACTED_COLUMNS.map((col) => {
+                const count = byContacted.get(col.id)?.length ?? 0;
+                const active = narrowContacted === col.id;
+                return (
+                  <DroppableTab
+                    key={col.id}
+                    id={`tab:${col.id}`}
+                    active={active}
+                    dropEnabled={!wideBoard}
+                    onClick={() => setNarrowContacted(col.id)}
+                    className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                      active
+                        ? "bg-aurora-400 text-on-accent"
+                        : "border border-white/10 bg-ink-900/60 text-mist-300 hover:text-mist-100"
+                    }`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${col.color} ${active ? "ring-1 ring-ink-950/40" : ""}`} />
+                    {col.title}
+                    <span className="tabular-nums opacity-80">{count}</span>
+                  </DroppableTab>
+                );
+              })
+            : focus === "conversation"
             ? CONVERSATION_COLUMNS.map((col) => {
                 const count = byBucket.get(col.id)?.length ?? 0;
                 const active = narrowBucket === col.id;
@@ -587,20 +690,40 @@ export function PipelineView({
               minWidth: pipelineGridMinWidth(
                 focus === "conversation"
                   ? CONVERSATION_COLUMNS.map((c) => c.id)
-                  : MAIN_COLUMNS.map((c) => c.id),
+                  : focus === "contacted"
+                    ? CONTACTED_COLUMNS.map((c) => c.id)
+                    : MAIN_COLUMNS.map((c) => c.id),
                 zoomedColumnId,
-                focus === "conversation",
+                focus === "conversation" || focus === "contacted",
               ),
               gridTemplateColumns: pipelineGridTemplate(
                 focus === "conversation"
                   ? CONVERSATION_COLUMNS.map((c) => c.id)
-                  : MAIN_COLUMNS.map((c) => c.id),
+                  : focus === "contacted"
+                    ? CONTACTED_COLUMNS.map((c) => c.id)
+                    : MAIN_COLUMNS.map((c) => c.id),
                 zoomedColumnId,
-                focus === "conversation",
+                focus === "conversation" || focus === "contacted",
               ),
             }}
           >
-            {focus === "conversation"
+            {focus === "contacted"
+              ? CONTACTED_COLUMNS.map((col) => (
+                  <PipelineColumn
+                    key={col.id}
+                    col={col}
+                    leads={byContacted.get(col.id) ?? []}
+                    count={(byContacted.get(col.id) ?? []).length}
+                    backfilling={false}
+                    filterActive={filterActive}
+                    onOpen={openIfClick}
+                    activeId={activeId}
+                    zoomed={zoomedColumnId === col.id}
+                    onToggleZoom={() => toggleZoom(col.id)}
+                    dropEnabled={wideBoard}
+                  />
+                ))
+              : focus === "conversation"
               ? CONVERSATION_COLUMNS.map((col) => (
                   <PipelineColumn
                     key={col.id}
@@ -634,7 +757,7 @@ export function PipelineView({
           </div>
           </div>
 
-          {focus === "conversation" ? (
+          {focus === "contacted" ? null : focus === "conversation" ? (
           <ParkedStrip
             title="Unresponsive"
             empty="Drag a conversation here when they go quiet."

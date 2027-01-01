@@ -18,7 +18,7 @@ reply classification stay out of scope.
 - Store Maileroo open IP / user-agent only when present. Classify
   automatic opens conservatively (Google Image Proxy UA, Apple `17/8`,
   open within 10s of delivery). Expose interest sort/filter in Leads,
-  Outreach, and MCP `list_leads`.
+  and MCP `list_leads`. Outreach no longer shows those filters.
 - Store bounce / deferred reasons and complaint time. Dashboard and
   `get_board_metrics` show delivered, bounced, deferred, complaints, and
   delivery rate (delivered ÷ sent).

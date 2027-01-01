@@ -106,7 +106,10 @@ Search  →  Enrich  →  Draft  →  Send
     (a single scrolling row of tabs — no on-card stage select). Hold a card,
     then drop it on a stage or conversation-step tab to move it.
     A **Stages / In conversation** toggle beside the title switches the board
-    to in-conversation steps only. Column headers read *Pre-demo · Waiting on
+    to in-conversation steps only. On a Maileroo board with tracking on, the
+    same toggle also offers **Contacted**, which splits that stage into
+    *Sent · Opened · Clicked*. Other boards keep one Contacted column.
+    Column headers read *Pre-demo · Waiting on
     demo · Post-demo · Onboarding*; the drawer still uses the longer step names.
     Dragging to a step sets `conversationStep` and refreshes that clock.
     **Unresponsive** is not a column. Any lead except New with no open task

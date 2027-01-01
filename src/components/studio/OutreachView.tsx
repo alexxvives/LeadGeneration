@@ -26,11 +26,6 @@ import { PitchEditor } from "./PitchEditor";
 import { BulkLockable, useBoardLockUi } from "./board-lock";
 import { VirtualColumnList } from "./virtual-list";
 import { TypeFilterMenu } from "./TypeFilterMenu";
-import { InterestFilterBar } from "./InterestFilterBar";
-import {
-  applyInterestFilter,
-  type InterestFilter,
-} from "@/lib/outreach/interest";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toaster";
 
@@ -304,7 +299,6 @@ export function OutreachView({
   const { bulkLocked: editLocked, hint: lockHint } = useBoardLockUi();
   const busySet = useMemo(() => new Set(busyIds), [busyIds]);
   const [readyChannel, setReadyChannel] = useState<ReadyChannelFilter>("all");
-  const [interestFilter, setInterestFilter] = useState<InterestFilter>({});
   const [drafting, setDrafting] = useState<null | "remaining" | "redraft">(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [headerOpen, setHeaderOpen] = useState(false);
@@ -347,24 +341,12 @@ export function OutreachView({
     [leads],
   );
 
-  const interestActive =
-    Boolean(interestFilter.sort) ||
-    (interestFilter.minOpens ?? 0) > 0 ||
-    (interestFilter.minClicks ?? 0) > 0 ||
-    interestFilter.realOpensOnly === true;
-
   const groupedReady = useMemo(() => {
     const ready: LeadWithOutreach[] = [];
     for (const lead of leads) {
       const bucket = bucketOf(lead);
       // Undrafted emails stay visible. Phone-only and drafted emails are ready.
-      // Interest filters also include contacted leads so the call list can
-      // sort people who already opened or clicked. Send stays per-lead.
-      if (
-        bucket === "ready" ||
-        bucket === "review" ||
-        (interestActive && bucket === "contacted")
-      ) {
+      if (bucket === "ready" || bucket === "review") {
         ready.push(lead);
       }
     }
@@ -372,20 +354,12 @@ export function OutreachView({
       readyChannel === "email"
         ? ready.filter((l) => Boolean(leadEmail(l)))
         : readyChannel === "phone"
-          ? ready.filter((l) =>
-              interestActive
-                ? Boolean(leadPhone(l))
-                : !leadEmail(l) && Boolean(leadPhone(l)),
-            )
+          ? ready.filter((l) => !leadEmail(l) && Boolean(leadPhone(l)))
           : ready;
-    return applyInterestFilter(byChannel, interestFilter);
-  }, [leads, readyChannel, interestFilter, interestActive]);
+    return byChannel;
+  }, [leads, readyChannel]);
 
-  const rows = useStableDuringLoad(
-    groupedReady,
-    interestFilter.sort ? () => 0 : byQueue,
-    backfilling,
-  );
+  const rows = useStableDuringLoad(groupedReady, byQueue, backfilling);
 
   useEffect(() => {
     if (rows.length === 0) return;
@@ -670,13 +644,6 @@ export function OutreachView({
           … top of the list first
         </p>
       ) : null}
-
-      <div className="shrink-0">
-        <InterestFilterBar
-          value={interestFilter}
-          onChange={setInterestFilter}
-        />
-      </div>
 
       <section
         data-tour="outreach-queue"

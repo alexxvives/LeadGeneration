@@ -46,6 +46,9 @@ export type ConversationStep =
   | "onboarding"
   | "unresponsive";
 
+/** Automatic place inside Contacted on a Maileroo board with tracking on. */
+export type ContactedStep = "sent" | "opened" | "clicked";
+
 const CONVERSATION_STEPS: readonly ConversationStep[] = [
   "evaluating_pre_demo",
   "waiting_on_demo",
@@ -585,6 +588,11 @@ export interface Lead {
    * moving the card does not look unresponsive the same day.
    */
   conversationStepAt: string | null;
+  /**
+   * Contacted substage on a tracking board: sent, opened, or clicked.
+   * Null until send, backfill, or a manual drag sets it. Other boards ignore it.
+   */
+  contactedStep: ContactedStep | null;
   createdAt: string;
   /**
    * Viewer-only. True when this user has a journal note newer than their

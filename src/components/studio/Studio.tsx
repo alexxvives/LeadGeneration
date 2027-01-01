@@ -26,7 +26,8 @@ import {
   isAmbiguousProviderSent,
   isStaleSending,
 } from "@/lib/outreach/subject-guard";
-import type { BoardPerson, Contact, ContactMethod, ConversationStep, CrmStage, DeliveryStatus, FollowUp, Lead, LeadWithOutreach, PlanId, Task } from "@/lib/types";
+import type { BoardPerson, Contact, ContactMethod, ContactedStep, ConversationStep, CrmStage, DeliveryStatus, FollowUp, Lead, LeadWithOutreach, PlanId, Task } from "@/lib/types";
+import { boardUsesContactedSubstages } from "@/lib/contacted-steps";
 import {
   mergeFollowUpLists,
   markNewestPendingFollowUpDone,
@@ -304,9 +305,9 @@ export function Studio() {
   const [board, setBoard] = useState<BoardResponse | null>(null);
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [pipelineFocus, setPipelineFocus] = useState<"stages" | "conversation">(
-    "stages",
-  );
+  const [pipelineFocus, setPipelineFocus] = useState<
+    "stages" | "conversation" | "contacted"
+  >("stages");
   const hasLoadedRef = useRef(false);
 
   const [running, setRunning] = useState(false);
@@ -1830,6 +1831,46 @@ export function Studio() {
     }
   };
 
+  const activeBoardSummary =
+    boards.find((b) => b.id === filterBoardId) ??
+    board?.boards?.find((b) => b.id === (filterBoardId ?? board.activeBoardId)) ??
+    null;
+  const showContactedSubstages = activeBoardSummary
+    ? boardUsesContactedSubstages(activeBoardSummary)
+    : false;
+
+  useEffect(() => {
+    if (!showContactedSubstages && pipelineFocus === "contacted") {
+      setPipelineFocus("stages");
+    }
+  }, [showContactedSubstages, pipelineFocus]);
+
+  const onSetContactedStep = async (leadId: string, step: ContactedStep) => {
+    if (!canEditLeadNow(leadId)) return;
+    const writeAt = patchLeadLocal(
+      leadId,
+      { crmStage: "contacted", contactedStep: step },
+      { pending: true },
+    );
+    try {
+      await enqueueLeadWrite(leadId, async () => {
+        const { lead } = await api.updateLead(leadId, {
+          crmStage: "contacted",
+          contactedStep: step,
+        });
+        applyServerLead(
+          leadId,
+          lead,
+          { crmStage: "contacted", contactedStep: step },
+          writeAt,
+        );
+      });
+    } catch (e) {
+      await refresh();
+      toast("err", (e as Error).message);
+    }
+  };
+
   const onSetConversationStep = async (
     leadId: string,
     step: ConversationStep,
@@ -2630,6 +2671,7 @@ export function Studio() {
               <PipelineFocusToggle
                 value={pipelineFocus}
                 onChange={setPipelineFocus}
+                showContacted={showContactedSubstages}
               />
             ) : null}
             {view === "boards" ? (
@@ -2927,6 +2969,8 @@ export function Studio() {
                 focus={pipelineFocus}
                 onFocusChange={setPipelineFocus}
                 onSetConversationStep={onSetConversationStep}
+                onSetContactedStep={onSetContactedStep}
+                showContacted={showContactedSubstages}
               />
             </>
           )}

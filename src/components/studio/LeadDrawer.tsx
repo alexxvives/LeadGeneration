@@ -64,12 +64,7 @@ import {
   contactMethodsEqual,
   mergeContactMethods,
 } from "@/lib/contact-methods";
-import {
-  LEAD_SOURCE_LABEL,
-  LEAD_SOURCES,
-  LEAD_OWNERS,
-  parseHttpUrl,
-} from "@/lib/lead-fields";
+import { parseHttpUrl } from "@/lib/lead-fields";
 
 function sameDraft(
   a: { subject: string; body: string; toEmail: string },
@@ -1297,52 +1292,6 @@ export function LeadDrawer(props: DrawerProps) {
                 }
               }}
             />
-            <label className="grid min-w-0 gap-1">
-              <span className="text-[11px] text-mist-500">Source</span>
-              <select
-                className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-                value={lead.leadSource ?? ""}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  void props.onUpdateCrm(lead.id, {
-                    leadSource:
-                      v === "web" ||
-                      v === "becon" ||
-                      v === "outreach" ||
-                      v === "direct_email"
-                        ? v
-                        : null,
-                  });
-                }}
-              >
-                <option value="">—</option>
-                {LEAD_SOURCES.map((s) => (
-                  <option key={s} value={s}>
-                    {LEAD_SOURCE_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid min-w-0 gap-1">
-              <span className="text-[11px] text-mist-500">Owner</span>
-              <select
-                className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
-                value={lead.ownerName ?? ""}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  void props.onUpdateCrm(lead.id, {
-                    ownerName: v === "Alex" || v === "Ona" ? v : null,
-                  });
-                }}
-              >
-                <option value="">—</option>
-                {LEAD_OWNERS.map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                  </option>
-                ))}
-              </select>
-            </label>
             <EditableInfoRow
               icon={<BuildingIcon className="h-4 w-4" />}
               label="Tags"
@@ -1412,31 +1361,6 @@ export function LeadDrawer(props: DrawerProps) {
                 }}
               />
             ) : null}
-            <label className="grid min-w-0 gap-1">
-              <span className="text-[11px] text-mist-500">Last email date</span>
-              <DatePicker
-                value={lead.lastEmailAt ?? ""}
-                onChange={(next) => {
-                  const day = next.trim() || null;
-                  if (day !== (lead.lastEmailAt ?? null)) {
-                    void props.onUpdateCrm(lead.id, { lastEmailAt: day });
-                  }
-                }}
-              />
-            </label>
-            <EditableInfoRow
-              icon={<MailIcon className="h-4 w-4" />}
-              label="Last email summary"
-              defaultValue={lead.lastEmailSummary ?? ""}
-              fieldKey={`${lead.id}-email-sum-${lead.lastEmailSummary ?? ""}`}
-              placeholder="Short summary of the last email"
-              onSave={(raw) => {
-                const next = raw.trim() || null;
-                if (next !== (lead.lastEmailSummary ?? null)) {
-                  void props.onUpdateCrm(lead.id, { lastEmailSummary: next });
-                }
-              }}
-            />
           </section>
           {crmStage === "closed" ? (
             <LeadDocuments
