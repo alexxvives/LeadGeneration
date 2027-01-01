@@ -3220,7 +3220,6 @@ export function Studio() {
               onMarkContacted={onMarkContacted}
               onLogCall={onLogCall}
               dueFollowUps={dueFollowUps}
-              onSendFollowUp={(outreachId) => void requestSend(outreachId)}
             />
           )}
         </div>

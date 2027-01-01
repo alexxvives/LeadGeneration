@@ -336,7 +336,8 @@ Search  →  Enrich  →  Draft  →  Send
   Easy **From + provider
   keys are per outreach profile**. Settings → Sending can turn on one
   follow-up per lead (off by default) after reply detection works.
-  Outreach lists follow-ups due today. Segment templates and the older
+  Due follow-ups appear in the normal Outreach queue with a Follow-up tag.
+  Segment templates and the older
   profile sequence stay in stored profile data; the unused Settings
   editor for them is gone.
   Plan/usage, Resources (Getting started wizard, How it works, Plans), and

@@ -25,6 +25,8 @@ reviews.
   follow-ups are on.
 - Sending stays human: studio Send or MCP `send_lead_email` with `email:send`.
   Cron drain still skips follow-up drafts.
+- Due follow-ups appear in the normal Outreach queue with a Follow-up tag.
+  They still share the daily cap. MCP `list_due_followups` stays.
 - Follow-ups refuse to turn on until Hermes has recorded an inbound reply for
   that board. Setup: [`docs/reply-detection.md`](reply-detection.md).
 - MCP: `list_due_followups`; `get_board` / `update_board` expose

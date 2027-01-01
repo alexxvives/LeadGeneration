@@ -29,6 +29,9 @@ Send click or MCP `email:send`.
   inbound reply for that board. Maileroo inbound routing is handled on
   `/api/webhooks/maileroo` via `validation_url`. SMTP stays blocked
   (no IMAP).
+- Due follow-ups sit in the normal Outreach queue with a Follow-up tag.
+  They still use the shared daily cap and a manual Send. MCP
+  `list_due_followups` stays.
 
 ## Alternatives considered
 

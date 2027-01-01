@@ -260,7 +260,6 @@ export function OutreachView({
   onMarkContacted,
   onLogCall,
   dueFollowUps = [],
-  onSendFollowUp,
 }: {
   leads: LeadWithOutreach[];
   /** Board profile geography → language mapping (AKADEMO vs default). */
@@ -304,7 +303,6 @@ export function OutreachView({
     subject: string;
     toEmail: string | null;
   }>;
-  onSendFollowUp?: (outreachId: string, leadId: string) => void;
 }) {
   const { bulkLocked: editLocked, hint: lockHint } = useBoardLockUi();
   const busySet = useMemo(() => new Set(busyIds), [busyIds]);
@@ -351,12 +349,22 @@ export function OutreachView({
     [leads],
   );
 
+  const dueFollowUpLeadIds = useMemo(
+    () => new Set(dueFollowUps.map((row) => row.leadId)),
+    [dueFollowUps],
+  );
+
   const groupedReady = useMemo(() => {
     const ready: LeadWithOutreach[] = [];
     for (const lead of leads) {
       const bucket = bucketOf(lead);
       // Undrafted emails stay visible. Phone-only and drafted emails are ready.
-      if (bucket === "ready" || bucket === "review") {
+      // Due follow-ups stay in this queue even after the first send.
+      if (
+        bucket === "ready" ||
+        bucket === "review" ||
+        dueFollowUpLeadIds.has(lead.id)
+      ) {
         ready.push(lead);
       }
     }
@@ -367,7 +375,7 @@ export function OutreachView({
           ? ready.filter((l) => !leadEmail(l) && Boolean(leadPhone(l)))
           : ready;
     return byChannel;
-  }, [leads, readyChannel]);
+  }, [leads, readyChannel, dueFollowUpLeadIds]);
 
   const rows = useStableDuringLoad(groupedReady, byQueue, backfilling);
 
@@ -655,55 +663,6 @@ export function OutreachView({
         </p>
       ) : null}
 
-      {false && dueFollowUps.length > 0 ? (
-        <section
-          aria-label="Follow-ups due today"
-          className="shrink-0 rounded-xl border border-stroke bg-ink-900/60 px-3 py-2.5"
-        >
-          <h2 className="text-sm font-semibold text-mist-100">
-            Follow-ups due today
-            <span className="ml-1.5 font-normal tabular-nums text-mist-500">
-              {dueFollowUps.length}
-            </span>
-          </h2>
-          <ul className="mt-2 divide-y divide-stroke">
-            {dueFollowUps.map((row) => (
-              <li
-                key={row.outreachId}
-                className="flex items-center justify-between gap-3 py-2"
-              >
-                <button
-                  type="button"
-                  onClick={() => onOpenInfo(row.leadId)}
-                  className="min-w-0 text-left"
-                >
-                  <span className="block truncate text-sm text-mist-100">
-                    {row.company}
-                  </span>
-                  <span className="block truncate text-xs text-mist-500">
-                    {row.subject}
-                    {row.toEmail ? ` · ${row.toEmail}` : ""}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary min-h-8 shrink-0 px-3 text-xs"
-                  disabled={busySet.has(row.outreachId)}
-                  title={canSendEmail ? "Send" : "Send (simulate)"}
-                  onClick={() =>
-                    onSendFollowUp
-                      ? onSendFollowUp(row.outreachId, row.leadId)
-                      : void onSend(row.outreachId)
-                  }
-                >
-                  Send
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
       <section
         data-tour="outreach-queue"
         aria-label="Outreach review"
@@ -734,6 +693,7 @@ export function OutreachView({
                 focusId={lead.id}
                 activeIndex={index}
                 onSelect={setFocusId}
+                dueLeadIds={dueFollowUpLeadIds}
               />
             </div>
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
@@ -847,6 +807,7 @@ export function OutreachView({
               langRouting={langRouting}
               focusId={lead.id}
               activeIndex={index}
+              dueLeadIds={dueFollowUpLeadIds}
               onSelect={(id) => {
                 setFocusId(id);
                 setQueueOpen(false);
@@ -944,12 +905,14 @@ function LeadQueue({
   focusId,
   activeIndex,
   onSelect,
+  dueLeadIds,
 }: {
   rows: LeadWithOutreach[];
   langRouting: LangRouting;
   focusId: string;
   activeIndex: number;
   onSelect: (id: string) => void;
+  dueLeadIds: Set<string>;
 }) {
   return (
     <aside
@@ -999,6 +962,11 @@ function LeadQueue({
                     <PhoneIcon className="h-3.5 w-3.5 shrink-0 text-mist-500" />
                   )}
                   <span className="truncate text-sm font-medium">{row.company}</span>
+                  {dueLeadIds.has(row.id) ? (
+                    <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide bg-amber-400/15 text-amber-200">
+                      Follow-up
+                    </span>
+                  ) : null}
                   <span
                     className={`ml-auto shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wide ${
                       meta.confident
