@@ -9,18 +9,21 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2026-12-31 (Europe/Madrid)
+## ⏱️ Status — updated 2027-01-01 (Europe/Madrid)
 
-**Feature:** Pipeline column zoom, duplicate warnings, ranked search, mobile drag.
-Branch `cursor/pipeline-zoom-dupes-search-dnd-3d6a`. PR opened, not merged.
+**Feature:** PR #14 review fixes on `cursor/pipeline-zoom-dupes-search-dnd-3d6a`.
+PR stays open, not merged.
 
-- Pipeline columns (stages and In Conversation steps) have Expand / Restore.
-- Creating or editing a lead warns on email, phone, website/domain, or similar
-  name. MCP `find_duplicate_leads` plus `duplicateWarnings` on create/update.
-- Studio search ranks name, company, email, phone, and website; a result opens
-  the lead. `/api/leads/search` covers leads not yet paged into the board.
-- Desktop drag between stages and conversation steps still works. Phone cards
-  drag after a hold onto stage or step tabs.
+- Column zoom is a header click (~25% wider). Headers stay readable; the board
+  scrolls sideways. Conversation columns read Pre-demo / Post-demo.
+- Pipeline cards show business type, country flag, and a days-since-last-contact
+  counter (`daysSinceLastContact`: journal touch, send, last email, or step date).
+- Search dropdown is wider, wraps long names, and drops stale hits while a new
+  query loads.
+- Leads table Type and Location columns no longer overlap.
+- Add lead opens a draft form. Save creates the lead; Cancel discards it.
+- `/app?view=pipeline&board=<id>` opens Pipeline even when the first-visit tour
+  would otherwise rewrite the URL.
 
 **Previously shipped:** MCP lead fields, email-thread metadata, pipeline card
 tags (PR #13, master `4bccf0a`). Production Worker version

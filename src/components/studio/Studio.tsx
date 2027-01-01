@@ -47,10 +47,11 @@ import {
 } from "./board-lock";
 import { SearchPanel, type SearchValues } from "./SearchPanel";
 import { LeadTable } from "./LeadTable";
+import { AddLeadForm } from "./AddLeadForm";
 import { prefetchLeadGeocodes } from "@/lib/geocode-client";
 import { UpgradeModal } from "./UpgradeModal";
 import { VerifyLimitModal } from "./VerifyLimitModal";
-import { crmStageLabel, Spinner } from "@/components/ui";
+import { crmStageLabel } from "@/components/ui";
 import { useToast } from "@/components/ui/Toaster";
 import { ExportButton } from "./ExportButton";
 import { PipelineFocusToggle, PipelineView } from "./PipelineView";
@@ -372,7 +373,7 @@ export function Studio() {
   const clearOutreachBusy = useCallback((...ids: string[]) => {
     setOutreachBusyIds((prev) => prev.filter((id) => !ids.includes(id)));
   }, []);
-  const [addingLead, setAddingLead] = useState(false);
+  const [addLeadOpen, setAddLeadOpen] = useState(false);
   const [importProgress, setImportProgress] = useState<{
     /** Smooth display value (may lead confirmed slightly). */
     done: number;
@@ -2197,31 +2198,28 @@ export function Studio() {
     setSelectedId(id);
     void ensureLeadDetail(id);
   };
-  const onAddLead = async () => {
-    // Creating a lead is allowed under someone else's lock (new row, no clash).
-    if (addingLead || !board) return;
-    setAddingLead(true);
-    try {
-      const { lead } = await api.createLead({ boardId: filterBoardId });
-      setBoard((b) =>
-        b
-          ? {
-              ...b,
-              leads: [lead, ...b.leads],
-            }
-          : b,
-      );
-      setBoards((list) =>
-        list.map((b) =>
-          b.id === lead.boardId ? { ...b, leadCount: b.leadCount + 1 } : b,
-        ),
-      );
-      openInfo(lead.id);
-    } catch (e) {
-      handleError(e);
-    } finally {
-      setAddingLead(false);
-    }
+  const onAddLead = () => {
+    // Draft only. The lead is created when the form is saved.
+    if (!board) return;
+    setAddLeadOpen(true);
+  };
+
+  const onLeadCreated = (lead: LeadWithOutreach) => {
+    setAddLeadOpen(false);
+    setBoard((b) =>
+      b
+        ? {
+            ...b,
+            leads: [lead, ...b.leads],
+          }
+        : b,
+    );
+    setBoards((list) =>
+      list.map((b) =>
+        b.id === lead.boardId ? { ...b, leadCount: b.leadCount + 1 } : b,
+      ),
+    );
+    openInfo(lead.id);
   };
 
   const selected = board?.leads.find((l) => l.id === selectedId) ?? null;
@@ -2606,15 +2604,11 @@ export function Studio() {
               <>
                 <button
                   type="button"
-                  onClick={() => void onAddLead()}
-                  disabled={addingLead || loading || leadsHydrating}
+                  onClick={() => onAddLead()}
+                  disabled={loading || leadsHydrating}
                   className="btn-primary"
                 >
-                  {addingLead ? (
-                    <Spinner className="h-3.5 w-3.5" />
-                  ) : (
-                    <span aria-hidden>+</span>
-                  )}
+                  <span aria-hidden>+</span>
                   Add lead
                 </button>
                 {hasLeads ? <ExportButton boardId={filterBoardId} /> : null}
@@ -2925,16 +2919,12 @@ export function Studio() {
             {board ? (
               <button
                 type="button"
-                onClick={() => void onAddLead()}
-                disabled={addingLead || loading || leadsHydrating}
+                onClick={() => onAddLead()}
+                disabled={loading || leadsHydrating}
                 aria-label="Add lead"
                 className="btn-primary h-11 w-11 shrink-0 px-0"
               >
-                {addingLead ? (
-                  <Spinner className="h-4 w-4" />
-                ) : (
-                  <PlusIcon className="h-4 w-4" />
-                )}
+                <PlusIcon className="h-4 w-4" />
               </button>
             ) : null}
           </div>
@@ -3353,6 +3343,17 @@ export function Studio() {
           />
         </div>
       ) : null}
+
+      <AddLeadForm
+        open={addLeadOpen}
+        boardId={filterBoardId}
+        onClose={() => setAddLeadOpen(false)}
+        onCreated={onLeadCreated}
+        onOpenLead={(id) => {
+          setAddLeadOpen(false);
+          openInfo(id);
+        }}
+      />
 
       {selected && board && (
         <BoardLockUiProvider

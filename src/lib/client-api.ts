@@ -446,13 +446,40 @@ export const api = {
       }),
     }),
 
-  createLead: (opts?: { boardId?: string | null }) =>
+  createLead: (opts?: {
+    boardId?: string | null;
+    company?: string;
+    website?: string | null;
+    emails?: string[];
+    phones?: string[];
+    contactName?: string | null;
+    location?: string | null;
+    companyType?: string | null;
+  }) =>
     jsonFetch<{ lead: LeadWithOutreach }>("/api/leads", {
       method: "POST",
-      body: JSON.stringify({ boardId: opts?.boardId ?? null }),
+      body: JSON.stringify({
+        boardId: opts?.boardId ?? null,
+        ...(opts?.company != null ? { company: opts.company } : {}),
+        ...(opts?.website !== undefined ? { website: opts.website } : {}),
+        ...(opts?.emails ? { emails: opts.emails } : {}),
+        ...(opts?.phones ? { phones: opts.phones } : {}),
+        ...(opts?.contactName !== undefined
+          ? { contactName: opts.contactName }
+          : {}),
+        ...(opts?.location !== undefined ? { location: opts.location } : {}),
+        ...(opts?.companyType !== undefined
+          ? { companyType: opts.companyType }
+          : {}),
+      }),
     }),
 
-  searchLeads: (opts: { q: string; boardId?: string | null; limit?: number }) => {
+  searchLeads: (opts: {
+    q: string;
+    boardId?: string | null;
+    limit?: number;
+    signal?: AbortSignal;
+  }) => {
     const params = new URLSearchParams({ q: opts.q });
     if (opts.boardId) params.set("boardId", opts.boardId);
     if (opts.limit) params.set("limit", String(opts.limit));
@@ -467,7 +494,7 @@ export const api = {
         crmStage: string;
         score: number;
       }>;
-    }>(`/api/leads/search?${params.toString()}`);
+    }>(`/api/leads/search?${params.toString()}`, { signal: opts.signal });
   },
 
   findDuplicateLeads: (opts: {

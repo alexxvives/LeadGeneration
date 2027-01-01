@@ -12,8 +12,22 @@ Agents also need the same duplicate check so they do not create copies.
 
 ## Decision
 
-- Column zoom is a local Pipeline layout toggle. One column gets a wider grid
-  track; the others shrink. The In Conversation focus toggle stays.
+- Column zoom is a local Pipeline layout toggle. Clicking a stage or
+  conversation-step header widens that column by about 25%; clicking again
+  restores it. Other columns keep a minimum width so headers stay readable,
+  and the board scrolls sideways instead of squeezing. The In Conversation
+  focus toggle stays. Conversation column headers use short labels
+  (*Pre-demo*, *Post-demo*) so the two evaluating steps stay distinct.
+- Pipeline cards show business type and country flag to the right of the
+  title, plus a days-since-last-contact counter. The counter uses the latest
+  of a journal touch (note, call, send, or task), outreach `sentAt`,
+  `lastEmailAt`, and `conversationStepAt`. The card does not show source,
+  owner, next action, follow-up, task, or contact-method chips. MCP fields
+  from ADR 0048 are unchanged.
+- **Add lead** opens a draft form. The row is created only on Save. Cancel
+  discards it. The duplicate warning runs on that form.
+- Opening the first-visit tour does not rewrite a deep link, so
+  `/app?view=pipeline&board=<id>` still opens Pipeline.
 - Duplicate detection is advisory. Match email, normalized phone (last 9 digits,
   min 8), website/domain, or an accent-insensitive similar company name, scoped
   to the workspace and optional board. The drawer shows a non-blocking warning

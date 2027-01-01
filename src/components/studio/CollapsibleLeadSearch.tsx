@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { SearchIcon, XIcon } from "@/components/icons";
-import { api } from "@/lib/client-api";
+import { api, isAbortError } from "@/lib/client-api";
 import { rankLeadSearch, type LeadSearchFields } from "@/lib/lead-search";
 
 export interface LeadSearchPick extends LeadSearchFields {
@@ -35,6 +35,7 @@ export function CollapsibleLeadSearch({
   const [open, setOpen] = useState(() => value.trim().length > 0);
   const [active, setActive] = useState(0);
   const [remote, setRemote] = useState<LeadSearchPick[]>([]);
+  const [pending, setPending] = useState(false);
   const narrowInputRef = useRef<HTMLInputElement | null>(null);
   const fieldInputRef = useRef<HTMLInputElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
@@ -43,8 +44,12 @@ export function CollapsibleLeadSearch({
     () => rankLeadSearch(leads, value, 8).map((hit) => hit.lead),
     [leads, value],
   );
-  const results = remote.length > 0 ? remote : localHits;
-  const showResults = Boolean(onPickLead && value.trim() && results.length > 0);
+  // While a new query is in flight, never keep the previous remote hits.
+  const results = pending ? localHits : remote.length > 0 ? remote : localHits;
+  const query = value.trim();
+  const showResults = Boolean(
+    onPickLead && query && (results.length > 0 || pending),
+  );
 
   useEffect(() => {
     if (value.trim()) setOpen(true);
@@ -63,15 +68,29 @@ export function CollapsibleLeadSearch({
     const q = value.trim();
     setRemote([]);
     if (!q || !onPickLead) {
+      setPending(false);
       return;
     }
+    setPending(true);
+    const controller = new AbortController();
     const handle = window.setTimeout(() => {
       void api
-        .searchLeads({ q, boardId, limit: 8 })
-        .then((data) => setRemote(data.results))
-        .catch(() => setRemote([]));
-    }, 120);
-    return () => window.clearTimeout(handle);
+        .searchLeads({ q, boardId, limit: 8, signal: controller.signal })
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          setRemote(data.results);
+          setPending(false);
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted || isAbortError(err)) return;
+          setRemote([]);
+          setPending(false);
+        });
+    }, 180);
+    return () => {
+      window.clearTimeout(handle);
+      controller.abort();
+    };
   }, [value, boardId, onPickLead]);
 
   const collapse = () => {
@@ -83,6 +102,7 @@ export function CollapsibleLeadSearch({
     onPickLead?.(id);
     onChange("");
     setRemote([]);
+    setPending(false);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -92,7 +112,7 @@ export function CollapsibleLeadSearch({
       else collapse();
       return;
     }
-    if (!showResults) return;
+    if (!showResults || results.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((i) => (i + 1) % results.length);
@@ -113,9 +133,19 @@ export function CollapsibleLeadSearch({
       id={listId}
       role="listbox"
       aria-label="Matching leads"
+      aria-busy={pending}
       data-testid="lead-search-results"
-      className="absolute left-0 right-0 top-[calc(100%+0.25rem)] z-40 max-h-72 overflow-y-auto rounded-xl border border-stroke bg-ink-900 py-1 shadow-xl"
+      className="absolute right-0 top-[calc(100%+0.25rem)] z-40 max-h-80 w-[min(28rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-stroke bg-ink-900 py-1 shadow-xl"
     >
+      {pending ? (
+        <li
+          role="presentation"
+          className="px-3 py-1.5 text-[11px] text-mist-500"
+          data-testid="lead-search-pending"
+        >
+          Updating results…
+        </li>
+      ) : null}
       {results.map((lead, index) => (
         <li key={lead.id} role="presentation">
           <button
@@ -131,8 +161,10 @@ export function CollapsibleLeadSearch({
                 : "text-mist-200 hover:bg-white/5"
             }`}
           >
-            <span className="truncate font-medium">{lead.company}</span>
-            <span className="truncate text-[11px] text-mist-500">
+            <span className="whitespace-normal break-words font-medium">
+              {lead.company}
+            </span>
+            <span className="whitespace-normal break-words text-[11px] text-mist-500">
               {[lead.contactName, lead.emails?.[0], lead.phones?.[0]]
                 .filter(Boolean)
                 .join(" · ")}
@@ -146,7 +178,7 @@ export function CollapsibleLeadSearch({
   const field = (
     <label
       htmlFor={inputId}
-      className="relative inline-flex h-9 min-w-0 flex-1 items-center sm:w-56 sm:flex-none"
+      className="relative inline-flex h-9 min-w-0 flex-1 items-center sm:w-72 sm:flex-none"
     >
       <span className="sr-only">Search leads</span>
       <input

@@ -35,6 +35,13 @@ export async function GET(req: Request) {
 
 const BodySchema = z.object({
   boardId: z.string().min(1).max(80).optional().nullable(),
+  company: z.string().max(200).optional(),
+  website: z.string().max(500).optional().nullable(),
+  emails: z.array(z.string().max(200)).max(20).optional(),
+  phones: z.array(z.string().max(40)).max(20).optional(),
+  contactName: z.string().max(200).optional().nullable(),
+  location: z.string().max(300).optional().nullable(),
+  companyType: z.string().max(120).optional().nullable(),
 });
 
 export async function POST(req: Request) {
@@ -58,6 +65,13 @@ export async function POST(req: Request) {
     const ctx = await getCtx();
     const lead = await createManualLead(ctx, {
       boardId: parsed.data.boardId,
+      company: parsed.data.company,
+      website: parsed.data.website,
+      emails: parsed.data.emails,
+      phones: parsed.data.phones,
+      contactName: parsed.data.contactName,
+      location: parsed.data.location,
+      companyType: parsed.data.companyType,
     });
     return NextResponse.json({ lead }, { status: 201 });
   } catch (err) {

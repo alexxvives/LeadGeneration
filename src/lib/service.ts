@@ -3634,7 +3634,16 @@ async function applyLeadCrmPatch(
  */
 export async function createManualLead(
   ctx: Ctx,
-  opts?: { boardId?: string | null },
+  opts?: {
+    boardId?: string | null;
+    company?: string;
+    website?: string | null;
+    emails?: string[];
+    phones?: string[];
+    contactName?: string | null;
+    location?: string | null;
+    companyType?: string | null;
+  },
 ): Promise<LeadWithOutreach> {
   let boardId: string;
   let db = ctx.db;
@@ -3682,14 +3691,16 @@ export async function createManualLead(
     workspaceId,
     runId: run.id,
     boardId,
-    company: "",
-    website: null,
-    emails: [],
-    phones: [],
-    contactName: null,
-    location: null,
+    company: opts?.company?.trim()
+      ? sanitizeCompanyName(opts.company)
+      : "",
+    website: opts?.website?.trim() || null,
+    emails: (opts?.emails ?? []).map((e) => e.trim()).filter(Boolean),
+    phones: (opts?.phones ?? []).map((p) => p.trim()).filter(Boolean),
+    contactName: sanitizeContactName(opts?.contactName),
+    location: opts?.location?.trim() || null,
     aboutBlurb: null,
-    companyType: null,
+    companyType: opts?.companyType?.trim() || null,
     country: null,
     leadSource: null,
     ownerName: null,

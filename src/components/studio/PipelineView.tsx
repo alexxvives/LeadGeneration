@@ -23,24 +23,15 @@ import {
   isConversationStep,
   isConversationUnresponsive,
 } from "@/lib/conversation-steps";
-import { MailIcon, PhoneIcon, FormIcon, InstagramIcon, WhatsAppIcon, GlobeIcon, CalendarIcon, UnresponsiveIcon, WaitingIcon } from "@/components/icons";
+import { UnresponsiveIcon, WaitingIcon } from "@/components/icons";
 import { CRM_STAGE_DOT } from "@/components/ui";
-import {
-  leadHasMissedCall,
-  hasPendingTask,
-  pendingUserFollowUpCount,
-  resolveFollowUpKind,
-  todayIsoDate,
-} from "@/lib/follow-ups";
+import { hasPendingTask } from "@/lib/follow-ups";
 import { Bone, useStableDuringLoad } from "./skeletons";
 import { VirtualColumnList } from "./virtual-list";
 import {
   countryFlagEmoji,
   countryIso,
   daysSinceLastContact,
-  LEAD_SOURCE_LABEL,
-  nextActionOf,
-  resolveLeadOwner,
 } from "@/lib/lead-fields";
 
 // ─── CRM Pipeline columns ────────────────────────────────────────────────────
@@ -107,7 +98,13 @@ const CONVERSATION_COLUMNS: {
 }[] = [
   ...CONVERSATION_STEPS.map((step) => ({
     id: step.id,
-    title: step.label,
+    // Short column titles so Pre-demo and Post-demo stay distinct at normal widths.
+    title:
+      step.id === "evaluating_pre_demo"
+        ? "Pre-demo"
+        : step.id === "evaluating_post_demo"
+          ? "Post-demo"
+          : step.label,
     empty: step.hint,
     color: step.dotClass,
     acceptsDrop: true,
@@ -126,8 +123,6 @@ const TAB_SHORT: Record<CrmStage, string> = {
 
 const PipelineCardActions = createContext<{
   onOpen: (id: string) => void;
-  onCompleteTask: ((id: string) => void) | undefined;
-  onCompleteFollowUp: ((id: string) => void) | undefined;
   tasksByLeadId?: Map<string, Task[]>;
 } | null>(null);
 
@@ -295,8 +290,6 @@ export function PipelineView({
   onOpen,
   onMoveStage,
   onSetConversationStep,
-  onCompleteTask,
-  onCompleteFollowUp,
 }: {
   leads: LeadWithOutreach[];
   /** DB totals — column badges stay honest while leads are still paging in. */
@@ -442,8 +435,6 @@ export function PipelineView({
     <PipelineCardActions.Provider
       value={{
         onOpen: openIfClick,
-        onCompleteTask,
-        onCompleteFollowUp,
         tasksByLeadId,
       }}
     >
@@ -590,9 +581,17 @@ export function PipelineView({
 
       <div className="hidden min-h-0 flex-1 flex-col gap-3 lg:flex">
         <div className="flex min-h-0 flex-1 flex-col gap-3">
+          <div className="min-h-0 min-w-0 flex-1 overflow-x-auto pb-1">
           <div
-            className="grid min-h-0 min-w-0 flex-1 gap-3 overflow-x-auto pb-1"
+            className="grid h-full min-h-0 w-full gap-3"
             style={{
+              minWidth: pipelineGridMinWidth(
+                focus === "conversation"
+                  ? CONVERSATION_COLUMNS.map((c) => c.id)
+                  : MAIN_COLUMNS.map((c) => c.id),
+                zoomedColumnId,
+                focus === "conversation",
+              ),
               gridTemplateColumns: pipelineGridTemplate(
                 focus === "conversation"
                   ? CONVERSATION_COLUMNS.map((c) => c.id)
@@ -633,6 +632,7 @@ export function PipelineView({
                 dropEnabled={wideBoard}
               />
             ))}
+          </div>
           </div>
 
           {focus === "conversation" ? (
@@ -881,32 +881,47 @@ function PipelineColumn({
     <div
       ref={setNodeRef}
       className={`flex h-full min-h-0 min-w-0 flex-col rounded-xl2 border transition-colors ${
-        isOver ? "border-aurora-400/40 bg-aurora-400/5" : "border-white/10 bg-ink-950/40"
+        isOver
+          ? "border-aurora-400/40 bg-aurora-400/5"
+          : zoomed
+            ? "border-aurora-400/35 bg-aurora-400/[0.04]"
+            : "border-white/10 bg-ink-950/40"
       }`}
     >
-      <div className="flex min-h-[2.75rem] shrink-0 items-center gap-2 border-b border-white/5 px-3 py-2.5 sm:px-4">
-        <span className={`h-2 w-2 shrink-0 rounded-full ${col.color}`} />
-        <h3 className="truncate text-sm font-semibold leading-none text-mist-100" title={col.title}>{col.title}</h3>
-        <span className="ml-auto font-display text-lg leading-none tabular-nums text-aurora-300">
-          {count}
-        </span>
-        {onToggleZoom ? (
-          <button
-            type="button"
-            data-testid={`pipeline-zoom-${col.id}`}
-            aria-pressed={zoomed}
-            aria-label={zoomed ? `Restore ${col.title} column` : `Expand ${col.title} column`}
-            onClick={onToggleZoom}
-            className={`min-h-8 rounded-md px-1.5 py-1 text-[11px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 ${
-              zoomed
-                ? "bg-aurora-400/20 text-aurora-200"
-                : "text-mist-500 hover:bg-white/5 hover:text-mist-200"
-            }`}
-          >
-            {zoomed ? "Restore" : "Expand"}
-          </button>
-        ) : null}
-      </div>
+      {onToggleZoom ? (
+        <button
+          type="button"
+          data-testid={`pipeline-zoom-${col.id}`}
+          aria-pressed={zoomed}
+          aria-label={
+            zoomed
+              ? `Restore ${col.title} column width`
+              : `Widen ${col.title} column`
+          }
+          onClick={onToggleZoom}
+          className={`flex min-h-[2.75rem] w-full shrink-0 items-center gap-2 border-b border-white/5 px-3 py-2.5 text-left sm:px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-aurora-400/70 ${
+            zoomed ? "bg-aurora-400/10" : "hover:bg-white/[0.03]"
+          }`}
+        >
+          <span className={`h-2 w-2 shrink-0 rounded-full ${col.color}`} />
+          <h3 className="min-w-0 whitespace-nowrap text-sm font-semibold leading-none text-mist-100">
+            {col.title}
+          </h3>
+          <span className="ml-auto font-display text-lg leading-none tabular-nums text-aurora-300">
+            {count}
+          </span>
+        </button>
+      ) : (
+        <div className="flex min-h-[2.75rem] shrink-0 items-center gap-2 border-b border-white/5 px-3 py-2.5 sm:px-4">
+          <span className={`h-2 w-2 shrink-0 rounded-full ${col.color}`} />
+          <h3 className="min-w-0 whitespace-nowrap text-sm font-semibold leading-none text-mist-100">
+            {col.title}
+          </h3>
+          <span className="ml-auto font-display text-lg leading-none tabular-nums text-aurora-300">
+            {count}
+          </span>
+        </div>
+      )}
       {leads.length === 0 ? (
           backfilling && !filterActive && count > 0 ? (
             <div
@@ -948,47 +963,22 @@ function PipelineColumn({
   );
 }
 
-function MethodIcons({ methods }: { methods: ContactMethod[] }) {
-  return (
-    <>
-      {methods.includes("email") && <MailIcon className="h-2.5 w-2.5" />}
-      {methods.includes("phone") && <PhoneIcon className="h-2.5 w-2.5" />}
-      {methods.includes("contact_form") && <FormIcon className="h-2.5 w-2.5" />}
-      {methods.includes("instagram") && <InstagramIcon className="h-2.5 w-2.5" />}
-      {methods.includes("whatsapp") && <WhatsAppIcon className="h-2.5 w-2.5" />}
-      {methods.includes("organic") && <GlobeIcon className="h-2.5 w-2.5" />}
-    </>
-  );
-}
-
 function pipelineCardChrome(
   lead: LeadWithOutreach,
   tasksByLeadId?: Map<string, Task[]>,
 ) {
-  const pendingFollowUps = pendingUserFollowUpCount(lead.followUps);
   const waitingOnUs = hasPendingTask(
     lead.followUps,
     tasksByLeadId?.get(lead.id),
   );
-  const journalNotes =
-    lead.followUps?.filter((f) => {
-      const k = resolveFollowUpKind(f);
-      return k === "note";
-    }).length ?? 0;
-  const noteCount = journalNotes > 0 ? journalNotes : lead.notes?.trim() ? 1 : 0;
   const replied = lead.outreach?.deliveryStatus === "replied";
   const methods = lead.contactMethods ?? [];
-  const missedCall = leadHasMissedCall(lead);
   const unresponsive = isConversationUnresponsive(
     lead,
     tasksByLeadId?.get(lead.id),
   );
-  const iconMethods: ContactMethod[] =
-    missedCall && !methods.includes("phone")
-      ? [...methods, "phone"]
-      : methods;
   const needsMethod = lead.crmStage === "contacted" && methods.length === 0;
-  return { pendingFollowUps, waitingOnUs, noteCount, replied, methods, missedCall, iconMethods, needsMethod, unresponsive };
+  return { waitingOnUs, replied, needsMethod, unresponsive };
 }
 
 function PipelineCardFace({
@@ -1000,10 +990,13 @@ function PipelineCardFace({
   onOpen: (id: string) => void;
   className?: string;
 }) {
-  const { onCompleteTask, onCompleteFollowUp, tasksByLeadId } =
-    usePipelineCardActions();
-  const { pendingFollowUps, waitingOnUs, noteCount, replied, methods, missedCall, iconMethods, needsMethod, unresponsive } =
+  const { tasksByLeadId } = usePipelineCardActions();
+  const { waitingOnUs, replied, needsMethod, unresponsive } =
     pipelineCardChrome(lead, tasksByLeadId);
+  const flag = countryFlagEmoji(countryIso(lead.country, lead.location));
+  const country = countryIso(lead.country, lead.location);
+  const type = lead.companyType?.trim() || null;
+  const days = daysSinceLastContact(lead);
 
   return (
     <div
@@ -1030,191 +1023,83 @@ function PipelineCardFace({
         </span>
       ) : null}
       <div className={`min-w-0 flex-1 ${unresponsive ? "pr-4" : ""}`}>
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-start gap-1.5">
           {replied ? (
             <span
-              className="pulse-ring relative inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400"
+              className="pulse-ring relative mt-1.5 inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400"
               aria-hidden
             />
           ) : needsMethod ? (
             <span
-              className="pulse-ring relative inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
+              className="pulse-ring relative mt-1.5 inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
               aria-hidden
             />
           ) : null}
-          <p className="truncate text-sm font-medium leading-snug text-mist-100">
+          <p className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-mist-100">
             {lead.company}
           </p>
           {waitingOnUs ? (
             <WaitingIcon
-              className="h-3 w-3 shrink-0 text-amber-300"
+              className="mt-0.5 h-3 w-3 shrink-0 text-amber-300"
               aria-label="Waiting on us"
             />
           ) : null}
-        </div>
-        <div className="mt-1.5 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden">
-          {pendingFollowUps > 0 ? (
-            <button
-              type="button"
-              disabled={!onCompleteFollowUp}
-              title={
-                pendingFollowUps === 1
-                    ? "Mark follow-up done"
-                    : `Mark ${pendingFollowUps} follow-ups done`
-              }
-              aria-label="Mark follow-up done"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                onCompleteFollowUp?.(lead.id);
-              }}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-400/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300 ring-1 ring-violet-400/30 hover:bg-violet-400/25 disabled:opacity-50"
-            >
-              <CalendarIcon className="h-2.5 w-2.5" />
-              {pendingFollowUps === 1
-                ? "Follow-up"
-                : `${pendingFollowUps} follow-ups`}
-            </button>
-          ) : null}
-          {waitingOnUs ? (
-            <button
-              type="button"
-              disabled={!onCompleteTask}
-              title={
-                "Mark task done"
-              }
-              aria-label="Mark task done"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                onCompleteTask?.(lead.id);
-              }}
-              className="inline-flex shrink-0 items-center rounded-full bg-aurora-400/20 px-1.5 py-0.5 text-[10px] font-medium text-aurora-200 ring-1 ring-aurora-400/35 hover:bg-aurora-400/30 disabled:opacity-50"
-            >
-              Task
-            </button>
-          ) : null}
-          {noteCount > 0 ? (
-            <span className="shrink-0 rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-              {noteCount} note{noteCount === 1 ? "" : "s"}
-            </span>
-          ) : null}
-          {(lead.crmStage !== "new" || missedCall) && iconMethods.length > 0 ? (
+          {type || flag || days != null ? (
             <span
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink-800/80 px-1.5 py-0.5 text-[10px] font-medium text-mist-300 ring-1 ring-ink-600/40"
-              title={
-                missedCall && !methods.includes("phone")
-                  ? ["missed call", ...methods].filter(Boolean).join(", ")
-                  : iconMethods.join(", ")
-              }
+              className="ml-auto flex shrink-0 items-center gap-1 pt-0.5"
+              data-testid="pipeline-card-tags"
             >
-              <MethodIcons methods={iconMethods} />
-            </span>
-          ) : null}
-          {replied ? (
-            <span className="shrink-0 rounded-full bg-sky-400/20 px-1.5 py-0.5 text-[10px] font-medium text-sky-200">
-              Replied
-            </span>
-          ) : null}
-          {needsMethod ? (
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">
-              How contacted?
+              {type ? (
+                <span
+                  className="max-w-[6.5rem] truncate text-[10px] font-medium text-mist-400"
+                  title={`Business type: ${type}`}
+                >
+                  {type}
+                </span>
+              ) : null}
+              {flag && country ? (
+                <span className="text-sm leading-none" title={country} aria-label={country}>
+                  {flag}
+                </span>
+              ) : null}
+              {days != null ? (
+                <span
+                  className="tabular-nums text-[10px] font-medium text-mist-500"
+                  title={
+                    days === 0
+                      ? "Last contact today"
+                      : `${days} day${days === 1 ? "" : "s"} since last contact`
+                  }
+                >
+                  {days === 0 ? "0d" : `${days}d`}
+                </span>
+              ) : null}
             </span>
           ) : null}
         </div>
-        <PipelineCardTags lead={lead} />
       </div>
     </div>
   );
 }
 
-function PipelineCardTags({ lead }: { lead: LeadWithOutreach }) {
-  const source = lead.leadSource ? LEAD_SOURCE_LABEL[lead.leadSource] : null;
-  const flag = countryFlagEmoji(countryIso(lead.country, lead.location));
-  const country = countryIso(lead.country, lead.location);
-  const type = lead.companyType?.trim() || null;
-  const owner = resolveLeadOwner(lead);
-  const days = daysSinceLastContact(lead);
-  const next = nextActionOf(lead.followUps);
-  const overdue = Boolean(next && next.due < todayIsoDate());
-  const tags: { key: string; label: string; title: string; className: string }[] =
-    [];
-  if (source) {
-    tags.push({
-      key: "source",
-      label: source,
-      title: `Source: ${source}`,
-      className: "bg-ink-800/80 text-mist-300 ring-1 ring-ink-600/40",
-    });
-  }
-  if (flag && country) {
-    tags.push({
-      key: "country",
-      label: flag,
-      title: country,
-      className: "bg-ink-800/80 text-mist-200 ring-1 ring-ink-600/40",
-    });
-  }
-  if (type) {
-    tags.push({
-      key: "type",
-      label: type,
-      title: `Business type: ${type}`,
-      className: "bg-ink-800/80 text-mist-300 ring-1 ring-ink-600/40",
-    });
-  }
-  if (owner) {
-    tags.push({
-      key: "owner",
-      label: owner,
-      title: `Owner: ${owner}`,
-      className: "bg-aurora-400/15 text-aurora-200 ring-1 ring-aurora-400/30",
-    });
-  }
-  if (days != null) {
-    tags.push({
-      key: "days",
-      label: days === 0 ? "Today" : `${days}d`,
-      title:
-        days === 0
-          ? "Last contact today"
-          : `${days} day${days === 1 ? "" : "s"} since last contact`,
-      className: "bg-ink-800/80 text-mist-300 ring-1 ring-ink-600/40",
-    });
-  }
-  if (next) {
-    tags.push({
-      key: "next",
-      label: next.note.trim() || "Next action",
-      title: overdue
-        ? `Overdue next action (${next.due})`
-        : `Next action ${next.due}`,
-      className: overdue
-        ? "bg-rose-400/20 text-rose-200 ring-1 ring-rose-400/40"
-        : "bg-violet-400/15 text-violet-300 ring-1 ring-violet-400/30",
-    });
-  }
-  if (tags.length === 0) return null;
-  return (
-    <div
-      className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1"
-      data-testid="pipeline-card-tags"
-    >
-      {tags.map((tag) => (
-        <span
-          key={tag.key}
-          title={tag.title}
-          className={`max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] font-medium ${tag.className}`}
-        >
-          {tag.key === "country" ? (
-            <span aria-label={tag.title}>{tag.label}</span>
-          ) : (
-            tag.label
-          )}
-        </span>
-      ))}
-    </div>
-  );
+function pipelineTrackRem(conversation: boolean): { base: number; wide: number } {
+  // ~25% wider than the resting track. Resting mins fit "In Conversation",
+  // "Not Interested", "Waiting on demo", "Pre-demo", and "Post-demo".
+  return conversation
+    ? { base: 13.5, wide: 16.875 }
+    : { base: 12.75, wide: 15.9375 };
+}
+
+function pipelineGridMinWidth(
+  ids: string[],
+  zoomedId: string | null,
+  conversation: boolean,
+): string {
+  const { base, wide } = pipelineTrackRem(conversation);
+  const zoomed = Boolean(zoomedId && ids.includes(zoomedId));
+  const tracks = zoomed ? wide + (ids.length - 1) * base : ids.length * base;
+  const gaps = Math.max(0, ids.length - 1) * 0.75;
+  return `${tracks + gaps}rem`;
 }
 
 function pipelineGridTemplate(
@@ -1222,18 +1107,15 @@ function pipelineGridTemplate(
   zoomedId: string | null,
   conversation: boolean,
 ): string {
+  const { base, wide } = pipelineTrackRem(conversation);
   if (!zoomedId || !ids.includes(zoomedId)) {
-    return conversation
-      ? `repeat(${ids.length}, minmax(12rem, 1fr))`
-      : `repeat(${ids.length}, minmax(0, 1fr))`;
+    return `repeat(${ids.length}, minmax(${base}rem, 1fr))`;
   }
   return ids
     .map((id) =>
       id === zoomedId
-        ? "minmax(20rem, 2.4fr)"
-        : conversation
-          ? "minmax(11rem, 0.7fr)"
-          : "minmax(9.5rem, 0.7fr)",
+        ? `minmax(${wide}rem, 1.25fr)`
+        : `minmax(${base}rem, 0.9167fr)`,
     )
     .join(" ");
 }

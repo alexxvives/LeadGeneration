@@ -97,14 +97,15 @@ Search  →  Enrich  →  Draft  →  Send
   - **Pipeline** (`?view=pipeline`) — CRM for the active board filter
     (**All** = every board) across four active stages (*New · Contacted · In
     Conversation · Closed*) plus *Not Interested*. At `lg+` this is a kanban
-    (drag cards between columns). **Expand** on a column header widens that
-    stage or conversation step and shrinks the others; **Restore** returns
-    the even layout. Below `lg` it is one stage at a time
+    (drag cards between columns). Click a stage or conversation-step header
+    to widen that column by about 25%; click it again to restore. Other
+    columns keep a readable minimum width, and the board scrolls sideways
+    instead of clipping headers. Below `lg` it is one stage at a time
     (a single scrolling row of tabs — no on-card stage select). Hold a card,
     then drop it on a stage or conversation-step tab to move it.
     A **Stages / In conversation** toggle beside the title switches the board
-    to in-conversation steps only: *Evaluating · pre-demo · Waiting on demo ·
-    Evaluating · post-demo · Reviewing contract · Onboarding (Excel / invoice)*.
+    to in-conversation steps only. Column headers read *Pre-demo · Waiting on
+    demo · Post-demo · Onboarding*; the drawer still uses the longer step names.
     Dragging to a step sets `conversationStep` and refreshes that clock.
     **Unresponsive** is not a column. Any lead except New with no open task
     and no touch (journal, send, or step placement) in 14 days shows a small
@@ -116,19 +117,22 @@ Search  →  Enrich  →  Draft  →  Send
     (it does not count as Contacted). Contact channels: email, phone, contact
     form, Instagram, WhatsApp, Organic. Cards show an hourglass when an
     open **Task** (`Task.status !== completed` or legacy undone journal task —
-    **Waiting on us**). Click the green **Task**
-    chip on the card (or the **Task** tag in lead info) to mark it done.
-    Click the violet **Follow-up** chip (or **Follow up** tag in the journal)
-    to mark a reminder done. Cards also show compact tags for source, country
-    flag, business type, owner, days since last contact, and next action
-    (rose when overdue). Empty tags are omitted. Bounce is silent (address
-    stripped; no Bounced chip).
+    **Waiting on us**). Mark a task or follow-up done from the lead drawer,
+    Tasks, or Calendar. Pipeline cards show business type and a country flag
+    to the right of the title, plus a small days-since-last-contact counter. That counter uses the latest of a
+    journal touch (note, call, send, or task — not a follow-up reminder),
+    outreach `sentAt`, `lastEmailAt`, and `conversationStepAt`. Empty values
+    are omitted. Bounce is silent (address stripped; no Bounced chip).
     The studio search bar matches company, contact, email, phone, and
     website, ignores accents and case, and tolerates small typos. Ranked
-    results open that lead (arrows + Enter). Creating or editing a lead
-    shows a non-blocking duplicate warning for the same email, normalized
+    results open that lead (arrows + Enter). A new query clears the previous
+    hits immediately and cancels the in-flight search. Creating or editing a
+    lead shows a non-blocking duplicate warning for the same email, normalized
     phone, website/domain, or a similar company name, with a link to the
     existing lead. Saving anyway is allowed; nothing is merged or deleted.
+    **Add lead** opens a draft form. The lead is created only on Save;
+    Cancel discards the draft. `/app?view=pipeline&board=<id>` opens that
+    board’s pipeline, including while the first-visit tour is open.
 
   - **Conversations** (`?view=conversations`) — in-conversation leads only,
     sorted with open **Task** rows first, then **last contact** (newest on
@@ -154,7 +158,8 @@ Search  →  Enrich  →  Draft  →  Send
 
   - **Leads** (`?view=leads`) — full list for the active board filter (table /
     map) with a shared **Pipeline** stage filter; Notes + Type columns
-    always on. **Add lead** and **Export Excel** sit beside the page title.
+    always on. **Add lead** opens a draft form (Save creates, Cancel
+    discards) and **Export Excel** sit beside the page title.
     **All stages** sits immediately left of Search. Import stays on Search.
     The table has no Fit column so company names and primary emails have
     more room. Table shows a short city label; the drawer keeps the full

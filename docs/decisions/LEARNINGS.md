@@ -4,6 +4,16 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Pipeline review: zoom, cards, search, add lead, deep link
+- Column zoom is a header click, about 25% wider. Expand/Restore buttons and
+  shrinking sibling columns clipped headers such as “In Conversation”.
+- The card days counter uses last contact (`daysSinceLastContact`), not notes
+  alone: journal touch, send, last email, or conversation-step placement.
+- `/app?view=pipeline&board=` redirected to Search because the first-visit
+  tour immediately replaced the URL with its welcome path (`/app`).
+- Add lead used to POST a blank company immediately. The draft form creates
+  the row only on Save.
+
 ### 2026-12-31 — Phone pipeline drops need pointer collision
 - Desktop kanban drops worked with rectangle intersection because columns are
   large. Phone stage tabs are small, so a dragged card often never intersects
