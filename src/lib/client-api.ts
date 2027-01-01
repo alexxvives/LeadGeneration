@@ -238,6 +238,21 @@ export const api = {
 
   listBoards: () => jsonFetch<{ boards: BoardSummary[] }>("/api/boards"),
 
+  listDueFollowUps: (boardId: string) =>
+    jsonFetch<{
+      followUps: Array<{
+        leadId: string;
+        outreachId: string;
+        company: string;
+        contactName: string | null;
+        toEmail: string | null;
+        subject: string;
+        body: string;
+        dueAt: string | null;
+        boardId: string;
+      }>;
+    }>(`/api/boards/${boardId}/due-followups`),
+
   createBoard: (
     name: string,
     opts?: { outreachProfileId?: string | null },
@@ -265,6 +280,10 @@ export const api = {
       openTrackingEnabled?: boolean;
       signatureWebsiteUrl?: string | null;
       signatureUtmEnabled?: boolean;
+      followupEnabled?: boolean;
+      followupDelayDays?: number;
+      followupTemplate?: string;
+      dailySendCap?: number;
     },
   ) =>
     jsonFetch<{ board: Board }>(`/api/boards/${id}`, {

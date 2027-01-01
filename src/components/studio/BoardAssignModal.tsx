@@ -86,6 +86,9 @@ export function BoardAssignModal({
         shared: false,
         lock: null,
         openTrackingAvailable: false,
+        replyDetectionReady: false,
+        replyDetectionReason:
+          "Follow-ups stay off until Hermes can see replies for this board.",
       };
       setLocalBoards((prev) => {
         const next = [...prev, summary];

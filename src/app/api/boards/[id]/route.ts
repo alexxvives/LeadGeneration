@@ -15,6 +15,10 @@ const PatchSchema = z
     openTrackingEnabled: z.boolean().optional(),
     signatureWebsiteUrl: z.string().max(300).nullable().optional(),
     signatureUtmEnabled: z.boolean().optional(),
+    followupEnabled: z.boolean().optional(),
+    followupDelayDays: z.number().int().min(5).max(7).optional(),
+    followupTemplate: z.string().max(800).optional(),
+    dailySendCap: z.number().int().min(1).max(500).optional(),
   })
   .refine(
     (v) =>
@@ -23,7 +27,11 @@ const PatchSchema = z
       v.emailVerifyEnabled !== undefined ||
       v.openTrackingEnabled !== undefined ||
       v.signatureWebsiteUrl !== undefined ||
-      v.signatureUtmEnabled !== undefined,
+      v.signatureUtmEnabled !== undefined ||
+      v.followupEnabled !== undefined ||
+      v.followupDelayDays !== undefined ||
+      v.followupTemplate !== undefined ||
+      v.dailySendCap !== undefined,
     { message: "Nothing to update" },
   );
 

@@ -133,6 +133,11 @@ type BoardRow = {
   open_tracking_enabled?: number | null;
   signature_website_url?: string | null;
   signature_utm_enabled?: number | null;
+  followup_enabled?: number | null;
+  followup_delay_days?: number | null;
+  followup_template?: string | null;
+  daily_send_cap?: number | null;
+  reply_inbound_seen_at?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -337,6 +342,7 @@ type OutreachRow = {
   in_reply_to?: string | null;
   references_header?: string | null;
   message_id?: string | null;
+  rfc_message_id?: string | null;
   first_opened_at?: string | null;
   open_count?: number | null;
   first_clicked_at?: string | null;
@@ -494,9 +500,25 @@ function rowToBoard(r: BoardRow): Board {
     openTrackingEnabled: !isSqliteOff(r.open_tracking_enabled),
     signatureWebsiteUrl: r.signature_website_url?.trim() || null,
     signatureUtmEnabled: isSqliteOn(r.signature_utm_enabled),
+    followupEnabled: isSqliteOn(r.followup_enabled),
+    followupDelayDays: clampBoardDelay(r.followup_delay_days),
+    followupTemplate:
+      r.followup_template?.trim() ||
+      "Hi {{contact}},\n\nJust checking whether {{company}} had a chance to look at my last note.\n\nThanks",
+    dailySendCap:
+      typeof r.daily_send_cap === "number" && r.daily_send_cap > 0
+        ? r.daily_send_cap
+        : 10,
+    replyInboundSeenAt: r.reply_inbound_seen_at ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
+}
+
+function clampBoardDelay(raw: number | null | undefined): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 6;
+  return Math.min(7, Math.max(5, Math.floor(n)));
 }
 
 function rowToBoardInvite(r: BoardInviteRow, boardName: string): BoardInvite {
@@ -701,6 +723,7 @@ function rowToOutreach(r: OutreachRow): Outreach {
     inReplyTo: r.in_reply_to ?? null,
     referencesHeader: r.references_header ?? null,
     messageId: r.message_id ?? null,
+    rfcMessageId: r.rfc_message_id ?? null,
     firstOpenedAt: r.first_opened_at ?? null,
     openCount: Number(r.open_count ?? 0) || 0,
     firstClickedAt: r.first_clicked_at ?? null,
@@ -721,6 +744,11 @@ function rowToOutreach(r: OutreachRow): Outreach {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
+}
+
+function wrappedMessageId(raw: string): string {
+  const inner = raw.trim().replace(/^<|>$/g, "");
+  return inner ? `<${inner}>` : raw.trim();
 }
 
 /** INTEGER/boolean/string off flags from D1 (0, false, "0"). */
@@ -990,8 +1018,8 @@ export class D1Store implements LeadRepository {
   async createBoard(board: Board): Promise<Board> {
     await this.db
       .prepare(
-        `INSERT INTO boards (id, workspace_id, name, is_default, outreach_profile_id, email_verify_enabled, open_tracking_enabled, signature_website_url, signature_utm_enabled, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO boards (id, workspace_id, name, is_default, outreach_profile_id, email_verify_enabled, open_tracking_enabled, signature_website_url, signature_utm_enabled, followup_enabled, followup_delay_days, followup_template, daily_send_cap, reply_inbound_seen_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         board.id,
@@ -1003,6 +1031,11 @@ export class D1Store implements LeadRepository {
         board.openTrackingEnabled === false ? 0 : 1,
         board.signatureWebsiteUrl ?? null,
         board.signatureUtmEnabled === true ? 1 : 0,
+        board.followupEnabled === true ? 1 : 0,
+        board.followupDelayDays ?? 6,
+        board.followupTemplate ?? null,
+        board.dailySendCap ?? 10,
+        board.replyInboundSeenAt ?? null,
         board.createdAt,
         board.updatedAt,
       )
@@ -1028,6 +1061,21 @@ export class D1Store implements LeadRepository {
     }
     if ("signatureUtmEnabled" in patch) {
       row.signature_utm_enabled = patch.signatureUtmEnabled === true ? 1 : 0;
+    }
+    if ("followupEnabled" in patch) {
+      row.followup_enabled = patch.followupEnabled === true ? 1 : 0;
+    }
+    if ("followupDelayDays" in patch) {
+      row.followup_delay_days = patch.followupDelayDays ?? 6;
+    }
+    if ("followupTemplate" in patch) {
+      row.followup_template = patch.followupTemplate ?? null;
+    }
+    if ("dailySendCap" in patch) {
+      row.daily_send_cap = patch.dailySendCap ?? 10;
+    }
+    if ("replyInboundSeenAt" in patch) {
+      row.reply_inbound_seen_at = patch.replyInboundSeenAt ?? null;
     }
     if ("updatedAt" in patch) row.updated_at = patch.updatedAt;
     if (Object.keys(row).length === 0) return this.getBoard(id);
@@ -2422,9 +2470,9 @@ export class D1Store implements LeadRepository {
          (id, workspace_id, lead_id, run_id, to_email, subject, body, status,
           delivery_status, sent_at, error, created_at, updated_at,
           mailbox_id, mailbox_email, scheduled_for, sequence_step,
-          in_reply_to, references_header, message_id,
+          in_reply_to, references_header, message_id, rfc_message_id,
           first_opened_at, open_count, first_clicked_at, click_count)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            lead_id          = excluded.lead_id,
            run_id           = excluded.run_id,
@@ -2442,6 +2490,7 @@ export class D1Store implements LeadRepository {
            in_reply_to      = excluded.in_reply_to,
            references_header = excluded.references_header,
            message_id       = excluded.message_id,
+           rfc_message_id   = excluded.rfc_message_id,
            first_opened_at  = excluded.first_opened_at,
            open_count       = excluded.open_count,
            first_clicked_at = excluded.first_clicked_at,
@@ -2469,6 +2518,7 @@ export class D1Store implements LeadRepository {
         outreach.inReplyTo ?? null,
         outreach.referencesHeader ?? null,
         outreach.messageId ?? null,
+        outreach.rfcMessageId ?? null,
         outreach.firstOpenedAt ?? null,
         outreach.openCount ?? 0,
         outreach.firstClickedAt ?? null,
@@ -2501,6 +2551,7 @@ export class D1Store implements LeadRepository {
       row.references_header = patch.referencesHeader ?? null;
     }
     if ("messageId" in patch) row.message_id = patch.messageId ?? null;
+    if ("rfcMessageId" in patch) row.rfc_message_id = patch.rfcMessageId ?? null;
     if ("firstOpenedAt" in patch) row.first_opened_at = patch.firstOpenedAt ?? null;
     if ("openCount" in patch) row.open_count = patch.openCount ?? 0;
     if ("firstClickedAt" in patch) {
@@ -2854,20 +2905,26 @@ export class D1Store implements LeadRepository {
       ? await this.db
           .prepare(
             `SELECT * FROM outreach
-             WHERE workspace_id = ? AND message_id = ?
+             WHERE workspace_id = ? AND (message_id = ? OR rfc_message_id = ? OR message_id = ? OR rfc_message_id = ?)
              ORDER BY sent_at DESC
              LIMIT 1`,
           )
-          .bind(workspaceId, needle)
+          .bind(
+            workspaceId,
+            needle,
+            needle,
+            wrappedMessageId(needle),
+            wrappedMessageId(needle),
+          )
           .first<OutreachRow>()
       : await this.db
           .prepare(
             `SELECT * FROM outreach
-             WHERE message_id = ?
+             WHERE message_id = ? OR rfc_message_id = ? OR message_id = ? OR rfc_message_id = ?
              ORDER BY sent_at DESC
              LIMIT 1`,
           )
-          .bind(needle)
+          .bind(needle, needle, wrappedMessageId(needle), wrappedMessageId(needle))
           .first<OutreachRow>();
     return row ? rowToOutreach(row) : null;
   }

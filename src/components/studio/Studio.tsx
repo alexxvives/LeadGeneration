@@ -324,6 +324,15 @@ export function Studio() {
   /** Board leads could not load (first page) — show Retry instead of empty. */
   const [boardError, setBoardError] = useState<string | null>(null);
   const [boardReloadKey, setBoardReloadKey] = useState(0);
+  const [dueFollowUps, setDueFollowUps] = useState<
+    Array<{
+      leadId: string;
+      outreachId: string;
+      company: string;
+      subject: string;
+      toEmail: string | null;
+    }>
+  >([]);
   /** Mirrors boardLiteRef so effects re-run when a lite (no-leads) board lands. */
   const [boardLite, setBoardLite] = useState(false);
   const [boardPeople, setBoardPeople] = useState<BoardPerson[]>([]);
@@ -822,6 +831,23 @@ export function Studio() {
       });
     return () => ctrl.abort();
   }, [filterBoardId, contactsReloadKey]);
+
+  const refreshDueFollowUps = useCallback(() => {
+    const boardId = filterBoardId;
+    if (!boardId) {
+      setDueFollowUps([]);
+      return;
+    }
+    void api
+      .listDueFollowUps(boardId)
+      .then(({ followUps }) => setDueFollowUps(followUps))
+      .catch(() => setDueFollowUps([]));
+  }, [filterBoardId]);
+
+  useEffect(() => {
+    if (view !== "outreach") return;
+    refreshDueFollowUps();
+  }, [view, refreshDueFollowUps, boardReloadKey]);
 
   /** Cancel the previous tasks fetch so board A's tasks never land on board B. */
   const tasksAbortRef = useRef<AbortController | null>(null);
@@ -1603,6 +1629,7 @@ export function Studio() {
       } else {
         await refresh();
       }
+      refreshDueFollowUps();
       {
         const lead = findLeadByOutreach(outreachId);
         const to =
@@ -3192,6 +3219,7 @@ export function Studio() {
               onDraftAll={onDraftAllOutreach}
               onMarkContacted={onMarkContacted}
               onLogCall={onLogCall}
+              dueFollowUps={dueFollowUps}
             />
           )}
         </div>

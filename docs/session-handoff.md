@@ -11,30 +11,36 @@ first, and update the top block at the end of any session that changes state.**
 
 ## ⏱️ Status — updated 2027-01-01 (UTC)
 
-**Feature:** Maileroo tracking plus Contacted substages.
-Branch `cursor/maileroo-open-tracking-84ce`, rebased onto master `045a856`
-(PR #14). PR [#15](https://github.com/alexxvives/LeadGeneration/pull/15)
-stays open. Do not merge until Alex reviews.
+**Feature:** Per-board one-shot follow-up emails.
+Branch `cursor/board-follow-ups-84ce`, based on PR
+[#15](https://github.com/alexxvives/LeadGeneration/pull/15)
+(`cursor/maileroo-open-tracking-84ce`). Separate PR; do not merge until Alex
+reviews.
 
-- Outreach is back to the previous queue. Phone stays on the rows. Leads
-  filters and MCP `list_leads` (`min_opens`, `min_clicks`, `real_opens_only`,
-  `sort`) stay.
-- Lead drawer no longer shows Source, Owner, Last email date, Last email
-  summary, From, Country, Tags, or the thread-link override. The website
-  open control is an icon inside the website field. **Open conversation**
-  is a header mail icon, shown only when a thread exists. Close is a round
-  button on the popup corner. DB columns and MCP fields are unchanged.
-- Maileroo boards with tracking on get a **Contacted** pipeline focus:
-  Sent, Opened, Clicked. Other boards keep one Contacted column.
-- A real open moves Sent → Opened. A click moves to Clicked. Automatic
-  opens do not. Steps never move backwards. Backfill fills only a null step.
-- Migration **0054**. Runtime `ensureWave3Schema` adds `contacted_step` if
-  D1 lags. The backfill runs on the first request after deploy and has not
-  been run against production. A workspace with no tracking board yet is
-  left unmarked so enabling tracking later still backfills.
+- Toggle off by default. Delay 5–7 days (default 6). One follow-up per lead.
+- Same thread: `Re: <original subject>`, `In-Reply-To` / `References` from the
+  stored RFC Message-ID. No tracking, UTM, links, or unsubscribe line.
+- Follow-ups share the daily cap with new leads. Due follow-ups reserve slots.
+  Relify has no mailbox pool, so the board daily cap (default 10) applies while
+  follow-ups are on.
+- Sending stays human: studio Send or MCP `send_lead_email` with `email:send`.
+  Cron drain still skips follow-up drafts.
+- Due follow-ups appear in the normal Outreach queue with a Follow-up tag.
+  They still share the daily cap. MCP `list_due_followups` stays.
+- Follow-ups refuse to turn on until Hermes has recorded an inbound reply for
+  that board. Setup: [`docs/reply-detection.md`](reply-detection.md).
+- MCP: `list_due_followups`; `get_board` / `update_board` expose
+  `followup_enabled`, `followup_delay_days`, `followup_template`.
+- Migration **0055**. Runtime `ensureWave3Schema` adds columns if D1 lags.
+- Base PR #15: Outreach has no open/click filters; Contacted substages apply
+  on Maileroo boards with tracking on. The lead drawer no longer shows From,
+  the Pipeline section, or the thread-link override. The website open control
+  is an icon inside the website field. **Open conversation** is a header mail
+  icon, shown only when a thread exists. Close is a round button on the popup
+  corner.
 
-**Previously shipped:** Pipeline zoom, duplicate warnings, ranked search, and
-mobile drag (PR #14, master `045a856`).
+**Previously shipped:** Contacted substages and Maileroo tracking (PR #15, not
+merged). Pipeline zoom and ranked search (PR #14, master `045a856`).
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

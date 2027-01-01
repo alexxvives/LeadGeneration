@@ -262,7 +262,25 @@ function normalizeBoard(b: Board): Board {
         ? raw.signatureWebsiteUrl.trim()
         : null,
     signatureUtmEnabled: raw.signatureUtmEnabled === true,
+    followupEnabled: raw.followupEnabled === true,
+    followupDelayDays: clampStoredDelay(raw.followupDelayDays),
+    followupTemplate:
+      typeof raw.followupTemplate === "string" && raw.followupTemplate.trim()
+        ? raw.followupTemplate
+        : "Hi {{contact}},\n\nJust checking whether {{company}} had a chance to look at my last note.\n\nThanks",
+    dailySendCap:
+      typeof raw.dailySendCap === "number" && raw.dailySendCap > 0
+        ? Math.floor(raw.dailySendCap)
+        : 10,
+    replyInboundSeenAt:
+      typeof raw.replyInboundSeenAt === "string" ? raw.replyInboundSeenAt : null,
   };
+}
+
+function clampStoredDelay(raw: unknown): number {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return 6;
+  return Math.min(7, Math.max(5, Math.floor(n)));
 }
 
 function normalizeOutreach(o: Outreach): Outreach {
@@ -296,6 +314,8 @@ function normalizeOutreach(o: Outreach): Outreach {
       typeof raw.deferredReason === "string" ? raw.deferredReason : null,
     complainedAt:
       typeof raw.complainedAt === "string" ? raw.complainedAt : null,
+    rfcMessageId:
+      typeof raw.rfcMessageId === "string" ? raw.rfcMessageId : null,
   };
 }
 
@@ -1660,7 +1680,12 @@ export class JsonStore implements LeadRepository {
     const row = data.outreach
       .filter(
         (o) =>
-          (o.messageId ?? "").trim() === needle &&
+          ((o.messageId ?? "").trim() === needle ||
+            (o.rfcMessageId ?? "").trim() === needle ||
+            (o.rfcMessageId ?? "").replace(/^<|>$/g, "") ===
+              needle.replace(/^<|>$/g, "") ||
+            (o.messageId ?? "").replace(/^<|>$/g, "") ===
+              needle.replace(/^<|>$/g, "")) &&
           (!workspaceId || o.workspaceId === workspaceId),
       )
       .sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""))[0];

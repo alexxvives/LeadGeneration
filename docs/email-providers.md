@@ -162,9 +162,14 @@ Lodestar already helps on (5). Product work should bias toward (1)–(4).
   `deferred` → `deferred`, `complained` → complaint timestamp. HMAC header
   `x-maileroo-signature`. Duplicate `event_id`s are ignored. Dashboard setup:
   [`maileroo-open-tracking.md`](maileroo-open-tracking.md).
+  Maileroo inbound routing uses the same URL with a `validation_url`
+  (not HMAC). Reply setup per domain: [`reply-detection.md`](reply-detection.md).
+- **Follow-ups:** per-board, off by default. One follow-up per lead after
+  5–7 days, same thread, no tracking. Human Send / MCP `email:send` still
+  required. They share the daily cap with new leads. See ADR 0052.
 - **List-Unsubscribe:** Resend, Maileroo, workspace SMTP, and mailbox-pool
   SMTP sends attach a `List-Unsubscribe` mailto header. Bodies stay natural
-  (ADR 0012) — no STOP footer in the copy.
+  (ADR 0012) — no STOP footer in the copy. Follow-up sends omit that header.
 - **Pro path:** [`0010-mailbox-oauth-send.md`](decisions/0010-mailbox-oauth-send.md)
   (accepted) — Google OAuth behind `sendEmail()` when connected; Microsoft next.
   Warmup: free DIY slow ramp; paid partner optional — no free automated network.

@@ -334,8 +334,12 @@ Search  →  Enrich  →  Draft  →  Send
   Sending one lead or a
   test email requires a token with `email:send`.
   Easy **From + provider
-  keys are per outreach profile**. Segment templates and follow-up sequence
-  stay in stored profile data; the unused Settings editor for them is gone.
+  keys are per outreach profile**. Settings → Sending can turn on one
+  follow-up per lead (off by default) after reply detection works.
+  Due follow-ups appear in the normal Outreach queue with a Follow-up tag.
+  Segment templates and the older
+  profile sequence stay in stored profile data; the unused Settings
+  editor for them is gone.
   Plan/usage, Resources (Getting started wizard, How it works, Plans), and
   **Danger zone** self-serve account deletion (live app only; type `DELETE`)
   stay below the tabs. No env-var names in the UI. Secrets are never shown.
