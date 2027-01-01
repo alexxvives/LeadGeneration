@@ -114,6 +114,10 @@ export interface FollowUp {
   kind?: FollowUpKind;
   /** Who wrote this line — shown as initials on comments. */
   authorName?: string | null;
+  /** Auth user id, or `apikey_…` for an MCP key. Own notes are never unseen. */
+  authorUserId?: string | null;
+  /** ISO timestamp when the line was written. Used for unseen-note badges. */
+  createdAt?: string | null;
 }
 
 export type OutreachStatus =
@@ -544,6 +548,17 @@ export interface Lead {
    */
   conversationStepAt: string | null;
   createdAt: string;
+  /**
+   * Viewer-only. True when this user has a journal note newer than their
+   * last-seen time. Not stored on the lead row.
+   */
+  unseenNote?: boolean;
+  /** Viewer-only last-seen timestamp for this lead's notes. */
+  notesLastSeenAt?: string | null;
+  /** Earliest outreach send time, even when the current row is a later draft. */
+  firstOutreachSentAt?: string | null;
+  /** Newest inbound reply date (YYYY-MM-DD), when one is recorded. */
+  lastReplyAt?: string | null;
   /** Optimistic-concurrency counter; bumps on every write (0 on old rows). */
   version?: number;
   /** Display name of whoever last edited the lead (conflict messages). */

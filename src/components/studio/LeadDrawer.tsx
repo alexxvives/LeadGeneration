@@ -23,6 +23,7 @@ import { OnboardingTreeDialog } from "./OnboardingBoard";
 import { FromSenderPill } from "./FromSenderPill";
 import { ACTIVATION_FIELD } from "@/lib/activation-follow-ups";
 import { CONVERSATION_STEPS } from "@/lib/conversation-steps";
+import { api } from "@/lib/client-api";
 import { newId } from "@/lib/id";
 import { displayWebsite, isUsableWebsite } from "@/lib/website";
 import {
@@ -85,6 +86,10 @@ interface DrawerProps {
   promptNote?: false | "call" | "missed";
   /** Display name of the signed-in user — stamped as journal authorName. */
   actorName?: string | null;
+  /** Current user, for the unseen-note accent. Demo uses the local identity. */
+  viewer?: { userId: string | null; userName: string | null };
+  /** Last-seen time captured when the drawer opened, before it is marked seen. */
+  notesLastSeenAt?: string | null;
   /** Undo a mistaken Ready→Contacted mark (phone / form log). */
   onUndoMarkContacted?: () => Promise<void>;
   /** Clear the post-call prompt chrome after the user saves a note. */
@@ -136,6 +141,8 @@ interface DrawerProps {
   onDeleteLead?: (leadId: string) => Promise<void> | void;
   /** Board outreach profile — used for the From sender pill. */
   profileId?: string | null;
+  /** Open another lead from a duplicate warning. */
+  onOpenLead?: (leadId: string) => void;
 }
 
 function parseList(raw: string): string[] {
@@ -265,6 +272,38 @@ export function LeadDrawer(props: DrawerProps) {
   const [conversationStep, setConversationStep] = useState<ConversationStep>(
     lead.conversationStep ?? "evaluating_pre_demo",
   );
+  const [duplicateMatches, setDuplicateMatches] = useState<
+    Array<{ id: string; company: string; reasons: string[] }>
+  >([]);
+  const [companyDraft, setCompanyDraft] = useState(lead.company);
+  useEffect(() => {
+    setCompanyDraft(lead.company);
+  }, [lead.id, lead.company]);
+  useEffect(() => {
+    if (mode !== "info") return;
+    const handle = window.setTimeout(() => {
+      void api
+        .findDuplicateLeads({
+          boardId: lead.boardId,
+          excludeId: lead.id,
+          company: companyDraft,
+          emails: lead.emails,
+          phones: lead.phones,
+          website: lead.website,
+        })
+        .then((data) => setDuplicateMatches(data.matches))
+        .catch(() => setDuplicateMatches([]));
+    }, 200);
+    return () => window.clearTimeout(handle);
+  }, [
+    mode,
+    lead.id,
+    lead.boardId,
+    companyDraft,
+    lead.emails,
+    lead.phones,
+    lead.website,
+  ]);
   const [contactMethods, setContactMethods] = useState<ContactMethod[]>(
     lead.contactMethods ?? [],
   );
@@ -873,6 +912,7 @@ export function LeadDrawer(props: DrawerProps) {
                   aria-invalid={companyInvalid}
                   aria-required
                   onChange={(e) => {
+                    setCompanyDraft(e.target.value);
                     if (companyInvalid && e.target.value.trim()) {
                       setCompanyInvalid(false);
                     }
@@ -919,6 +959,30 @@ export function LeadDrawer(props: DrawerProps) {
                   <p className="mt-1 text-xs font-medium text-rose-300" role="alert">
                     Company name is required
                   </p>
+                ) : null}
+                {duplicateMatches.length > 0 ? (
+                  <div
+                    className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2"
+                    role="status"
+                    data-testid="lead-duplicate-warning"
+                  >
+                    <p className="text-xs font-medium text-amber-200">
+                      Possible duplicate. You can keep editing and save anyway.
+                    </p>
+                    <ul className="mt-1 space-y-1">
+                      {duplicateMatches.map((match) => (
+                        <li key={match.id}>
+                          <button
+                            type="button"
+                            className="text-left text-xs text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+                            onClick={() => props.onOpenLead?.(match.id)}
+                          >
+                            {match.company || "Existing lead"} ({match.reasons.join(", ")})
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ) : null}
               </div>
             )}
@@ -1567,6 +1631,8 @@ export function LeadDrawer(props: DrawerProps) {
                   onEditText={setEditText}
                   onStartEdit={startEditFollowUp}
                   onSaveEdit={() => void saveEditFollowUp()}
+                  notesLastSeenAt={props.notesLastSeenAt}
+                  viewer={props.viewer}
                   onCancelEdit={() => setEditingId(null)}
                   onDelete={(id) => void deleteFollowUp(id)}
                   onToggleDone={(fu) => void toggleFollowUpDone(fu)}

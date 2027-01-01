@@ -338,7 +338,7 @@ export function LeadTable({
                   Company{sortMark("company")}
                 </button>
               </th>
-              <th className="hidden px-5 py-3 font-medium xl:table-cell">
+              <th className="hidden w-[11%] overflow-hidden px-4 py-3 font-medium xl:table-cell">
                 <button
                   type="button"
                   onClick={() => toggleSort("companyType")}
@@ -347,7 +347,7 @@ export function LeadTable({
                   Type{sortMark("companyType")}
                 </button>
               </th>
-              <th className="px-5 py-3 font-medium">
+              <th className="w-[12%] overflow-hidden px-4 py-3 font-medium">
                 <button
                   type="button"
                   onClick={() => toggleSort("location")}
@@ -514,15 +514,21 @@ export function LeadTable({
                     )}
                   </td>
                   <td
-                    className="hidden min-w-[7rem] max-w-[11rem] px-3 py-3 sm:px-5 xl:table-cell"
+                    className="hidden w-[11%] overflow-hidden px-3 py-3 sm:px-4 xl:table-cell"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <span className="truncate text-xs text-mist-300" title={l.companyType ?? undefined}>
+                    <span
+                      className="block truncate text-xs text-mist-300"
+                      title={l.companyType ?? undefined}
+                    >
                       {l.companyType?.trim() || "—"}
                     </span>
                   </td>
-                  <td className="min-w-[8rem] max-w-[14rem] px-3 py-3 text-mist-300 sm:px-5">
-                    <span className="line-clamp-1" title={l.location ?? undefined}>
+                  <td className="w-[12%] overflow-hidden px-3 py-3 text-mist-300 sm:px-4">
+                    <span
+                      className="block truncate"
+                      title={l.location ?? undefined}
+                    >
                       {loc}
                     </span>
                   </td>

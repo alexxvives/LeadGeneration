@@ -4,6 +4,49 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Pipeline card days are days since the last reply
+- The rose clock on the card’s top right was the unresponsive marker: no
+  note, call, send, or task in 14 days. It is removed from pipeline cards.
+- The days counter now uses the newest `Reply received` journal date. With
+  no reply it falls back to the first outreach `sentAt`, then `createdAt`.
+  The number turns red when it is more than 10 days.
+
+### 2027-01-01 — Contacted cards used an amber “no method” highlight
+- The orange border and the amber dot before the title meant the lead was
+  Contacted and had no contact method. They were not selection or staleness.
+  Both are removed. A replied lead still uses the sky border and sky dot.
+
+### 2027-01-01 — Unseen notes are per user; MCP journal lines start with AI:
+- `lead_note_seen` stores `last_seen_at` per user and lead. A note is unseen
+  when its `createdAt` is newer and `authorUserId` is not the viewer.
+- Opening the drawer writes that timestamp. MCP `notes` now also appends a
+  journal note, prefixed `AI:` with author `AI (<key name>)`.
+
+### 2027-01-01 — Pipeline card days are days since the last note
+- Alex asked for days since the last note, not last contact. The card counts
+  the newest journal entry with kind `note`. Calls, sends, tasks, and
+  follow-up reminders are ignored.
+- Demo leads often have only a follow-up reminder and no note. The counter
+  falls back to the lead created date so the card still shows a number.
+
+### 2027-01-01 — Pipeline review: zoom, cards, search, add lead, deep link
+- Column zoom is a header click, about 25% wider. Expand/Restore buttons and
+  shrinking sibling columns clipped headers such as “In Conversation”.
+- The card days counter uses last contact (`daysSinceLastContact`), not notes
+  alone: journal touch, send, last email, or conversation-step placement.
+- `/app?view=pipeline&board=` redirected to Search because the first-visit
+  tour immediately replaced the URL with its welcome path (`/app`).
+- Add lead used to POST a blank company immediately. The draft form creates
+  the row only on Save.
+
+### 2026-12-31 — Phone pipeline drops need pointer collision
+- Desktop kanban drops worked with rectangle intersection because columns are
+  large. Phone stage tabs are small, so a dragged card often never intersects
+  the tab even when the finger is on it. `pointerWithin` plus disabling the
+  hidden layout’s droppables made stage and conversation-step drops work.
+- Ranked search must add a field boost only when that field actually matched.
+  Adding the boost to a zero score made every lead a hit.
+
 ### 2026-12-31 — MCP lead writes must go through updateLeadCrm
 - `create_lead` / `update_lead` used to drop About, substages, and contact
   methods because the MCP handlers only forwarded a subset of drawer fields.

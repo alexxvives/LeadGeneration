@@ -1352,6 +1352,43 @@ export class D1Store implements LeadRepository {
     }
   }
 
+  async listLeadNoteSeen(
+    userId: string,
+    leadIds: string[],
+  ): Promise<Record<string, string>> {
+    const ids = leadIds.filter(Boolean).slice(0, 400);
+    if (!userId || ids.length === 0) return {};
+    const out: Record<string, string> = {};
+    for (let i = 0; i < ids.length; i += 80) {
+      const chunk = ids.slice(i, i + 80);
+      const { results } = await this.db
+        .prepare(
+          `SELECT lead_id, last_seen_at FROM lead_note_seen
+           WHERE workspace_id = ? AND user_id = ?
+             AND lead_id IN (${chunk.map(() => "?").join(", ")})`,
+        )
+        .bind(this.workspaceId, userId, ...chunk)
+        .all<{ lead_id: string; last_seen_at: string }>();
+      for (const row of results ?? []) out[row.lead_id] = row.last_seen_at;
+    }
+    return out;
+  }
+
+  async setLeadNoteSeen(
+    userId: string,
+    leadId: string,
+    seenAt: string,
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO lead_note_seen (workspace_id, user_id, lead_id, last_seen_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id, lead_id) DO UPDATE SET last_seen_at = excluded.last_seen_at`,
+      )
+      .bind(this.workspaceId, userId, leadId, seenAt)
+      .run();
+  }
+
   async listDeletions(filter: {
     boardIds?: string[];
     entityIds?: string[];
@@ -1741,9 +1778,10 @@ export class D1Store implements LeadRepository {
       this.db.prepare(`DELETE FROM outreach WHERE lead_id = ? AND workspace_id = ?`).bind(id, ws),
       this.db.prepare(`DELETE FROM lead_documents WHERE lead_id = ? AND workspace_id = ?`).bind(id, ws),
       this.db.prepare(`DELETE FROM tasks WHERE lead_id = ? AND workspace_id = ?`).bind(id, ws),
+      this.db.prepare(`DELETE FROM lead_note_seen WHERE lead_id = ? AND workspace_id = ?`).bind(id, ws),
       this.db.prepare(`DELETE FROM leads WHERE id = ? AND workspace_id = ?`).bind(id, ws),
     ]);
-    return (results[3]?.meta?.changes ?? 0) > 0;
+    return (results[4]?.meta?.changes ?? 0) > 0;
   }
 
   async deleteLeads(ids: string[]): Promise<number> {
@@ -1760,9 +1798,10 @@ export class D1Store implements LeadRepository {
         this.db.prepare(`DELETE FROM outreach WHERE workspace_id = ? AND lead_id IN (${placeholders})`).bind(ws, ...chunk),
         this.db.prepare(`DELETE FROM lead_documents WHERE workspace_id = ? AND lead_id IN (${placeholders})`).bind(ws, ...chunk),
         this.db.prepare(`DELETE FROM tasks WHERE workspace_id = ? AND lead_id IN (${placeholders})`).bind(ws, ...chunk),
+        this.db.prepare(`DELETE FROM lead_note_seen WHERE workspace_id = ? AND lead_id IN (${placeholders})`).bind(ws, ...chunk),
         this.db.prepare(`DELETE FROM leads WHERE workspace_id = ? AND id IN (${placeholders})`).bind(ws, ...chunk),
       ]);
-      deleted += results[3]?.meta?.changes ?? 0;
+      deleted += results[4]?.meta?.changes ?? 0;
     }
     return deleted;
   }
@@ -2834,6 +2873,11 @@ export class D1Store implements LeadRepository {
     stmts.push(
       this.db
         .prepare(`DELETE FROM lead_documents WHERE workspace_id = ?`)
+        .bind(this.workspaceId),
+    );
+    stmts.push(
+      this.db
+        .prepare(`DELETE FROM lead_note_seen WHERE workspace_id = ?`)
         .bind(this.workspaceId),
     );
     stmts.push(

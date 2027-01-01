@@ -97,11 +97,15 @@ Search  →  Enrich  →  Draft  →  Send
   - **Pipeline** (`?view=pipeline`) — CRM for the active board filter
     (**All** = every board) across four active stages (*New · Contacted · In
     Conversation · Closed*) plus *Not Interested*. At `lg+` this is a kanban
-    (drag cards between columns). Below `lg` it is one stage at a time
-    (a single scrolling row of tabs — no on-card stage select).
+    (drag cards between columns). Click a stage or conversation-step header
+    to widen that column by about 25%; click it again to restore. Other
+    columns keep a readable minimum width, and the board scrolls sideways
+    instead of clipping headers. Below `lg` it is one stage at a time
+    (a single scrolling row of tabs — no on-card stage select). Hold a card,
+    then drop it on a stage or conversation-step tab to move it.
     A **Stages / In conversation** toggle beside the title switches the board
-    to in-conversation steps only: *Evaluating · pre-demo · Waiting on demo ·
-    Evaluating · post-demo · Reviewing contract · Onboarding (Excel / invoice)*.
+    to in-conversation steps only. Column headers read *Pre-demo · Waiting on
+    demo · Post-demo · Onboarding*; the drawer still uses the longer step names.
     Dragging to a step sets `conversationStep` and refreshes that clock.
     **Unresponsive** is not a column. Any lead except New with no open task
     and no touch (journal, send, or step placement) in 14 days shows a small
@@ -113,13 +117,24 @@ Search  →  Enrich  →  Draft  →  Send
     (it does not count as Contacted). Contact channels: email, phone, contact
     form, Instagram, WhatsApp, Organic. Cards show an hourglass when an
     open **Task** (`Task.status !== completed` or legacy undone journal task —
-    **Waiting on us**). Click the green **Task**
-    chip on the card (or the **Task** tag in lead info) to mark it done.
-    Click the violet **Follow-up** chip (or **Follow up** tag in the journal)
-    to mark a reminder done. Cards also show compact tags for source, country
-    flag, business type, owner, days since last contact, and next action
-    (rose when overdue). Empty tags are omitted. Bounce is silent (address
-    stripped; no Bounced chip).
+    **Waiting on us**). Mark a task or follow-up done from the lead drawer,
+    Tasks, or Calendar. The country flag sits inline, directly after the
+    card title. Under the title, a small business-type chip sits on the left
+    and a days-since-last-note counter sits on the right. The counter uses
+    the newest journal entry whose kind is `note`. Calls, sends, tasks, and
+    follow-up reminders do not count. If the lead has no note, the counter
+    falls back to the lead created date. Empty values are omitted. Bounce is
+    silent (address stripped; no Bounced chip).
+    The studio search bar matches company, contact, email, phone, and
+    website, ignores accents and case, and tolerates small typos. Ranked
+    results open that lead (arrows + Enter). A new query clears the previous
+    hits immediately and cancels the in-flight search. Creating or editing a
+    lead shows a non-blocking duplicate warning for the same email, normalized
+    phone, website/domain, or a similar company name, with a link to the
+    existing lead. Saving anyway is allowed; nothing is merged or deleted.
+    **Add lead** opens a draft form. The lead is created only on Save;
+    Cancel discards the draft. `/app?view=pipeline&board=<id>` opens that
+    board’s pipeline, including while the first-visit tour is open.
 
   - **Conversations** (`?view=conversations`) — in-conversation leads only,
     sorted with open **Task** rows first, then **last contact** (newest on
@@ -145,7 +160,8 @@ Search  →  Enrich  →  Draft  →  Send
 
   - **Leads** (`?view=leads`) — full list for the active board filter (table /
     map) with a shared **Pipeline** stage filter; Notes + Type columns
-    always on. **Add lead** and **Export Excel** sit beside the page title.
+    always on. **Add lead** opens a draft form (Save creates, Cancel
+    discards) and **Export Excel** sit beside the page title.
     **All stages** sits immediately left of Search. Import stays on Search.
     The table has no Fit column so company names and primary emails have
     more room. Table shows a short city label; the drawer keeps the full
@@ -283,9 +299,14 @@ Search  →  Enrich  →  Draft  →  Send
     fields. The drawer also edits country, source (Web / Becon / Outreach /
     Direct email), owner (Alex / Ona), tags, and the email-thread URL
     (opens in a new tab), last-email date, and last-email summary.
-    Pipeline cards show compact tags for those values plus days since last
-    contact and the next action (rose when the due date is overdue). Empty
-    tags are omitted. Closed leads also get a **Documents** drop zone (PDF / Office /
+    Pipeline cards show the country flag beside the title, a business-type
+    chip under the title, and days since the last inbound reply on the right
+    of that row. The counter turns red after 10 days. With no reply it counts
+    from the first outreach send, then from the created date. A rose dot at
+    the card’s top-right means a journal note this user has not opened.
+    Opening the drawer marks it seen and accents those notes. New MCP notes
+    are stored as `AI: …` with author `AI (<key name>)`. Empty values are
+    omitted. Closed leads also get a **Documents** drop zone (PDF / Office /
     images, 4 MB — ADR 0038). Sales-stage chips scroll sideways on phone
     instead of wrapping. The header no longer repeats the CRM stage pill.
 
@@ -302,7 +323,9 @@ Search  →  Enrich  →  Draft  →  Send
   edit every studio lead field (stage, substage, About, contact methods,
   tags, next action, country, source, owner, email-thread URL / last email),
   save drafts, and run the email finder. `get_lead_schema` lists allowed
-  values. Sending one lead or a
+  values. `find_duplicate_leads` is read-only. `create_lead`,
+  `bulk_create_leads`, and `update_lead` return `duplicateWarnings`.
+  Sending one lead or a
   test email requires a token with `email:send`.
   Easy **From + provider
   keys are per outreach profile**. Segment templates and follow-up sequence

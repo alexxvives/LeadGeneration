@@ -9,23 +9,32 @@ first, and update the top block at the end of any session that changes state.**
 
 ---
 
-## ⏱️ Status — updated 2026-12-31 (Europe/Madrid)
+## ⏱️ Status — updated 2027-01-01 (Europe/Madrid)
 
-**Feature:** MCP lead fields, email-thread metadata, pipeline card tags.
-Branch `cursor/mcp-lead-fields-pipeline-tags-3d6a`.
+**Feature:** PR #14 review fixes on `cursor/pipeline-zoom-dupes-search-dnd-3d6a`.
+PR stays open, not merged.
 
-- MCP create/update/bulk now write every studio-editable lead field,
-  including About, substages, contact methods, tags, next action, country,
-  source, and owner. `get_lead_schema` lists allowed values.
-- Leads store email-thread URL, last-email date (`YYYY-MM-DD`), and a short
-  summary. Drawer shows the URL as a new-tab link.
-- Pipeline cards show compact wrapping tags (source, flag, type, owner, days
-  since contact, next action; overdue is rose). Empty tags are omitted.
-- Migration 0051 is additive. Runtime `ensureWave3Schema` adds the columns
-  if production D1 lags. Send / `email:send` unchanged.
+- Column zoom is a header click (~25% wider). Headers stay readable; the board
+  scrolls sideways. Conversation columns read Pre-demo / Post-demo.
+- Pipeline cards put the country flag inline after the title. Under the title,
+  the business-type chip is on the left and the days counter is on the right.
+  Days are days since the last inbound reply. With no reply the counter uses
+  the first outreach send, then the created date. It turns red after 10 days.
+- The amber “Contacted with no contact method” border and title dot are gone.
+  The rose unresponsive clock is also off the pipeline card. A rose dot means
+  an unseen note for this user (`lead_note_seen`). New MCP journal notes are
+  prefixed `AI:` and authored as `AI (<API key name>)`.
+- Search dropdown is wider, wraps long names, and drops stale hits while a new
+  query loads.
+- Leads table Type and Location columns no longer overlap.
+- Add lead opens a draft form. Save creates the lead; Cancel discards it.
+- `/app?view=pipeline&board=<id>` opens Pipeline even when the first-visit tour
+  would otherwise rewrite the URL.
 
-**Previously shipped:** Opt-in MCP email send (PR #12). Settings MCP tab
-cleanup (PR #11). Stateless MCP server (PR #10).
+**Previously shipped:** MCP lead fields, email-thread metadata, pipeline card
+tags (PR #13, master `4bccf0a`). Production Worker version
+`f3014d30-1983-493b-95c5-0564f60d5222` finished 2026-12-31 12:39 UTC. `/app`
+still requires sign-in, so live pipeline tags were not clicked in this session.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

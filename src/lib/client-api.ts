@@ -446,15 +446,90 @@ export const api = {
       }),
     }),
 
-  createLead: (opts?: { boardId?: string | null }) =>
+  createLead: (opts?: {
+    boardId?: string | null;
+    company?: string;
+    website?: string | null;
+    emails?: string[];
+    phones?: string[];
+    contactName?: string | null;
+    location?: string | null;
+    companyType?: string | null;
+  }) =>
     jsonFetch<{ lead: LeadWithOutreach }>("/api/leads", {
       method: "POST",
-      body: JSON.stringify({ boardId: opts?.boardId ?? null }),
+      body: JSON.stringify({
+        boardId: opts?.boardId ?? null,
+        ...(opts?.company != null ? { company: opts.company } : {}),
+        ...(opts?.website !== undefined ? { website: opts.website } : {}),
+        ...(opts?.emails ? { emails: opts.emails } : {}),
+        ...(opts?.phones ? { phones: opts.phones } : {}),
+        ...(opts?.contactName !== undefined
+          ? { contactName: opts.contactName }
+          : {}),
+        ...(opts?.location !== undefined ? { location: opts.location } : {}),
+        ...(opts?.companyType !== undefined
+          ? { companyType: opts.companyType }
+          : {}),
+      }),
     }),
+
+  searchLeads: (opts: {
+    q: string;
+    boardId?: string | null;
+    limit?: number;
+    signal?: AbortSignal;
+  }) => {
+    const params = new URLSearchParams({ q: opts.q });
+    if (opts.boardId) params.set("boardId", opts.boardId);
+    if (opts.limit) params.set("limit", String(opts.limit));
+    return jsonFetch<{
+      results: Array<{
+        id: string;
+        company: string;
+        contactName: string | null;
+        emails: string[];
+        phones: string[];
+        website: string | null;
+        crmStage: string;
+        score: number;
+      }>;
+    }>(`/api/leads/search?${params.toString()}`, { signal: opts.signal });
+  },
+
+  findDuplicateLeads: (opts: {
+    boardId?: string | null;
+    excludeId?: string | null;
+    company?: string | null;
+    emails?: string[];
+    phones?: string[];
+    website?: string | null;
+  }) => {
+    const params = new URLSearchParams();
+    if (opts.boardId) params.set("boardId", opts.boardId);
+    if (opts.excludeId) params.set("excludeId", opts.excludeId);
+    if (opts.company) params.set("company", opts.company);
+    if (opts.emails?.length) params.set("emails", opts.emails.join(","));
+    if (opts.phones?.length) params.set("phones", opts.phones.join(","));
+    if (opts.website) params.set("website", opts.website);
+    return jsonFetch<{
+      matches: Array<{
+        id: string;
+        company: string;
+        boardId: string | null;
+        reasons: Array<"email" | "phone" | "website" | "name">;
+      }>;
+    }>(`/api/leads/duplicates?${params.toString()}`);
+  },
 
   /** Full lead + outreach body (board list omits heavy fields). */
   getLead: (id: string) =>
     jsonFetch<{ lead: LeadWithOutreach }>(`/api/leads/${id}`),
+
+  markLeadNotesSeen: (id: string) =>
+    jsonFetch<{ lead: LeadWithOutreach }>(`/api/leads/${id}/notes-seen`, {
+      method: "POST",
+    }),
 
   updateLead: (
     id: string,

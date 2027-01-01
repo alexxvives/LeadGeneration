@@ -71,7 +71,8 @@ not replace find+fetch.
      large lists stay fast — a timeout check on 2k rows would blow the Worker
      budget. Live **search** drops a candidate when the origin times out or is
      down (`probeWebsite` / Firecrawl scrape abort).
-   - Manual “Add lead” starts at 0% (blank row); editing
+   - Manual “Add lead” opens a draft form and creates the row only on Save
+     (starts at 0%); editing
      company/website/emails/phones/location/blurb rescores internally.
      The studio no longer shows a fit meter or “why this score” list — the
      heuristic was too noisy to rank by.

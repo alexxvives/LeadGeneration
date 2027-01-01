@@ -350,6 +350,8 @@ export function GettingStartedWizard({
   const seededRef = useRef(false);
   /** Lead ids from this tour’s demo seed — removed when the tour ends. */
   const tourDemoLeadIdsRef = useRef<string[]>([]);
+  /** First paint of an open tour must not rewrite a deep link such as pipeline. */
+  const tourNavArmedRef = useRef(false);
 
   const STEPS = useMemo(() => buildSteps(), []);
   const current = STEPS[step] ?? STEPS[0]!;
@@ -435,9 +437,17 @@ export function GettingStartedWizard({
   }, [open]);
 
   // Navigate when the step path differs — once per step (include board filter
-  // so the shell doesn’t fire a second replace).
+  // so the shell doesn’t fire a second replace). Opening the tour leaves the
+  // landing URL alone so `/app?view=pipeline&board=` still opens Pipeline.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      tourNavArmedRef.current = false;
+      return;
+    }
+    if (!tourNavArmedRef.current) {
+      tourNavArmedRef.current = true;
+      return;
+    }
     if (!onCorrectPath) {
       resetTip();
       router.replace(withBoardFilter(current.path), { scroll: false });

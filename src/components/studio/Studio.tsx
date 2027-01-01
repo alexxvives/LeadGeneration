@@ -47,13 +47,13 @@ import {
 } from "./board-lock";
 import { SearchPanel, type SearchValues } from "./SearchPanel";
 import { LeadTable } from "./LeadTable";
+import { AddLeadForm } from "./AddLeadForm";
 import { prefetchLeadGeocodes } from "@/lib/geocode-client";
 import { UpgradeModal } from "./UpgradeModal";
 import { VerifyLimitModal } from "./VerifyLimitModal";
-import { crmStageLabel, Spinner } from "@/components/ui";
+import { crmStageLabel } from "@/components/ui";
 import { useToast } from "@/components/ui/Toaster";
 import { ExportButton } from "./ExportButton";
-import { isSystemCustomField } from "@/lib/lead-ownership";
 import { PipelineFocusToggle, PipelineView } from "./PipelineView";
 import {
   OutreachView,
@@ -110,6 +110,7 @@ import {
   companyTypeKey,
 } from "./TypeFilterMenu";
 import { CollapsibleLeadSearch } from "./CollapsibleLeadSearch";
+import { leadMatchesRankedSearch } from "@/lib/lead-search";
 import { PhoneTopBarSlot } from "./PhoneTopBarSlot";
 import { LeadsFilterMenu } from "./LeadsFilterMenu";
 import { quotaPressure, useQuotaHint } from "./quota-hint";
@@ -372,7 +373,7 @@ export function Studio() {
   const clearOutreachBusy = useCallback((...ids: string[]) => {
     setOutreachBusyIds((prev) => prev.filter((id) => !ids.includes(id)));
   }, []);
-  const [addingLead, setAddingLead] = useState(false);
+  const [addLeadOpen, setAddLeadOpen] = useState(false);
   const [importProgress, setImportProgress] = useState<{
     /** Smooth display value (may lead confirmed slightly). */
     done: number;
@@ -2191,37 +2192,69 @@ export function Studio() {
     [toast],
   );
 
+  const [noteSeenBaseline, setNoteSeenBaseline] = useState<{
+    id: string;
+    at: string | null;
+  } | null>(null);
+  const noteSeenMarked = useRef<string | null>(null);
+
   const openInfo = (id: string) => {
     setDrawerPromptNote(false);
     setDrawerMode("info");
     setSelectedId(id);
     void ensureLeadDetail(id);
   };
-  const onAddLead = async () => {
-    // Creating a lead is allowed under someone else's lock (new row, no clash).
-    if (addingLead || !board) return;
-    setAddingLead(true);
-    try {
-      const { lead } = await api.createLead({ boardId: filterBoardId });
-      setBoard((b) =>
-        b
-          ? {
-              ...b,
-              leads: [lead, ...b.leads],
-            }
-          : b,
-      );
-      setBoards((list) =>
-        list.map((b) =>
-          b.id === lead.boardId ? { ...b, leadCount: b.leadCount + 1 } : b,
-        ),
-      );
-      openInfo(lead.id);
-    } catch (e) {
-      handleError(e);
-    } finally {
-      setAddingLead(false);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const lead = boardRef.current?.leads.find((l) => l.id === selectedId);
+    if (!lead || lead.detailLoaded !== true) return;
+    if (noteSeenBaseline?.id !== selectedId) {
+      setNoteSeenBaseline({
+        id: selectedId,
+        at: lead.notesLastSeenAt ?? null,
+      });
     }
+    if (noteSeenMarked.current === selectedId) return;
+    noteSeenMarked.current = selectedId;
+    void api.markLeadNotesSeen(selectedId).then(({ lead: fresh }) => {
+      setBoard((b) => {
+        if (!b) return b;
+        return {
+          ...b,
+          leads: b.leads.map((l) =>
+            l.id === selectedId
+              ? { ...l, unseenNote: false, notesLastSeenAt: fresh.notesLastSeenAt }
+              : l,
+          ),
+        };
+      });
+    }).catch(() => {
+      noteSeenMarked.current = null;
+    });
+  }, [selectedId, board?.leads, noteSeenBaseline?.id]);
+  const onAddLead = () => {
+    // Draft only. The lead is created when the form is saved.
+    if (!board) return;
+    setAddLeadOpen(true);
+  };
+
+  const onLeadCreated = (lead: LeadWithOutreach) => {
+    setAddLeadOpen(false);
+    setBoard((b) =>
+      b
+        ? {
+            ...b,
+            leads: [lead, ...b.leads],
+          }
+        : b,
+    );
+    setBoards((list) =>
+      list.map((b) =>
+        b.id === lead.boardId ? { ...b, leadCount: b.leadCount + 1 } : b,
+      ),
+    );
+    openInfo(lead.id);
   };
 
   const selected = board?.leads.find((l) => l.id === selectedId) ?? null;
@@ -2245,38 +2278,8 @@ export function Studio() {
   const selectedContact =
     contacts.find((c) => c.id === selectedContactId) ?? null;
 
-  /** Accent-fold + every token must appear (company, email, location, …). */
   const leadMatchesSearch = useCallback((l: LeadWithOutreach, raw: string) => {
-    const q = raw.trim();
-    if (!q) return true;
-    const fold = (s: string) =>
-      s
-        .normalize("NFD")
-        .replace(/\p{M}/gu, "")
-        .toLowerCase();
-    const tokens = fold(q).split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) return true;
-    const hay = fold(
-      [
-        l.company,
-        l.location,
-        l.companyType,
-        l.contactName,
-        l.aboutBlurb,
-        l.notes,
-        l.website,
-        ...(l.emails ?? []),
-        ...(l.phones ?? []),
-        ...(l.tags ?? []),
-        ...Object.entries(l.customFields ?? {})
-          .filter(([key]) => !isSystemCustomField(key))
-          .map(([, value]) => value),
-        ...(l.followUps ?? []).map((f) => f.note),
-      ]
-        .filter(Boolean)
-        .join(" "),
-    );
-    return tokens.every((t) => hay.includes(t));
+    return leadMatchesRankedSearch(l, raw);
   }, []);
 
   // Input/select update immediately; heavy filter+render catches up via deferred values.
@@ -2636,15 +2639,11 @@ export function Studio() {
               <>
                 <button
                   type="button"
-                  onClick={() => void onAddLead()}
-                  disabled={addingLead || loading || leadsHydrating}
+                  onClick={() => onAddLead()}
+                  disabled={loading || leadsHydrating}
                   className="btn-primary"
                 >
-                  {addingLead ? (
-                    <Spinner className="h-3.5 w-3.5" />
-                  ) : (
-                    <span aria-hidden>+</span>
-                  )}
+                  <span aria-hidden>+</span>
                   Add lead
                 </button>
                 {hasLeads ? <ExportButton boardId={filterBoardId} /> : null}
@@ -2664,6 +2663,9 @@ export function Studio() {
               value={leadSearch}
               onChange={setLeadSearch}
               mode="icon"
+              leads={board?.leads ?? []}
+              boardId={filterBoardId}
+              onPickLead={openInfo}
             />
           </PhoneTopBarSlot>
         ) : null}
@@ -2719,6 +2721,9 @@ export function Studio() {
                 value={leadSearch}
                 onChange={setLeadSearch}
                 mode="field"
+                leads={board?.leads ?? []}
+                boardId={filterBoardId}
+                onPickLead={openInfo}
               />
             </div>
           ) : null}
@@ -2746,6 +2751,9 @@ export function Studio() {
                   value={leadSearch}
                   onChange={setLeadSearch}
                   mode="field"
+                  leads={board?.leads ?? []}
+                  boardId={filterBoardId}
+                  onPickLead={openInfo}
                 />
               ) : null}
             </div>
@@ -2946,16 +2954,12 @@ export function Studio() {
             {board ? (
               <button
                 type="button"
-                onClick={() => void onAddLead()}
-                disabled={addingLead || loading || leadsHydrating}
+                onClick={() => onAddLead()}
+                disabled={loading || leadsHydrating}
                 aria-label="Add lead"
                 className="btn-primary h-11 w-11 shrink-0 px-0"
               >
-                {addingLead ? (
-                  <Spinner className="h-4 w-4" />
-                ) : (
-                  <PlusIcon className="h-4 w-4" />
-                )}
+                <PlusIcon className="h-4 w-4" />
               </button>
             ) : null}
           </div>
@@ -3375,6 +3379,17 @@ export function Studio() {
         </div>
       ) : null}
 
+      <AddLeadForm
+        open={addLeadOpen}
+        boardId={filterBoardId}
+        onClose={() => setAddLeadOpen(false)}
+        onCreated={onLeadCreated}
+        onOpenLead={(id) => {
+          setAddLeadOpen(false);
+          openInfo(id);
+        }}
+      />
+
       {selected && board && (
         <BoardLockUiProvider
           locked={editLocked}
@@ -3387,6 +3402,13 @@ export function Studio() {
           mode={drawerMode}
           promptNote={drawerPromptNote}
           actorName={actorName}
+          viewer={{
+            userId: sessionUserId ?? "local",
+            userName: actorName ?? "Local",
+          }}
+          notesLastSeenAt={
+            noteSeenBaseline?.id === selected.id ? noteSeenBaseline.at : selected.notesLastSeenAt
+          }
           capabilities={board.capabilities}
           profileId={
             board.boards.find((b) => b.id === board.activeBoardId)
@@ -3416,6 +3438,7 @@ export function Studio() {
             closeLeadDrawer();
             await onDeleteLead(id);
           }}
+          onOpenLead={openInfo}
         />
         </BoardLockUiProvider>
       )}

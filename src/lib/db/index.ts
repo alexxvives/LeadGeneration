@@ -141,6 +141,12 @@ export interface LeadRepository {
     entityIds?: string[];
     sinceIso: string;
   }): Promise<Deletion[]>;
+  /** Last time this user opened each lead's notes. Missing ids were never seen. */
+  listLeadNoteSeen(
+    userId: string,
+    leadIds: string[],
+  ): Promise<Record<string, string>>;
+  setLeadNoteSeen(userId: string, leadId: string, seenAt: string): Promise<void>;
   /**
    * Per-board lead counts for the current workspace (GROUP BY — no full row load).
    */
