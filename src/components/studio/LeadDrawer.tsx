@@ -899,7 +899,10 @@ export function LeadDrawer(props: DrawerProps) {
 
   return (
     // Above Leaflet panes/controls (marker ~600, control ~1000).
-    <div className="fixed inset-0 z-[1100] flex items-stretch justify-center p-0 md:items-center md:p-4 lg:p-6">
+    <div
+      data-lead-drawer=""
+      className="fixed inset-0 z-[1100] flex items-stretch justify-center p-0 md:items-center md:p-4 lg:p-6"
+    >
       <div
         className="absolute inset-0 bg-ink-950/70 backdrop-blur-sm"
         onClick={requestClose}

@@ -9,6 +9,8 @@ Append dated entries. Newest at top. Keep each entry short and factual.
   36px off the left edge. On phones the list now matches the field width.
 - Bottom toasts covered Outreach Send and the tab bar. Phone toasts sit
   under the status bar; desktop toasts stay bottom-right.
+- The full-screen lead sheet covers that phone header, so a top toast hid
+  the company name. While the sheet is open, phone toasts sit at the bottom.
 
 ### 2027-01-01 — Phone header search must own the top bar
 - Expanding the 44px search field beside the view title and board pill made

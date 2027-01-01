@@ -28,6 +28,10 @@ zoom.
 Cards keep flag right of the title, business-type tag below, days since last
 response on the right, and the unseen-note dot.
 
+Phone toasts sit under the top bar so they do not cover Outreach Send or
+the tab bar. While the lead sheet is open, those toasts move to the bottom
+so they do not cover the company name.
+
 Desktop (`lg+`) keeps the sidebar, kanban, and existing drawer chrome.
 Brand tokens stay ink + aurora + amber.
 

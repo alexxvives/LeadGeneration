@@ -482,6 +482,14 @@ html[data-theme="light"] {
     padding-bottom: env(safe-area-inset-bottom);
   }
 
+  /* Full-screen lead sheet covers the phone header, so a top toast would hide the name. */
+  @media (max-width: 767px) {
+    body:has([data-lead-drawer]) .studio-toast-host {
+      top: auto;
+      bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+  }
+
   /* Expanded lead search takes the phone header; title and board would overflow. */
   .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) .studio-phone-title,
   .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) .studio-phone-board {

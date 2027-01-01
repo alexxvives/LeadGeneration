@@ -109,7 +109,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {host
         ? createPortal(
             <div
-              className="pointer-events-none fixed inset-x-4 top-[calc(3.75rem+env(safe-area-inset-top))] z-[2000] flex flex-col items-stretch gap-2 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:top-auto lg:items-end"
+              className="studio-toast-host pointer-events-none fixed inset-x-4 top-[calc(3.75rem+env(safe-area-inset-top))] z-[2000] flex flex-col items-stretch gap-2 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:top-auto lg:items-end"
               role="status"
               aria-live="polite"
               aria-relevant="additions"

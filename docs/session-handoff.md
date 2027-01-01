@@ -31,7 +31,8 @@ Do not merge until Alex reviews.
 - Dashboard on phones keeps four primary stats, then a compact metric list.
 - Phone header search suggestions stay inside the field width and paint
   below the header. Toasts sit under the phone header so they do not cover
-  Send or the tab bar.
+  Send or the tab bar. While the lead sheet is open, phone toasts sit at
+  the bottom so they do not cover the company name.
 - Brand colors stay ink / aurora / amber. Page titles have no subtitles.
   Errors stay toasts.
 
