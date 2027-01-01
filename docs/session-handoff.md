@@ -18,6 +18,8 @@ Do not merge until Alex reviews. Do not push to master.
 - Canonical agent guide: [`docs/mcp.md`](mcp.md) and public `/docs/mcp`.
 - Settings → MCP shows the endpoint, Bearer header, User-Agent, and a
   docs link. `email:send` stays opt-in.
+- Phone marketing header keeps the logo clear: **Open studio** lives in
+  the hamburger menu. `/docs/mcp` section chips scroll in one row.
 - MCP `initialize` instructions carry the daily flow and `/docs/mcp`.
 - Docs record verified gaps: no send idempotency key, `force` is not a
   verify skip, MCP ignores the studio presence lock, board

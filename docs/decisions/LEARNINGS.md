@@ -4,6 +4,13 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Phone marketing header wraps “Open studio”
+- At 390×844 the marketing CTA sat beside the logo with no `whitespace-nowrap`,
+  so “Open studio” broke onto two lines and collided with the wordmark.
+  A nowrap pill still covered the end of “mail”. On phones the CTA now
+  lives in the hamburger menu. `/docs/mcp` chips scroll horizontally
+  instead of wrapping.
+
 ### 2027-01-01 — MCP agent docs must match send, lock, and cap code
 - Live `/api/mcp` blocks Python `urllib` default User-Agent with Cloudflare
   403 `error code: 1010`. Default curl from the same check reached Hermes

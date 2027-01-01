@@ -82,7 +82,7 @@ export default function McpDocsPage() {
 
         <nav
           aria-label="On this page"
-          className="mt-6 flex flex-wrap gap-2 text-xs text-mist-300"
+          className="mt-6 flex flex-nowrap gap-2 overflow-x-auto pb-1 text-xs text-mist-300 [scrollbar-width:none]"
         >
           {[
             ["#rule", "Rule"],
@@ -99,7 +99,7 @@ export default function McpDocsPage() {
             <a
               key={href}
               href={href}
-              className="inline-flex min-h-11 items-center rounded-full border border-stroke px-3 py-1 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-stroke px-3 py-1 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
             >
               {label}
             </a>

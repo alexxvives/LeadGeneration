@@ -31,9 +31,9 @@ export function SiteNav({ authRequired = false }: { authRequired?: boolean }) {
     }`;
 
   const ctaClass =
-    "rounded-full bg-aurora-400 px-4 py-2 font-medium text-on-accent transition-transform hover:scale-105";
+    "shrink-0 whitespace-nowrap rounded-full bg-aurora-400 px-4 py-2 font-medium text-on-accent transition-transform hover:scale-105";
   const ctaClassMobile =
-    "rounded-full bg-aurora-400 px-3.5 py-1.5 text-sm font-medium text-on-accent";
+    "inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap rounded-full bg-aurora-400 px-4 py-2 text-sm font-medium text-on-accent";
 
   function renderCta(mobile: boolean) {
     const cls = mobile ? ctaClassMobile : ctaClass;
@@ -53,8 +53,8 @@ export function SiteNav({ authRequired = false }: { authRequired?: boolean }) {
 
   return (
     <header className="relative z-20 mx-auto w-full max-w-7xl px-5 py-5 sm:px-8">
-      <div className="flex items-center justify-between">
-        <Link href="/" className="transition-opacity hover:opacity-80">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <Link href="/" className="min-w-0 shrink transition-opacity hover:opacity-80">
           <BrandMark />
         </Link>
 
@@ -67,14 +67,13 @@ export function SiteNav({ authRequired = false }: { authRequired?: boolean }) {
           {renderCta(false)}
         </nav>
 
-        <div className="flex items-center gap-3 md:hidden">
-          {renderCta(true)}
+        <div className="flex shrink-0 items-center md:hidden">
           <button
             type="button"
             aria-expanded={open}
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((v) => !v)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-mist-100 transition-colors hover:border-white/20"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 text-mist-100 transition-colors hover:border-white/20"
           >
             {open ? (
               <XIcon className="h-4 w-4" />
@@ -103,6 +102,9 @@ export function SiteNav({ authRequired = false }: { authRequired?: boolean }) {
               {l.label}
             </Link>
           ))}
+          <div className="px-3 pt-2" onClick={() => setOpen(false)}>
+            {renderCta(true)}
+          </div>
         </nav>
       ) : null}
     </header>
