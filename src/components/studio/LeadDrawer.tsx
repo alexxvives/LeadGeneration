@@ -64,7 +64,6 @@ import {
   contactMethodsEqual,
   mergeContactMethods,
 } from "@/lib/contact-methods";
-import { parseHttpUrl } from "@/lib/lead-fields";
 
 function sameDraft(
   a: { subject: string; body: string; toEmail: string },
@@ -329,7 +328,6 @@ export function LeadDrawer(props: DrawerProps) {
   >(promptNote);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { toast } = useToast();
-  const [threadOverrideOpen, setThreadOverrideOpen] = useState(false);
   const [treeOpen, setTreeOpen] = useState(false);
   const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const notesPaneRef = useRef<HTMLElement | null>(null);
@@ -1223,7 +1221,6 @@ export function LeadDrawer(props: DrawerProps) {
                 }
               }}
             />
-            <FromSenderPill profileId={props.profileId} />
             <EmailsEditor
               key={`${lead.id}-emails-${lead.emails.join(",")}`}
               emails={lead.emails}
@@ -1233,6 +1230,22 @@ export function LeadDrawer(props: DrawerProps) {
                 }
               }}
             />
+            <a
+              href={
+                lead.emailThreadUrl && !isHermesConversationUrl(lead.emailThreadUrl)
+                  ? lead.emailThreadUrl
+                  : leadConversationUrl(
+                      typeof window !== "undefined"
+                        ? window.location.origin
+                        : "http://localhost:3000",
+                      lead.id,
+                      lead.boardId,
+                    )
+              }
+              className="pl-7 text-sm text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+            >
+              Open conversation
+            </a>
             <EditableInfoRow
               icon={<PhoneIcon className="h-4 w-4" />}
               label="Phones"
@@ -1276,91 +1289,6 @@ export function LeadDrawer(props: DrawerProps) {
                 }}
               />
             )}
-          </section>
-          <section className="grid min-w-0 gap-2.5">
-            <SectionLabel>Pipeline</SectionLabel>
-            <EditableInfoRow
-              icon={<PinIcon className="h-4 w-4" />}
-              label="Country"
-              defaultValue={lead.country ?? ""}
-              fieldKey={`${lead.id}-country-${lead.country ?? ""}`}
-              placeholder="ES or Spain"
-              onSave={(raw) => {
-                const next = raw.trim() || null;
-                if (next !== (lead.country ?? null)) {
-                  void props.onUpdateCrm(lead.id, { country: next });
-                }
-              }}
-            />
-            <EditableInfoRow
-              icon={<BuildingIcon className="h-4 w-4" />}
-              label="Tags"
-              defaultValue={(lead.tags ?? []).join(", ")}
-              fieldKey={`${lead.id}-tags-${(lead.tags ?? []).join(",")}`}
-              placeholder="vip, barcelona"
-              onSave={(raw) => {
-                const next = raw
-                  .split(/[,;\n]+/)
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-                if (next.join("\0") !== (lead.tags ?? []).join("\0")) {
-                  void props.onUpdateCrm(lead.id, { tags: next });
-                }
-              }}
-            />
-          </section>
-          <section className="grid min-w-0 gap-2.5">
-            <SectionLabel>Email thread</SectionLabel>
-            {(() => {
-              const conversationHref =
-                lead.emailThreadUrl && !isHermesConversationUrl(lead.emailThreadUrl)
-                  ? lead.emailThreadUrl
-                  : leadConversationUrl(
-                      typeof window !== "undefined"
-                        ? window.location.origin
-                        : "http://localhost:3000",
-                      lead.id,
-                      lead.boardId,
-                    );
-              return (
-                <a
-                  href={conversationHref}
-                  className="truncate text-sm text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-                >
-                  Open conversation
-                </a>
-              );
-            })()}
-            <button
-              type="button"
-              className="self-start text-xs text-mist-500 underline-offset-2 hover:text-mist-300 hover:underline"
-              onClick={() => setThreadOverrideOpen((open) => !open)}
-            >
-              {threadOverrideOpen ? "Hide link override" : "Override link"}
-            </button>
-            {threadOverrideOpen ? (
-              <EditableInfoRow
-                icon={<MailIcon className="h-4 w-4" />}
-                label="Thread URL"
-                defaultValue={
-                  lead.emailThreadUrl && !isHermesConversationUrl(lead.emailThreadUrl)
-                    ? lead.emailThreadUrl
-                    : ""
-                }
-                fieldKey={`${lead.id}-thread-${lead.emailThreadUrl ?? ""}`}
-                placeholder="https://…"
-                onSave={(raw) => {
-                  try {
-                    const next = parseHttpUrl(raw.trim() || null, "emailThreadUrl");
-                    if (next !== (lead.emailThreadUrl ?? null)) {
-                      void props.onUpdateCrm(lead.id, { emailThreadUrl: next });
-                    }
-                  } catch {
-                    toast("err", "Thread URL must be an http(s) link.");
-                  }
-                }}
-              />
-            ) : null}
           </section>
           {crmStage === "closed" ? (
             <LeadDocuments
@@ -2001,16 +1929,16 @@ function EmailsEditor({
   disabled?: boolean;
 }) {
   const [rows, setRows] = useState(emails);
-  const [adding, setAdding] = useState("");
   const [warning, setWarning] = useState<string | null>(null);
+  const [focusIndex, setFocusIndex] = useState<number | null>(null);
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const { toast } = useToast();
 
-  const commit = (nextRows: string[], extra = "") => {
-    const typed = [...nextRows, extra].flatMap(parseList);
+  const commit = (nextRows: string[]) => {
+    const typed = nextRows.flatMap(parseList);
     const next = sanitizeEmailList(typed);
-    const rejected = typed.filter((t) => !parseRecipientEmail(t));
+    const rejected = typed.filter((t) => t.trim() && !parseRecipientEmail(t));
     setRows(next);
-    setAdding("");
     const nextWarning = rejected.length
       ? `Not saved — not a valid email: ${rejected.join(", ")}`
       : null;
@@ -2020,30 +1948,44 @@ function EmailsEditor({
     return next;
   };
 
-  const atCap = rows.length >= MAX_LEAD_EMAILS;
+  const shown = rows.length > 0 ? rows : [""];
+  const atCap = rows.filter((row) => row.trim()).length >= MAX_LEAD_EMAILS;
+
+  useEffect(() => {
+    if (focusIndex == null) return;
+    inputRefs.current[focusIndex]?.focus();
+    setFocusIndex(null);
+  }, [focusIndex, shown.length]);
 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start gap-3 text-sm text-mist-100">
-        <span className="mt-2 shrink-0 text-mist-500" aria-hidden>
+        <span className="shrink-0 py-1.5 text-mist-500" aria-hidden>
           <MailIcon className="h-4 w-4" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          {rows.map((email, i) => (
+          {shown.map((email, i) => (
             <div
               key={i}
-              className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border bg-ink-950/40 px-2.5 py-1.5 focus-within:border-aurora-400/50 ${
+              className={`flex min-w-0 items-center gap-1.5 rounded-lg border bg-ink-950/40 px-2.5 py-1.5 focus-within:border-aurora-400/50 ${
                 warning ? "border-rose-400/60" : "border-white/10"
               }`}
             >
               <input
+                ref={(node) => {
+                  inputRefs.current[i] = node;
+                }}
                 value={email}
                 onChange={(e) => {
                   const value = e.target.value;
-                  setRows((prev) => prev.map((row, j) => (j === i ? value : row)));
+                  setRows((prev) => {
+                    const base = prev.length > 0 ? prev : [""];
+                    return base.map((row, j) => (j === i ? value : row));
+                  });
                 }}
                 onBlur={(e) => {
-                  const next = rows.map((row, j) => (j === i ? e.target.value : row));
+                  const base = rows.length > 0 ? rows : [""];
+                  const next = base.map((row, j) => (j === i ? e.target.value : row));
                   commit(next);
                 }}
                 onKeyDown={(e) => {
@@ -2051,73 +1993,74 @@ function EmailsEditor({
                 }}
                 placeholder={i === 0 ? "name@company.com" : "another@company.com"}
                 aria-label={
-                  i === 0 && rows.length > 1
+                  i === 0 && shown.length > 1
                     ? "Primary email"
                     : `Email ${i + 1}`
                 }
                 disabled={disabled}
                 className={EMAIL_ROW_INPUT}
               />
-              {rows.length > 1 && i === 0 ? (
+              {shown.length > 1 && i === 0 ? (
                 <span className="shrink-0 rounded-md bg-aurora-400/15 px-2 py-0.5 text-[11px] font-medium text-aurora-300">
                   Primary
                 </span>
               ) : null}
-              {rows.length > 1 && i > 0 ? (
+              {shown.length > 1 && i > 0 ? (
                 <button
                   type="button"
                   onClick={() => {
-                    const next = [rows[i], ...rows.filter((_, j) => j !== i)];
+                    const base = rows.length > 0 ? rows : [""];
+                    const next = [base[i], ...base.filter((_, j) => j !== i)];
                     setRows(next);
                     commit(next);
                   }}
                   disabled={disabled}
-                  className="inline-flex min-h-8 shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-medium text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center self-stretch rounded-md px-2 text-[11px] font-medium text-mist-400 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
                 >
                   Make primary
                 </button>
               ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = rows.filter((_, j) => j !== i);
-                  setRows(next);
-                  commit(next);
-                }}
-                disabled={disabled}
-                aria-label={`Remove ${email || "email"}`}
-                className="shrink-0 rounded-md p-0.5 text-mist-500 transition-colors hover:bg-rose-400/10 hover:text-rose-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400/60 disabled:opacity-50"
-              >
-                <XIcon className="h-3.5 w-3.5" />
-              </button>
+              {email || shown.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const base = rows.length > 0 ? rows : [""];
+                    const next = base.filter((_, j) => j !== i);
+                    setRows(next);
+                    commit(next);
+                  }}
+                  disabled={disabled}
+                  aria-label={`Remove ${email || "email"}`}
+                  className="inline-flex w-6 shrink-0 items-center justify-center self-stretch rounded-md text-mist-500 transition-colors hover:bg-rose-400/10 hover:text-rose-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400/60 disabled:opacity-50"
+                >
+                  <XIcon className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+              {i === 0 && !atCap ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const base = rows.length > 0 ? [...rows] : [""];
+                    setRows([...base, ""]);
+                    setFocusIndex(base.length);
+                  }}
+                  disabled={disabled}
+                  aria-label="Add another email"
+                  className="inline-flex w-6 shrink-0 items-center justify-center self-stretch rounded-md text-mist-500 transition-colors hover:bg-white/5 hover:text-mist-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70 disabled:opacity-50"
+                >
+                  <PlusIcon className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
             </div>
           ))}
           {atCap ? (
             <p className="text-[11px] text-mist-500">
               Up to {MAX_LEAD_EMAILS} emails per lead.
             </p>
-          ) : (
-            <div className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-stroke bg-ink-950/20 px-2.5 py-1.5 focus-within:border-aurora-400/50">
-              <PlusIcon className="h-3.5 w-3.5 shrink-0 text-mist-500" aria-hidden />
-              <input
-                value={adding}
-                onChange={(e) => setAdding(e.target.value)}
-                onBlur={() => {
-                  if (adding.trim()) commit(rows, adding);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-                placeholder={rows.length ? "Add another email" : "name@company.com"}
-                aria-label="Add email"
-                disabled={disabled}
-                className={EMAIL_ROW_INPUT}
-              />
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
-      {rows.length > 1 ? (
+      {rows.filter((row) => row.trim()).length > 1 ? (
         <p className="pl-7 text-[11px] text-mist-500">
           Outreach is sent to the primary email only.
         </p>

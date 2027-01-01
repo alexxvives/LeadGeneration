@@ -4,6 +4,13 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Lead drawer email row was taller because of min-h-11
+- Other drawer fields use `px-2.5 py-1.5` and no minimum height. The email
+  row and the old “Add another email” row also set `min-h-11` (44px), so
+  those boxes rendered taller than Website, Phone, and Location.
+- The email row now uses the same padding as the other fields. The add
+  control is a plus button on the right of the email field.
+
 ### 2027-01-01 — Contacted substages only on Maileroo boards with tracking on
 - Resend and SMTP boards keep one Contacted column. A tracking board uses
   the same Stages / In conversation toggle, plus Contacted, to show Sent,

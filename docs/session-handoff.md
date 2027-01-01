@@ -19,9 +19,10 @@ stays open. Do not merge until Alex reviews.
 - Outreach is back to the previous queue. Phone stays on the rows. Leads
   filters and MCP `list_leads` (`min_opens`, `min_clicks`, `real_opens_only`,
   `sort`) stay.
-- Lead drawer no longer shows Source, Owner, Last email date, or Last email
-  summary. **Open conversation** stays in Email thread, with Override link.
-  DB columns and MCP fields are unchanged.
+- Lead drawer no longer shows Source, Owner, Last email date, Last email
+  summary, From, Country, Tags, or the thread-link override. **Open
+  conversation** sits under the email field. The add-email control is on
+  the right of that field. DB columns and MCP fields are unchanged.
 - Maileroo boards with tracking on get a **Contacted** pipeline focus:
   Sent, Opened, Clicked. Other boards keep one Contacted column.
 - A real open moves Sent → Opened. A click moves to Clicked. Automatic
