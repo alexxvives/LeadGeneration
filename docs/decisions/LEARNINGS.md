@@ -4,6 +4,22 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — MCP agent docs must match send, lock, and cap code
+- Live `/api/mcp` blocks Python `urllib` default User-Agent with Cloudflare
+  403 `error code: 1010`. Default curl from the same check reached Hermes
+  (401 without a key). Docs still require a custom User-Agent.
+- `send_lead_email` has no client idempotency key. A second call on a sent
+  current row returns `Already sent`. `force` opens a new draft; it does
+  not skip verify. `uncertain` is never auto-retried.
+- MCP writes do not take the studio presence lock. `create_lead` /
+  `bulk_create_leads` take the import bulk lock. MCP `userId` is
+  `apikey_…`.
+- Board `daily_send_cap` is enforced only while `followupEnabled` is true.
+  `get_board_metrics.sentToday` sums workspace mailbox counts, so a board
+  with no pool reports 0.
+- Token mint is workspace-session scoped. `createWorkspaceApiKey` does not
+  check an owner role.
+
 ### 2027-01-01 — Phone board chrome belongs on the large-title row
 - A 56px bar above every large title wasted a row on 390×844. The title
   row now holds the view name, a compact board chip, and search.

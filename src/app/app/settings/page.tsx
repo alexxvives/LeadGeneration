@@ -246,6 +246,17 @@ export default async function SettingsPage() {
             </div>
             <span className="text-mist-500">→</span>
           </Link>
+          <Link
+            href="/docs/mcp"
+            className="flex items-center gap-4 border-t border-white/5 p-5 transition-colors hover:bg-white/[0.03]"
+          >
+            <HelpIcon className="h-5 w-5 shrink-0 text-mist-500" />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">MCP docs</p>
+              <p className="text-sm text-mist-500">Connect an agent, scopes, send rules, daily flow.</p>
+            </div>
+            <span className="text-mist-500">→</span>
+          </Link>
         </div>
       </section>
 

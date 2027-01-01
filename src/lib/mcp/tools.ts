@@ -829,7 +829,9 @@ const TOOLS: RegisteredTool[] = [
       stage: str("CRM stage: new | contacted | in_conversation | closed | not_interested"),
       status: str("Email workflow status"),
       has_email: bool("When true, only leads with at least one email"),
-      search: str("Case-insensitive search across company, email, phone, location"),
+      search: str(
+        "Ranked search across company, contact name, email, phone, and website. Accent-insensitive.",
+      ),
       min_opens: num("Minimum open count"),
       min_clicks: num("Minimum click count"),
       real_opens_only: bool("Only leads with at least one non-automatic open"),
@@ -993,7 +995,7 @@ const TOOLS: RegisteredTool[] = [
         email_thread_url: str("http(s) URL of the email thread"),
         last_email_at: str("YYYY-MM-DD of the last email"),
         last_email_summary: str("Short last-email summary"),
-        notes: str("Notes"),
+        notes: str("Notes. MCP stores them with an AI: prefix."),
       },
       ["board_id", "company"],
     ),
@@ -1188,7 +1190,7 @@ const TOOLS: RegisteredTool[] = [
         substage: str("in_conversation step, or sent | opened | clicked when stage is contacted"),
         conversation_step: str("Alias of substage"),
         status: str("Email workflow status"),
-        notes: str("Notes"),
+        notes: str("Notes. MCP stores them with an AI: prefix."),
         emails: strArr("Replace the email list"),
         primary_email: str("Move this address to the primary (first) slot"),
         phones: strArr("Replace phone list"),
@@ -1260,7 +1262,7 @@ const TOOLS: RegisteredTool[] = [
         substage: str("in_conversation step, or sent | opened | clicked when stage is contacted"),
         conversation_step: str("Alias of substage"),
         status: str("Email workflow status"),
-        notes: str("Notes to set on each lead"),
+        notes: str("Notes to set on each lead. MCP stores them with an AI: prefix."),
         company_type: str("Business category"),
         about_blurb: str("About"),
         contact_methods: strArr("Contact methods"),
@@ -1375,7 +1377,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "list_outreach_queue",
     description:
-      "List leads ready for outreach on a board. Filter all / email / phone. Does not send.",
+      "List leads ready for a first email on a board (crmStage new or status queued). Filter all / email / phone. Does not include due follow-ups — use list_due_followups. Does not send.",
     inputSchema: schema(
       {
         board_id: str("Board id"),
@@ -1825,7 +1827,7 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "get_board_metrics",
     description:
-      "Board pipeline funnel and daily stats: leads, email, drafted, sent, delivered, replied, bounced, deferred, complained, deliveryRate, opened, openRate, clicked, clickRate, CRM stages. deliveryRate is delivered divided by sent. openRate is unique opens divided by delivered when any delivery webhook exists, otherwise unique opens divided by sent (non-bounced). Same denominator for clickRate. trackingAvailable is false for Resend/SMTP — opened/openRate/clicked/clickRate are null (not tracked), never 0%.",
+      "Board pipeline funnel and daily stats: leads, email, drafted, sent, delivered, replied, bounced, deferred, complained, deliveryRate, opened, openRate, clicked, clickRate, CRM stages. deliveryRate is delivered divided by sent. openRate is unique opens divided by delivered when any delivery webhook exists, otherwise unique opens divided by sent (non-bounced). Same denominator for clickRate. trackingAvailable is false for Resend/SMTP — opened/openRate/clicked/clickRate are null (not tracked), never 0%. sentToday and dailyCap are workspace mailbox-pool totals, not the board daily_send_cap counter.",
     inputSchema: schema({ board_id: str("Board id") }, ["board_id"]),
     handler: async (args, { ctx, requireScope }) => {
       requireScope("metrics:read");
@@ -1899,14 +1901,16 @@ const TOOLS: RegisteredTool[] = [
   {
     name: "send_lead_email",
     description:
-      "Send one lead email through the Hermes send pipeline. Requires the opt-in email:send scope. Uses the saved draft unless subject/body are provided. Does not resend an already-sent row unless force is true.",
+      "Send one lead email through the Hermes send pipeline. Requires the opt-in email:send scope. Uses the saved draft unless subject/body are provided. Refuses a current sent row unless force is true (force opens a new draft; it does not skip verify). No client idempotency key. Uncertain sends are never auto-retried.",
     inputSchema: schema(
       {
         lead_id: str("Lead id"),
         subject: str("Optional subject; defaults to the saved draft"),
         body: str("Optional body; defaults to the saved draft"),
         to_email: str("Optional recipient; defaults to the lead primary email"),
-        force: bool("Resend only when Hermes rules allow a new draft after a prior send"),
+        force: bool(
+          "If the current outreach is sent, insert a new draft and send it. Does not skip verify, daily cap, or rate limit.",
+        ),
       },
       ["lead_id"],
     ),

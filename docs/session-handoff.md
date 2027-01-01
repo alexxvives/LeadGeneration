@@ -11,29 +11,21 @@ first, and update the top block at the end of any session that changes state.**
 
 ## ⏱️ Status — updated 2027-01-01 (UTC)
 
-**Feature:** Native phone studio, stacked on PR #16
-(`cursor/board-follow-ups-84ce`). Branch `cursor/mobile-redesign-8170`.
-PR #17. Do not merge until Alex reviews.
+**Feature:** MCP agent docs, stacked on PR #17
+(`cursor/mobile-redesign-8170`). Branch `cursor/mcp-agent-docs-e8ca`.
+Do not merge until Alex reviews. Do not push to master.
 
-- Below `lg`, the large-title row holds the view title, a compact board
-  chip, and the lead-search icon. There is no separate top bar. A bottom
-  tab bar holds Search, Leads, Pipeline, Outreach, and More.
-- Phone Leads is a native list: search field, filter sheet, swipe
-  Delete / Call / Email, Select mode, and a floating Add button.
-- The phone lead card uses a 24px company name, type and stage under it,
-  Contacts-style actions, grouped fields, and bottom sheets.
-- Phone Pipeline uses one scrolling stage row with an edge fade. Cards
-  are full-width rows. Long-press opens Move to stage.
-- Phone Outreach shows the queue as a list. A row opens a full-screen
-  composer with Skip and Send.
-- Dashboard hides open/click rows until tracking exists. Theme lives on
-  the More sheet.
-- Desktop sidebar, table, kanban, and drawer chrome are unchanged.
-- Brand colors stay ink / aurora / amber. Page titles have no subtitles.
-  Errors stay toasts.
+- Canonical agent guide: [`docs/mcp.md`](mcp.md) and public `/docs/mcp`.
+- Settings → MCP shows the endpoint, Bearer header, User-Agent, and a
+  docs link. `email:send` stays opt-in.
+- MCP `initialize` instructions carry the daily flow and `/docs/mcp`.
+- Docs record verified gaps: no send idempotency key, `force` is not a
+  verify skip, MCP ignores the studio presence lock, board
+  `daily_send_cap` is enforced only while follow-ups are on, and
+  `get_board_metrics.sentToday` is mailbox-pool math.
 
-**Previously in flight:** Maileroo tracking + Contacted substages (PR #15)
-and per-board follow-ups (PR #16). Neither is merged.
+**Previously in flight:** Native phone studio (PR #17), mail tracking
+(PR #15), and per-board follow-ups (PR #16). None of those are merged.
 
 ## How to update this file
 Rewrite the **Status** block at end of any session that changes state.

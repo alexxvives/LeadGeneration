@@ -5,6 +5,7 @@ const PRODUCT = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/pricing", label: "Pricing" },
   { href: "/deliverability", label: "Deliverability" },
+  { href: "/docs/mcp", label: "MCP" },
 ];
 
 const COMPANY = [

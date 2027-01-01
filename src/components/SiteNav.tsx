@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/ethics", label: "Ethics" },
   { href: "/deliverability", label: "Deliverability" },
+  { href: "/docs/mcp", label: "MCP" },
   { href: "/pricing", label: "Pricing" },
 ];
 

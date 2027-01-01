@@ -1,5 +1,6 @@
 import { authenticateMcpRequest, McpAuthError } from "./auth";
 import { originAllowed, withCors } from "./cors";
+import { MCP_AGENT_INSTRUCTIONS } from "./instructions";
 import { callMcpTool, listMcpTools } from "./tools";
 import {
   MCP_PROTOCOL_VERSIONS,
@@ -84,8 +85,7 @@ async function dispatchOne(
       protocolVersion: negotiateVersion(params.protocolVersion),
       capabilities: { tools: {} },
       serverInfo: MCP_SERVER_INFO,
-      instructions:
-        "Hermes workspace tools. Sending email requires a token with the explicit email:send scope.",
+      instructions: MCP_AGENT_INSTRUCTIONS,
     });
   }
 
