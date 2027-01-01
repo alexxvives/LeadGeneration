@@ -118,11 +118,13 @@ Search  →  Enrich  →  Draft  →  Send
     form, Instagram, WhatsApp, Organic. Cards show an hourglass when an
     open **Task** (`Task.status !== completed` or legacy undone journal task —
     **Waiting on us**). Mark a task or follow-up done from the lead drawer,
-    Tasks, or Calendar. Pipeline cards show business type and a country flag
-    to the right of the title, plus a small days-since-last-contact counter. That counter uses the latest of a
-    journal touch (note, call, send, or task — not a follow-up reminder),
-    outreach `sentAt`, `lastEmailAt`, and `conversationStepAt`. Empty values
-    are omitted. Bounce is silent (address stripped; no Bounced chip).
+    Tasks, or Calendar. The country flag sits inline, directly after the
+    card title. Under the title, a small business-type chip sits on the left
+    and a days-since-last-note counter sits on the right. The counter uses
+    the newest journal entry whose kind is `note`. Calls, sends, tasks, and
+    follow-up reminders do not count. If the lead has no note, the counter
+    falls back to the lead created date. Empty values are omitted. Bounce is
+    silent (address stripped; no Bounced chip).
     The studio search bar matches company, contact, email, phone, and
     website, ignores accents and case, and tolerates small typos. Ranked
     results open that lead (arrows + Enter). A new query clears the previous
@@ -297,9 +299,9 @@ Search  →  Enrich  →  Draft  →  Send
     fields. The drawer also edits country, source (Web / Becon / Outreach /
     Direct email), owner (Alex / Ona), tags, and the email-thread URL
     (opens in a new tab), last-email date, and last-email summary.
-    Pipeline cards show compact tags for those values plus days since last
-    contact and the next action (rose when the due date is overdue). Empty
-    tags are omitted. Closed leads also get a **Documents** drop zone (PDF / Office /
+    Pipeline cards show the country flag beside the title, a business-type
+    chip under the title, and days since the last note on the right of that
+    row. Empty values are omitted. Closed leads also get a **Documents** drop zone (PDF / Office /
     images, 4 MB — ADR 0038). Sales-stage chips scroll sideways on phone
     instead of wrapping. The header no longer repeats the CRM stage pill.
 

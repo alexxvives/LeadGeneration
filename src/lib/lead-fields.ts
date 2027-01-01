@@ -16,6 +16,7 @@ import { isContactMethod } from "@/lib/contact-methods";
 import {
   followUpIsDone,
   isUserFollowUp,
+  resolveFollowUpKind,
   todayIsoDate,
 } from "@/lib/follow-ups";
 import { latestConversationTouchDate } from "@/lib/conversation-steps";
@@ -354,6 +355,29 @@ export function countryFlagEmoji(iso: string | null | undefined): string | null 
   return String.fromCodePoint(
     ...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65),
   );
+}
+
+/**
+ * Days since the newest journal note. Calls, sends, tasks, and follow-up
+ * reminders do not count. With no note, fall back to the lead created date
+ * so the card still shows a counter.
+ */
+export function daysSinceLastNote(
+  lead: Pick<Lead, "followUps" | "createdAt">,
+  today = todayIsoDate(),
+): number | null {
+  let last: string | null = null;
+  for (const fu of lead.followUps ?? []) {
+    if (resolveFollowUpKind(fu) !== "note") continue;
+    const day = fu.date?.slice(0, 10);
+    if (!day || day > today) continue;
+    if (!last || day > last) last = day;
+  }
+  if (!last) last = lead.createdAt?.slice(0, 10) || null;
+  if (!last || last > today) return null;
+  const ms =
+    Date.parse(`${today}T12:00:00Z`) - Date.parse(`${last}T12:00:00Z`);
+  return Math.max(0, Math.round(ms / 86_400_000));
 }
 
 export function daysSinceLastContact(

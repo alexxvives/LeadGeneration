@@ -18,12 +18,12 @@ Agents also need the same duplicate check so they do not create copies.
   and the board scrolls sideways instead of squeezing. The In Conversation
   focus toggle stays. Conversation column headers use short labels
   (*Pre-demo*, *Post-demo*) so the two evaluating steps stay distinct.
-- Pipeline cards show business type and country flag to the right of the
-  title, plus a days-since-last-contact counter. The counter uses the latest
-  of a journal touch (note, call, send, or task), outreach `sentAt`,
-  `lastEmailAt`, and `conversationStepAt`. The card does not show source,
-  owner, next action, follow-up, task, or contact-method chips. MCP fields
-  from ADR 0048 are unchanged.
+- Pipeline cards put the country flag inline, directly after the title.
+  Under the title, a small business-type chip sits on the left and a
+  days-since-last-note counter sits on the right. The counter uses the newest
+  journal entry whose kind is `note`. With no note, it falls back to the lead
+  created date. The card does not show source, owner, next action, follow-up,
+  task, or contact-method chips. MCP fields from ADR 0048 are unchanged.
 - **Add lead** opens a draft form. The row is created only on Save. Cancel
   discards it. The duplicate warning runs on that form.
 - Opening the first-visit tour does not rewrite a deep link, so

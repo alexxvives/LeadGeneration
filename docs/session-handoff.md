@@ -16,8 +16,10 @@ PR stays open, not merged.
 
 - Column zoom is a header click (~25% wider). Headers stay readable; the board
   scrolls sideways. Conversation columns read Pre-demo / Post-demo.
-- Pipeline cards show business type, country flag, and a days-since-last-contact
-  counter (`daysSinceLastContact`: journal touch, send, last email, or step date).
+- Pipeline cards put the country flag inline after the title. Under the title,
+  the business-type chip is on the left and the days counter is on the right.
+  Days are days since the newest journal `note`; with no note, the counter
+  falls back to the lead created date.
 - Search dropdown is wider, wraps long names, and drops stale hits while a new
   query loads.
 - Leads table Type and Location columns no longer overlap.

@@ -31,7 +31,7 @@ import { VirtualColumnList } from "./virtual-list";
 import {
   countryFlagEmoji,
   countryIso,
-  daysSinceLastContact,
+  daysSinceLastNote,
 } from "@/lib/lead-fields";
 
 // ─── CRM Pipeline columns ────────────────────────────────────────────────────
@@ -996,7 +996,7 @@ function PipelineCardFace({
   const flag = countryFlagEmoji(countryIso(lead.country, lead.location));
   const country = countryIso(lead.country, lead.location);
   const type = lead.companyType?.trim() || null;
-  const days = daysSinceLastContact(lead);
+  const days = daysSinceLastNote(lead);
 
   return (
     <div
@@ -1035,48 +1035,54 @@ function PipelineCardFace({
               aria-hidden
             />
           ) : null}
-          <p className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-mist-100">
+          <p className="min-w-0 break-words text-sm font-medium leading-snug text-mist-100">
             {lead.company}
           </p>
+          {flag && country ? (
+            <span
+              className="shrink-0 text-sm leading-snug"
+              title={country}
+              aria-label={country}
+            >
+              {flag}
+            </span>
+          ) : null}
           {waitingOnUs ? (
             <WaitingIcon
               className="mt-0.5 h-3 w-3 shrink-0 text-amber-300"
               aria-label="Waiting on us"
             />
           ) : null}
-          {type || flag || days != null ? (
-            <span
-              className="ml-auto flex shrink-0 items-center gap-1 pt-0.5"
-              data-testid="pipeline-card-tags"
-            >
-              {type ? (
-                <span
-                  className="max-w-[6.5rem] truncate text-[10px] font-medium text-mist-400"
-                  title={`Business type: ${type}`}
-                >
-                  {type}
-                </span>
-              ) : null}
-              {flag && country ? (
-                <span className="text-sm leading-none" title={country} aria-label={country}>
-                  {flag}
-                </span>
-              ) : null}
-              {days != null ? (
-                <span
-                  className="tabular-nums text-[10px] font-medium text-mist-500"
-                  title={
-                    days === 0
-                      ? "Last contact today"
-                      : `${days} day${days === 1 ? "" : "s"} since last contact`
-                  }
-                >
-                  {days === 0 ? "0d" : `${days}d`}
-                </span>
-              ) : null}
-            </span>
-          ) : null}
         </div>
+        {type || days != null ? (
+          <div
+            className="mt-1.5 flex min-w-0 items-center gap-2"
+            data-testid="pipeline-card-tags"
+          >
+            {type ? (
+              <span
+                className="max-w-[70%] truncate rounded-full bg-ink-800/80 px-1.5 py-0.5 text-[10px] font-medium text-mist-300 ring-1 ring-ink-600/40"
+                title={`Business type: ${type}`}
+              >
+                {type}
+              </span>
+            ) : (
+              <span />
+            )}
+            {days != null ? (
+              <span
+                className="ml-auto shrink-0 tabular-nums text-[10px] font-medium text-mist-500"
+                title={
+                  days === 0
+                    ? "Last note today"
+                    : `${days} day${days === 1 ? "" : "s"} since last note`
+                }
+              >
+                {days === 0 ? "0d" : `${days}d`}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

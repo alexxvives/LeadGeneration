@@ -4,6 +4,13 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Pipeline card days are days since the last note
+- Alex asked for days since the last note, not last contact. The card counts
+  the newest journal entry with kind `note`. Calls, sends, tasks, and
+  follow-up reminders are ignored.
+- Demo leads often have only a follow-up reminder and no note. The counter
+  falls back to the lead created date so the card still shows a number.
+
 ### 2027-01-01 — Pipeline review: zoom, cards, search, add lead, deep link
 - Column zoom is a header click, about 25% wider. Expand/Restore buttons and
   shrinking sibling columns clipped headers such as “In Conversation”.
