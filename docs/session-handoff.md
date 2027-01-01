@@ -13,8 +13,9 @@ first, and update the top block at the end of any session that changes state.**
 
 **Feature:** Maileroo open/click tracking, per-lead signature UTMs, interest
 filters, and board deliverability.
-Branch `cursor/maileroo-open-tracking-84ce`. PR open; do not merge until Alex
-reviews.
+Branch `cursor/maileroo-open-tracking-84ce`. PR
+[#15](https://github.com/alexxvives/LeadGeneration/pull/15); do not merge until
+Alex reviews.
 
 - Maileroo sends pass `tracking` from per-board `openTrackingEnabled`
   (default on). Settings → Sending can turn it off.
