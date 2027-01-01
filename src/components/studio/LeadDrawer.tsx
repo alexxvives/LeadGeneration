@@ -48,6 +48,11 @@ import {
 import { ensureEmailSentHistory } from "@/lib/email-sent-history";
 import { normalizePitchHtml } from "@/lib/outreach/rich-text";
 import { PitchEditor } from "@/components/studio/PitchEditor";
+import { useToast } from "@/components/ui/Toaster";
+import {
+  isHermesConversationUrl,
+  leadConversationUrl,
+} from "@/lib/email-thread";
 import { Bone, LeadDrawerPendingSkeleton } from "@/components/studio/skeletons";
 import { LeadDocuments } from "@/components/studio/LeadDocuments";
 import { useDraftField } from "@/components/studio/use-draft-field";
@@ -328,7 +333,8 @@ export function LeadDrawer(props: DrawerProps) {
     false | "call" | "missed" | "email"
   >(promptNote);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
+  const { toast } = useToast();
+  const [threadOverrideOpen, setThreadOverrideOpen] = useState(false);
   const [treeOpen, setTreeOpen] = useState(false);
   const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const notesPaneRef = useRef<HTMLElement | null>(null);
@@ -339,6 +345,30 @@ export function LeadDrawer(props: DrawerProps) {
   const [editDate, setEditDate] = useState("");
   const [editText, setEditText] = useState("");
   const followUpsLeadIdRef = useRef(lead.id);
+  useEffect(() => {
+    const outreach = lead.outreach;
+    if (!outreach) return;
+    if (outreach.error) {
+      const text =
+        outreach.error === "invalid_email_removed"
+          ? "That address isn't a real email (needs name@example.com). We removed it from this lead."
+          : outreach.error.startsWith("verify_blocked:")
+            ? `Verifier isn't sure ${outreach.toEmail || "this address"} can receive mail (${outreach.error.slice("verify_blocked:".length)}). You can send anyway if you trust it.`
+            : outreach.status === "failed"
+              ? `Send failed: ${outreach.error}`
+              : outreach.status === "uncertain"
+                ? `Delivery uncertain: ${outreach.error}`
+                : outreach.error;
+      toast("err", text, 4500, `drawer-outreach-${outreach.id}`);
+    }
+    if (outreach.deliveryStatus === "bounced" && outreach.bounceReason) {
+      toast("err", `Bounce: ${outreach.bounceReason}`, 4500, `drawer-bounce-${outreach.id}`);
+    } else if (outreach.deliveryStatus === "deferred" && outreach.deferredReason) {
+      toast("err", `Deferred: ${outreach.deferredReason}`, 4500, `drawer-deferred-${outreach.id}`);
+    } else if (outreach.complainedAt) {
+      toast("err", "Complaint recorded", 4500, `drawer-complaint-${outreach.id}`);
+    }
+  }, [lead.id, lead.outreach, toast]);
   const healedEmailKeyRef = useRef<string | null>(null);
   const deletedNote = props.deletedNote ?? null;
 
@@ -524,6 +554,7 @@ export function LeadDrawer(props: DrawerProps) {
   onCloseRef.current = onClose;
 
   const flashCompanyRequired = () => {
+    toast("err", "Company name is required");
     setCompanyInvalid(true);
     setCompanyShaking(false);
     // Retrigger CSS animation on repeated submits.
@@ -957,11 +988,6 @@ export function LeadDrawer(props: DrawerProps) {
                       : "bg-transparent text-mist-100 placeholder:text-mist-500 focus:bg-ink-950/40 focus:underline focus:decoration-aurora-400/50"
                   } disabled:cursor-not-allowed disabled:opacity-70`}
                 />
-                {companyInvalid ? (
-                  <p className="mt-1 text-xs font-medium text-rose-300" role="alert">
-                    Company name is required
-                  </p>
-                ) : null}
                 {duplicateMatches.length > 0 ? (
                   <div
                     className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2"
@@ -1336,33 +1362,56 @@ export function LeadDrawer(props: DrawerProps) {
           </section>
           <section className="grid min-w-0 gap-2.5">
             <SectionLabel>Email thread</SectionLabel>
-            {lead.emailThreadUrl ? (
-              <a
-                href={lead.emailThreadUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="truncate text-sm text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
-              >
-                Open email thread
-              </a>
-            ) : null}
-            <EditableInfoRow
-              icon={<MailIcon className="h-4 w-4" />}
-              label="Thread URL"
-              defaultValue={lead.emailThreadUrl ?? ""}
-              fieldKey={`${lead.id}-thread-${lead.emailThreadUrl ?? ""}`}
-              placeholder="https://…"
-              onSave={(raw) => {
-                try {
-                  const next = parseHttpUrl(raw.trim() || null, "emailThreadUrl");
-                  if (next !== (lead.emailThreadUrl ?? null)) {
-                    void props.onUpdateCrm(lead.id, { emailThreadUrl: next });
-                  }
-                } catch {
-                  /* keep previous value if the URL is not http(s) */
+            {(() => {
+              const conversationHref =
+                lead.emailThreadUrl && !isHermesConversationUrl(lead.emailThreadUrl)
+                  ? lead.emailThreadUrl
+                  : leadConversationUrl(
+                      typeof window !== "undefined"
+                        ? window.location.origin
+                        : "http://localhost:3000",
+                      lead.id,
+                      lead.boardId,
+                    );
+              return (
+                <a
+                  href={conversationHref}
+                  className="truncate text-sm text-aurora-300 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aurora-400/70"
+                >
+                  Open conversation
+                </a>
+              );
+            })()}
+            <button
+              type="button"
+              className="self-start text-xs text-mist-500 underline-offset-2 hover:text-mist-300 hover:underline"
+              onClick={() => setThreadOverrideOpen((open) => !open)}
+            >
+              {threadOverrideOpen ? "Hide link override" : "Override link"}
+            </button>
+            {threadOverrideOpen ? (
+              <EditableInfoRow
+                icon={<MailIcon className="h-4 w-4" />}
+                label="Thread URL"
+                defaultValue={
+                  lead.emailThreadUrl && !isHermesConversationUrl(lead.emailThreadUrl)
+                    ? lead.emailThreadUrl
+                    : ""
                 }
-              }}
-            />
+                fieldKey={`${lead.id}-thread-${lead.emailThreadUrl ?? ""}`}
+                placeholder="https://…"
+                onSave={(raw) => {
+                  try {
+                    const next = parseHttpUrl(raw.trim() || null, "emailThreadUrl");
+                    if (next !== (lead.emailThreadUrl ?? null)) {
+                      void props.onUpdateCrm(lead.id, { emailThreadUrl: next });
+                    }
+                  } catch {
+                    toast("err", "Thread URL must be an http(s) link.");
+                  }
+                }}
+              />
+            ) : null}
             <label className="grid min-w-0 gap-1">
               <span className="text-[11px] text-mist-500">Last email date</span>
               <DatePicker
@@ -1764,34 +1813,44 @@ export function LeadDrawer(props: DrawerProps) {
                         }
                       } else if (next && next !== toEmail.trim()) {
                         setToEmail(next);
+                      } else if (toEmail.trim() && !next) {
+                        toast(
+                          "err",
+                          "Not a real address (needs name@example.com). It will be removed.",
+                        );
                       }
                     }}
                     disabled={sent}
                     placeholder="name@company.com"
-                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60"
+                    aria-invalid={
+                      toEmail.trim() && !parseRecipientEmail(toEmail)
+                        ? true
+                        : undefined
+                    }
+                    className={`w-full rounded-lg border bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60 ${
+                      toEmail.trim() && !parseRecipientEmail(toEmail)
+                        ? "border-rose-400/70"
+                        : "border-white/10"
+                    }`}
                   />
-                  {toEmail.trim() && !parseRecipientEmail(toEmail) ? (
-                    <p className="mt-1 text-[11px] text-rose-300">
-                      Not a real address (needs name@example.com). It will be
-                      removed.
-                    </p>
-                  ) : null}
                 </FieldMini>
                 <FieldMini label="Subject">
                   <input
                     value={subject}
                     onChange={(e) => {
                       setSubject(e.target.value);
-                      setSendError(null);
+                    }}
+                    onBlur={() => {
+                      if (!sent && subjectIssue) toast("err", subjectIssue);
                     }}
                     disabled={sent}
-                    className="w-full rounded-lg border border-white/10 bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60"
+                    aria-invalid={!sent && subjectIssue ? true : undefined}
+                    className={`w-full rounded-lg border bg-ink-900/60 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 focus:border-aurora-400/60 disabled:opacity-60 ${
+                      !sent && subjectIssue
+                        ? "border-rose-400/70"
+                        : "border-white/10"
+                    }`}
                   />
-                  {!sent && (subjectIssue || sendError) ? (
-                    <span className="mt-1 block text-[11px] text-rose-300" role="alert">
-                      {sendError ?? subjectIssue}
-                    </span>
-                  ) : null}
                 </FieldMini>
                 <FieldMini label="Body">
                   {sent ? (
@@ -1888,39 +1947,10 @@ export function LeadDrawer(props: DrawerProps) {
                       ) : (
                         <p>Opens not tracked</p>
                       )}
-                      {outreach.deliveryStatus === "bounced" &&
-                      outreach.bounceReason ? (
-                        <p className="mt-2 text-rose-300">
-                          Bounce: {outreach.bounceReason}
-                        </p>
-                      ) : null}
-                      {outreach.deliveryStatus === "deferred" &&
-                      outreach.deferredReason ? (
-                        <p className="mt-2 text-amber-200">
-                          Deferred: {outreach.deferredReason}
-                        </p>
-                      ) : null}
-                      {outreach.complainedAt ? (
-                        <p className="mt-2 text-amber-200">Complaint recorded</p>
-                      ) : null}
                     </div>
                   </div>
                 ) : null}
 
-                {outreach.error && (
-                  <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-                    {outreach.status === "failed"
-                      ? "Send failed: "
-                      : outreach.status === "uncertain"
-                        ? "Delivery uncertain: "
-                        : ""}
-                    {outreach.error === "invalid_email_removed"
-                      ? "That address isn't a real email (needs name@example.com). We removed it from this lead."
-                      : outreach.error.startsWith("verify_blocked:")
-                        ? `Verifier isn't sure ${toEmail || "this address"} can receive mail (${outreach.error.slice("verify_blocked:".length)}). Soft checks false-positive often — you can send anyway if you trust it.`
-                        : outreach.error}
-                  </p>
-                )}
 
                 {!sent && registerOnly ? (
                   <p className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-mist-400">
@@ -1955,13 +1985,17 @@ export function LeadDrawer(props: DrawerProps) {
                           void (async () => {
                             if (busy === "send") return;
                             if (subjectIssue) {
-                              setSendError(subjectIssue);
+                              toast("err", subjectIssue);
                               return;
                             }
                             try {
                               await persistIfDirty();
                             } catch (e) {
-                              setSendError((e as Error).message || "Could not save the draft. Try again.");
+                              toast(
+                                "err",
+                                (e as Error).message ||
+                                  "Could not save the draft. Try again.",
+                              );
                               return;
                             }
                             // Close immediately — progress lives on the studio toast.
@@ -2045,6 +2079,7 @@ function EmailsEditor({
   const [rows, setRows] = useState(emails);
   const [adding, setAdding] = useState("");
   const [warning, setWarning] = useState<string | null>(null);
+  const { toast } = useToast();
 
   const commit = (nextRows: string[], extra = "") => {
     const typed = [...nextRows, extra].flatMap(parseList);
@@ -2052,11 +2087,11 @@ function EmailsEditor({
     const rejected = typed.filter((t) => !parseRecipientEmail(t));
     setRows(next);
     setAdding("");
-    setWarning(
-      rejected.length
-        ? `Not saved — not a valid email: ${rejected.join(", ")}`
-        : null,
-    );
+    const nextWarning = rejected.length
+      ? `Not saved — not a valid email: ${rejected.join(", ")}`
+      : null;
+    setWarning(nextWarning);
+    if (nextWarning) toast("err", nextWarning);
     if (next.join("\0") !== emails.join("\0")) onSave(next);
     return next;
   };
@@ -2158,11 +2193,7 @@ function EmailsEditor({
           )}
         </div>
       </div>
-      {warning ? (
-        <p role="alert" className="pl-7 text-xs text-rose-300">
-          {warning}
-        </p>
-      ) : rows.length > 1 ? (
+      {rows.length > 1 ? (
         <p className="pl-7 text-[11px] text-mist-500">
           Outreach is sent to the primary email only.
         </p>
@@ -2188,6 +2219,10 @@ function EditableInfoRow({
   disabled?: boolean;
 }) {
   const draft = useDraftField(defaultValue, onSave, disabled);
+  const { toast } = useToast();
+  useEffect(() => {
+    if (draft.warning) toast("err", draft.warning);
+  }, [draft.warning, toast]);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-3 text-sm text-mist-100">
@@ -2215,11 +2250,6 @@ function EditableInfoRow({
             />
           </div>
       </div>
-      {draft.warning ? (
-        <p role="alert" className="pl-7 text-xs text-rose-300">
-          {draft.warning}
-        </p>
-      ) : null}
     </div>
   );
 }

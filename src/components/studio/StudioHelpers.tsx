@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useToast } from "@/components/ui/Toaster";
 import Link from "next/link";
 import { Spinner } from "@/components/ui";
 import { SparkIcon } from "@/components/icons";
@@ -61,7 +62,7 @@ export function EmptyState({
   );
 }
 
-/** Page-level load failure. Inline field errors stay as text. */
+/** Page-level load failure. The message is also toasted by the caller when needed. */
 export function ErrorBanner({
   children,
   onRetry,
@@ -162,6 +163,10 @@ export function LoadError({
   onRetry: () => void;
   what?: string;
 }) {
+  const { toast } = useToast();
+  useEffect(() => {
+    if (message) toast("err", message);
+  }, [message, toast]);
   return (
     <div
       role="alert"
@@ -170,9 +175,6 @@ export function LoadError({
       <h2 className="font-display text-lg font-semibold text-mist-100">
         Couldn&apos;t load {what}
       </h2>
-      {message ? (
-        <p className="mx-auto mt-2 max-w-md text-sm text-mist-300">{message}</p>
-      ) : null}
       <button
         type="button"
         onClick={onRetry}

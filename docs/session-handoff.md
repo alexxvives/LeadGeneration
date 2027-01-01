@@ -35,8 +35,14 @@ Alex reviews.
   `MAILEROO_WEBHOOK_SECRET` is unset. Alex must set it and configure the
   Maileroo dashboard — [`docs/maileroo-open-tracking.md`](maileroo-open-tracking.md).
   Same doc covers Google Postmaster TXT verification for `itsrelify.com`.
-- Send / `email:send` unchanged. No live lead or send rows were rewritten.
-  No unsubscribe line. No reply classification or automatic follow-ups.
+- Send / `email:send` unchanged. No unsubscribe line. No reply classification
+  or automatic follow-ups.
+- Validation and delivery errors on Outreach, Leads, the lead drawer,
+  Dashboard, and Settings → Sending toast instead of inline text.
+- Email thread fields fill from sends and webhooks. **Open conversation**
+  deep-links to `/app?view=conversations&lead=…`. Backfill is idempotent and
+  runs on the first request after deploy — [`docs/email-thread.md`](email-thread.md).
+  It has not been run against production.
 
 **Previously shipped:** Pipeline zoom, duplicate warnings, ranked search, and
 mobile drag (PR #14, master `045a856`). MCP lead fields + pipeline tags (PR #13).

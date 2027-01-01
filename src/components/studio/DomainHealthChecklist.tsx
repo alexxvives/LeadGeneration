@@ -107,12 +107,10 @@ export function DomainHealthPanel({ compact = false }: { compact?: boolean }) {
   const { toast } = useToast();
   const [health, setHealth] = useState<DomainHealthResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   const poll = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const res = await fetch("/api/providers/resend/domain-health", {
         method: "POST",
@@ -121,16 +119,17 @@ export function DomainHealthPanel({ compact = false }: { compact?: boolean }) {
       });
       const data = (await res.json()) as DomainHealthResult & { error?: string };
       if (!res.ok) {
-        setError(data.error ?? "Could not check domain health");
+        const message = data.error ?? "Could not check domain health";
+        toast("err", message);
         return;
       }
       setHealth(data);
     } catch {
-      setError("Network error");
+      toast("err", "Network error");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void poll();
@@ -193,7 +192,6 @@ export function DomainHealthPanel({ compact = false }: { compact?: boolean }) {
             </span>
           ) : null}
         </div>
-        {error ? <p className="mt-1 text-[11px] text-rose-300">{error}</p> : null}
       </div>
     );
   }
@@ -225,9 +223,6 @@ export function DomainHealthPanel({ compact = false }: { compact?: boolean }) {
         ) : null}
       </div>
 
-      {error && (
-        <p className="border-b border-white/5 px-4 py-3 text-sm text-rose-300">{error}</p>
-      )}
 
           {health && health.records.length > 0 ? (
         <div className="divide-y divide-white/5">

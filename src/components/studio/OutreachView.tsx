@@ -32,6 +32,7 @@ import {
   type InterestFilter,
 } from "@/lib/outreach/interest";
 import { Modal } from "@/components/ui/Modal";
+import { useToast } from "@/components/ui/Toaster";
 
 type OutreachBucket = "review" | "ready" | "contacted";
 /** Send-list contact-channel filter. */
@@ -1238,6 +1239,7 @@ function EmailComposer({
   onCloseShortcuts: () => void;
 }) {
   const outreach = lead.outreach!;
+  const { toast } = useToast();
   const initialTo = outreach.toEmail ?? lead.emails[0] ?? "";
   const [toEmail, setToEmail] = useState(initialTo);
   const [subject, setSubject] = useState(outreach.subject ?? "");
@@ -1248,7 +1250,6 @@ function EmailComposer({
     toEmail: initialTo,
   });
   const [saving, setSaving] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
   const dirty =
     subject !== saved.subject || body !== saved.body || toEmail !== saved.toEmail;
   const addressOk = Boolean(parseRecipientEmail(toEmail));
@@ -1276,72 +1277,83 @@ function EmailComposer({
 
   const send = async () => {
     if (busy) return;
-    setSendError(null);
     if (!addressOk) {
-      setSendError("Needs a real address (name@example.com).");
+      toast("err", "Needs a real address (name@example.com).");
       return;
     }
     if (subjectIssue) {
-      setSendError(subjectIssue);
+      toast("err", subjectIssue);
       return;
     }
     if (langIssue) {
-      setSendError(langIssue);
+      toast("err", langIssue);
       return;
     }
     try {
       await persist();
     } catch (e) {
-      setSendError((e as Error).message || "Could not save the draft. Try again.");
+      toast("err", (e as Error).message || "Could not save the draft. Try again.");
       return;
     }
     const ok = await onSend(outreach.id);
     if (!ok) {
-      setSendError((current) => current ?? "Send did not go through. See the message above, or try again.");
+      toast("err", "Send did not go through. Try again.");
     }
     onAdvance(ok, lead.id);
   };
+
+  useEffect(() => {
+    const message =
+      (outreach.status === "failed" ||
+        outreach.status === "uncertain" ||
+        outreach.status === "sending") &&
+      outreach.error
+        ? outreach.error
+        : null;
+    if (message) toast("err", message, 4500, `outreach-error-${outreach.id}`);
+  }, [outreach.error, outreach.id, outreach.status, toast]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 space-y-3 p-4 pb-3 sm:p-5 sm:pb-3">
         <p className="kicker hidden sm:block">Draft</p>
-        <label className="flex min-w-0 items-center gap-2 rounded-lg border border-stroke bg-ink-900/60 px-3 py-1.5 focus-within:border-aurora-400/60 focus-within:ring-2 focus-within:ring-aurora-400/70">
+        <label className={`flex min-w-0 items-center gap-2 rounded-lg border bg-ink-900/60 px-3 py-1.5 focus-within:border-aurora-400/60 focus-within:ring-2 focus-within:ring-aurora-400/70 ${
+          toEmail.trim() && !addressOk ? "border-rose-400/70" : "border-stroke"
+        }`}>
           <span className="shrink-0 text-xs font-medium text-mist-500">To</span>
           <input
             value={toEmail}
             onChange={(e) => {
               setToEmail(e.target.value);
-              setSendError(null);
             }}
             onBlur={() => {
               const next = parseRecipientEmail(toEmail);
               if (next && next !== toEmail.trim()) setToEmail(next);
+              else if (toEmail.trim() && !next) {
+                toast("err", "Needs a real address (name@example.com).");
+              }
             }}
             placeholder="name@company.com"
+            aria-invalid={toEmail.trim() && !addressOk ? true : undefined}
             className="min-h-9 min-w-0 flex-1 bg-transparent text-sm text-mist-100 outline-none placeholder:text-mist-500 disabled:opacity-60"
           />
         </label>
-        {toEmail.trim() && !addressOk ? (
-          <span className="block text-[11px] text-rose-300">
-            Needs a real address (name@example.com).
-          </span>
-        ) : null}
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium text-mist-100">Subject</span>
           <input
             value={subject}
             onChange={(e) => {
               setSubject(e.target.value);
-              setSendError(null);
             }}
-            className="w-full rounded-lg border border-stroke bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60"
+            onBlur={() => {
+              if (subjectIssue) toast("err", subjectIssue);
+              else if (langIssue) toast("err", langIssue);
+            }}
+            aria-invalid={subjectIssue || langIssue ? true : undefined}
+            className={`w-full rounded-lg border bg-ink-900/60 px-3 py-2 text-sm text-mist-100 outline-none focus:border-aurora-400/60 focus-visible:ring-2 focus-visible:ring-aurora-400/70 disabled:opacity-60 ${
+              subjectIssue || langIssue ? "border-rose-400/70" : "border-stroke"
+            }`}
           />
-          {subjectIssue ? (
-            <span className="mt-1 block text-[11px] text-rose-300">{subjectIssue}</span>
-          ) : langIssue ? (
-            <span className="mt-1 block text-[11px] text-rose-300">{langIssue}</span>
-          ) : null}
         </label>
       </div>
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-5" data-outreach-editor>
@@ -1352,14 +1364,6 @@ function EmailComposer({
           placeholder="Email body…"
           fill
         />
-        {(outreach.status === "failed" || outreach.status === "uncertain") &&
-        outreach.error ? (
-          <p className="mt-2 shrink-0 text-xs text-rose-300/90">{outreach.error}</p>
-        ) : sendError ? (
-          <p className="mt-2 shrink-0 text-xs text-rose-300/90" role="alert">{sendError}</p>
-        ) : outreach.status === "sending" && outreach.error ? (
-          <p className="mt-2 shrink-0 text-xs text-rose-300/90" role="alert">{outreach.error}</p>
-        ) : null}
       </div>
       <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-stroke px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2 justify-self-start">

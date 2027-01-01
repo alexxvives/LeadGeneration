@@ -8,11 +8,11 @@ export async function defaultMcpRuntime(): Promise<McpRuntime> {
     lookupDb: getDb(binding),
     dbForWorkspace: (workspaceId) => getDb(binding, workspaceId),
     metered: Boolean(binding),
-    ensureSchema: binding
-      ? async () => {
-          const { ensureWave3Schema } = await import("@/lib/db/ensure-schema");
-          await ensureWave3Schema(binding);
-        }
-      : undefined,
+    ensureSchema: async () => {
+      if (binding) {
+        const { ensureWave3Schema } = await import("@/lib/db/ensure-schema");
+        await ensureWave3Schema(binding);
+      }
+    },
   };
 }

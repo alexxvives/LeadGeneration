@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, LOCAL_WORKSPACE_ID } from "@/lib/db";
 import { getD1Binding } from "@/lib/cf";
 import {
+  applyMailerooOutreachEvent,
   markOutreachComplaint,
   setOutreachDeliveryStatus,
   type Ctx,
@@ -72,8 +73,10 @@ async function handleResendEvent(
   },
 ): Promise<NextResponse> {
   const type = body.type ?? "";
-  const delivery = mapEvent(type);
-  if (!delivery) {
+  const engagement =
+    type === "email.opened" ? "open" : type === "email.clicked" ? "click" : null;
+  const delivery = engagement ? null : mapEvent(type);
+  if (!delivery && !engagement) {
     return NextResponse.json({ ok: true, ignored: type });
   }
 
@@ -148,9 +151,23 @@ async function handleResendEvent(
     };
     const existing = await ctx.db.getOutreach(tagOutreach);
     if (existing) {
-      if (delivery === "complained") {
+      if (engagement) {
+        const eventId =
+          headers.get("svix-id")?.trim() ||
+          `${tagOutreach}:${type}:${existing.updatedAt}`;
+        await applyMailerooOutreachEvent(
+          ctx,
+          tagOutreach,
+          { kind: engagement },
+          {
+            eventId,
+            eventType: type,
+            at: new Date().toISOString(),
+          },
+        );
+      } else if (delivery === "complained") {
         await markOutreachComplaint(ctx, tagOutreach);
-      } else {
+      } else if (delivery) {
         await setOutreachDeliveryStatus(ctx, tagOutreach, delivery);
       }
       return NextResponse.json({
@@ -158,7 +175,7 @@ async function handleResendEvent(
         matched: 1,
         via: "tags",
         outreachId: tagOutreach,
-        delivery,
+        delivery: engagement ?? delivery,
       });
     }
   }

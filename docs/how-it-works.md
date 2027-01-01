@@ -324,7 +324,8 @@ Search  →  Enrich  →  Draft  →  Send
   the `Authorization: Bearer <your-api-key>` header. MCP can list boards,
   edit every studio lead field (stage, substage, About, contact methods,
   tags, next action, country, source, owner, email-thread URL / last email),
-  save drafts, and run the email finder. `get_lead_schema` lists allowed
+  save drafts, and run the email finder. Hermes fills the email-thread
+  fields from sends and webhooks; an MCP value wins until the next email event. `get_lead_schema` lists allowed
   values. `find_duplicate_leads` is read-only. `create_lead`,
   `bulk_create_leads`, and `update_lead` return `duplicateWarnings`.
   Sending one lead or a

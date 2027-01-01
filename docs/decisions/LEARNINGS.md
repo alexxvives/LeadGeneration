@@ -4,6 +4,11 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Demo `.example.com` addresses fail send hygiene
+- `parseRecipientEmail` rejects `example.com` via `JUNK_EMAIL_HINTS`. Seeded
+  demo leads can show the real-address error even when the address looks
+  well formed. That check is intentional for live sends.
+
 ### 2027-01-01 — Pipeline card days are days since the last reply
 - The rose clock on the card’s top right was the unresponsive marker: no
   note, call, send, or task in 14 days. It is removed from pipeline cards.

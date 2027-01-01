@@ -2220,6 +2220,7 @@ export function Studio() {
         id: selectedId,
         at: lead.notesLastSeenAt ?? null,
       });
+      return;
     }
     if (noteSeenMarked.current === selectedId) return;
     noteSeenMarked.current = selectedId;
@@ -2239,6 +2240,20 @@ export function Studio() {
       noteSeenMarked.current = null;
     });
   }, [selectedId, board?.leads, noteSeenBaseline?.id]);
+
+  const leadParam = searchParams.get("lead");
+  const openedLeadParamRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!leadParam || !board) return;
+    if (openedLeadParamRef.current === leadParam) return;
+    if (!board.leads.some((lead) => lead.id === leadParam)) return;
+    openedLeadParamRef.current = leadParam;
+    setDrawerPromptNote(false);
+    setDrawerMode("info");
+    setSelectedId(leadParam);
+    void ensureLeadDetail(leadParam);
+  }, [leadParam, board, ensureLeadDetail]);
+
   const onAddLead = () => {
     // Draft only. The lead is created when the form is saved.
     if (!board) return;

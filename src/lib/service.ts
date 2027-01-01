@@ -45,6 +45,10 @@ import {
 import { computeDeliverabilityStats } from "@/lib/outreach/deliverability";
 import { classifyOpen } from "@/lib/email/open-heuristic";
 import {
+  emailThreadPatchForEvent,
+  type EmailThreadEventKind,
+} from "@/lib/email-thread";
+import {
   boardCampaignSlug,
   normalizeWebsiteUrl,
 } from "@/lib/outreach/signature-utm";
@@ -2476,14 +2480,24 @@ async function sendClaimedOutreach(
         ctx.userName?.trim() ||
         ctx.userEmail?.trim() ||
         null;
+      const sentAtIso = nowIso();
       Object.assign(
         crmPatch,
         crmFieldsAfterEmailSent(lead, {
           toEmail,
           subject: outreach.subject,
-          sentAtIso: nowIso(),
+          sentAtIso,
           actorName: actor,
         }),
+      );
+      Object.assign(
+        crmPatch,
+        emailThreadPatchForEvent(lead, {
+          kind: "sent",
+          at: sentAtIso,
+          detail: outreach.subject,
+          appUrl: env.appUrl(),
+        }) ?? {},
       );
       if (attr) Object.assign(crmPatch, attr);
     }
@@ -2872,7 +2886,52 @@ export async function setOutreachDeliveryStatus(
     await cancelFollowUpSequence(ctx, outreach.leadId);
   }
 
+  const threadKind = emailThreadKindFromDelivery(deliveryStatus);
+  if (threadKind && outreach) {
+    await applyLeadEmailThreadEvent(ctx, outreach.leadId, {
+      kind: threadKind,
+      at,
+      detail:
+        threadKind === "bounced"
+          ? reason
+          : threadKind === "replied"
+            ? outreach.subject
+            : threadKind === "deferred"
+              ? reason
+              : null,
+    });
+  }
+
   return outreach;
+}
+
+function emailThreadKindFromDelivery(
+  status: DeliveryStatus,
+): EmailThreadEventKind | null {
+  if (status === "replied") return "replied";
+  if (status === "bounced") return "bounced";
+  if (status === "delivered") return "delivered";
+  if (status === "deferred") return "deferred";
+  if (status === "sent") return "sent";
+  return null;
+}
+
+async function applyLeadEmailThreadEvent(
+  ctx: Ctx,
+  leadId: string,
+  event: {
+    kind: EmailThreadEventKind;
+    at: string;
+    detail?: string | null;
+  },
+): Promise<void> {
+  const lead = await ctx.db.getLead(leadId);
+  if (!lead) return;
+  const patch = emailThreadPatchForEvent(lead, {
+    ...event,
+    appUrl: env.appUrl(),
+  });
+  if (patch) await ctx.db.updateLead(leadId, patch);
 }
 
 async function boardOpenTrackingEnabled(
@@ -2974,6 +3033,12 @@ export async function applyMailerooOutreachEvent(
       complainedAt: existing.complainedAt ?? opts.at,
       updatedAt: opts.at,
     });
+    if (outreach) {
+      await applyLeadEmailThreadEvent(ctx, outreach.leadId, {
+        kind: "complained",
+        at: opts.at,
+      });
+    }
     return { outreach, duplicate: false };
   }
 
@@ -3022,6 +3087,12 @@ export async function applyMailerooOutreachEvent(
     if (!existing.deliveredAt) patch.deliveredAt = at;
   }
   const outreach = await ctx.db.updateOutreach(outreachId, patch);
+  if (outreach) {
+    await applyLeadEmailThreadEvent(ctx, outreach.leadId, {
+      kind: mapped.kind === "click" ? "clicked" : "opened",
+      at,
+    });
+  }
   return { outreach, duplicate: false };
 }
 
@@ -3034,10 +3105,17 @@ export async function markOutreachComplaint(
   const existing = await ctx.db.getOutreach(outreachId);
   if (!existing) return null;
   const when = at ?? nowIso();
-  return ctx.db.updateOutreach(outreachId, {
+  const updated = await ctx.db.updateOutreach(outreachId, {
     complainedAt: existing.complainedAt ?? when,
     updatedAt: when,
   });
+  if (updated) {
+    await applyLeadEmailThreadEvent(ctx, updated.leadId, {
+      kind: "complained",
+      at: when,
+    });
+  }
+  return updated;
 }
 
 function resolveSendIdentity(ws: Workspace, profileId?: string | null) {

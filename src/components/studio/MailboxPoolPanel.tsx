@@ -76,7 +76,6 @@ export function MailboxPoolPanel({
   const [mailboxes, setMailboxes] = useState<PublicMailbox[]>([]);
   const [capacity, setCapacity] = useState<Capacity | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [editor, setEditor] = useState<"new" | string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [saving, setSaving] = useState(false);
@@ -91,7 +90,6 @@ export function MailboxPoolPanel({
       return;
     }
     setLoading(true);
-    setError(null);
     try {
       const res = await fetch(
         `/api/mailboxes?profileId=${encodeURIComponent(profileId)}`,
@@ -104,14 +102,12 @@ export function MailboxPoolPanel({
       };
       if (!res.ok) {
         const message = data.error ?? "Could not load mailboxes";
-        setError(message);
         toast("err", message);
         return;
       }
       setMailboxes(data.mailboxes ?? []);
       setCapacity(data.capacity ?? null);
     } catch {
-      setError("Network error");
       toast("err", "Network error");
     } finally {
       setLoading(false);
@@ -127,13 +123,11 @@ export function MailboxPoolPanel({
   const openNew = () => {
     setDraft(emptyDraft());
     setEditor("new");
-    setError(null);
   };
 
   const addResend = async () => {
     if (!profileId || !canEdit) return;
     setSaving(true);
-    setError(null);
     try {
       const res = await fetch("/api/mailboxes", {
         method: "POST",
@@ -147,14 +141,12 @@ export function MailboxPoolPanel({
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         const message = data.error ?? "Could not add Resend to the pool";
-        setError(message);
         toast("err", message);
         return;
       }
       toast("ok", "Resend added to the mailbox pool.");
       await load();
     } catch {
-      setError("Network error");
       toast("err", "Network error");
     } finally {
       setSaving(false);
@@ -164,7 +156,6 @@ export function MailboxPoolPanel({
   const openEdit = (m: PublicMailbox) => {
     setDraft(draftFrom(m));
     setEditor(m.id);
-    setError(null);
   };
 
   const payloadFromDraft = (requirePass: boolean) => {
@@ -200,7 +191,6 @@ export function MailboxPoolPanel({
   const save = async () => {
     if (!profileId || !canEdit) return;
     setSaving(true);
-    setError(null);
     try {
       const body = payloadFromDraft(editor === "new");
       const url = editor === "new" ? "/api/mailboxes" : `/api/mailboxes/${editor}`;
@@ -212,7 +202,6 @@ export function MailboxPoolPanel({
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         const message = data.error ?? "Could not save mailbox";
-        setError(message);
         toast("err", message);
         return;
       }
@@ -221,7 +210,7 @@ export function MailboxPoolPanel({
       await load();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not save mailbox";
-      setError(message);
+      toast("err", message);
     } finally {
       setSaving(false);
     }
@@ -229,12 +218,10 @@ export function MailboxPoolPanel({
 
   const unpause = async (id: string) => {
     if (!canEdit) return;
-    setError(null);
     const res = await fetch(`/api/mailboxes/${id}`, { method: "POST" });
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
       const message = data.error ?? "Could not unpause mailbox";
-      setError(message);
       toast("err", message);
       return;
     }
@@ -244,7 +231,6 @@ export function MailboxPoolPanel({
 
   const patchEnabled = async (m: PublicMailbox, enabled: boolean) => {
     if (!canEdit) return;
-    setError(null);
     const res = await fetch(`/api/mailboxes/${m.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -253,7 +239,6 @@ export function MailboxPoolPanel({
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
       const message = data.error ?? "Could not update mailbox";
-      setError(message);
       toast("err", message);
       return;
     }
@@ -263,12 +248,10 @@ export function MailboxPoolPanel({
 
   const remove = async (id: string) => {
     if (!canEdit) return;
-    setError(null);
     const res = await fetch(`/api/mailboxes/${id}`, { method: "DELETE" });
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
       const message = data.error ?? "Could not delete mailbox";
-      setError(message);
       toast("err", message);
       return;
     }
@@ -533,7 +516,6 @@ export function MailboxPoolPanel({
         </div>
       )}
 
-      {error ? <p className="mt-3 text-sm text-rose-300">{error}</p> : null}
     </div>
   );
 }

@@ -536,7 +536,11 @@ export interface Lead {
   leadSource: "web" | "becon" | "outreach" | "direct_email" | null;
   /** Pipeline owner: Alex or Ona. */
   ownerName: "Alex" | "Ona" | null;
-  /** Hostinger (or other) webmail URL for the email thread. */
+  /**
+   * Conversation link. Hermes fills its own lead conversation URL after a
+   * send. A custom http(s) URL set in the drawer or MCP stays until the next
+   * real email event.
+   */
   emailThreadUrl: string | null;
   /** Last email on the thread, YYYY-MM-DD. */
   lastEmailAt: string | null;

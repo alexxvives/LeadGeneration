@@ -638,7 +638,6 @@ export function SenderProfileForm() {
                 <span className="text-mist-300">{providerLabel(genProvider)}</span>
               </p>
             )}
-            {genError && <p className="mt-1.5 text-xs text-rose-300">{genError}</p>}
           </div>
 
           <div className="block">

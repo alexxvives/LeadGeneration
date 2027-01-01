@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { CRM_STAGE_DOT } from "@/components/ui";
 import { DashboardSkeleton, DeferredSkeleton } from "./skeletons";
+import { useToast } from "@/components/ui/Toaster";
 
 const STAGE_LABELS: Record<CrmStage, string> = {
   new: "New",
@@ -86,6 +87,7 @@ export function DashboardView({
   );
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -99,7 +101,11 @@ export function DashboardView({
         if (!cancelled) setData(d);
       })
       .catch((e) => {
-        if (!cancelled) setErr(e instanceof Error ? e.message : "Failed to load");
+        if (!cancelled) {
+          const message = e instanceof Error ? e.message : "Failed to load";
+          setErr(message);
+          toast("err", message);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -107,7 +113,7 @@ export function DashboardView({
     return () => {
       cancelled = true;
     };
-  }, [filter]);
+  }, [filter, toast]);
 
   const boardOptions = boardsProp ?? data?.boards ?? [];
 
@@ -115,7 +121,6 @@ export function DashboardView({
     <DeferredSkeleton loading={loading || !data} skeleton={<DashboardSkeleton />}>
       {err ? (
         <div className="py-12 text-center">
-          <p className="text-sm text-rose-300">{err}</p>
           <button
             type="button"
             className="mt-3 text-sm text-aurora-300 underline-offset-2 hover:underline"
@@ -126,9 +131,11 @@ export function DashboardView({
               void api
                 .dashboard(filter === "all" ? null : filter)
                 .then(setData)
-                .catch((e) =>
-                  setErr(e instanceof Error ? e.message : "Failed to load"),
-                )
+                .catch((e) => {
+                  const message = e instanceof Error ? e.message : "Failed to load";
+                  setErr(message);
+                  toast("err", message);
+                })
                 .finally(() => setLoading(false));
             }}
           >
