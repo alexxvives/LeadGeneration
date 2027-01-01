@@ -15,19 +15,19 @@ first, and update the top block at the end of any session that changes state.**
 (`cursor/board-follow-ups-84ce`). Branch `cursor/mobile-redesign-8170`.
 PR #17. Do not merge until Alex reviews.
 
-- Below `lg`, a bottom tab bar holds Search, Leads, Pipeline, Outreach, and
-  More. More is a grouped list. Demo and signed-in sessions do not show
-  Guest / Sign in.
-- Phone Leads is a native list: large title, search field, filter sheet,
-  swipe Delete / Call / Email, Select mode, and a floating Add button.
-  Export lives in the filter sheet.
-- The phone lead card uses Contacts-style actions, grouped fields, and
-  bottom sheets for Stage and Reached via. Notes is a timeline with a
-  sticky composer.
-- Phone Pipeline uses one scrolling stage row. Empty stages show an icon
-  and one line. Long-press opens Move to stage.
+- Below `lg`, the large-title row holds the view title, a compact board
+  chip, and the lead-search icon. There is no separate top bar. A bottom
+  tab bar holds Search, Leads, Pipeline, Outreach, and More.
+- Phone Leads is a native list: search field, filter sheet, swipe
+  Delete / Call / Email, Select mode, and a floating Add button.
+- The phone lead card uses a 24px company name, type and stage under it,
+  Contacts-style actions, grouped fields, and bottom sheets.
+- Phone Pipeline uses one scrolling stage row with an edge fade. Cards
+  are full-width rows. Long-press opens Move to stage.
 - Phone Outreach shows the queue as a list. A row opens a full-screen
   composer with Skip and Send.
+- Dashboard hides open/click rows until tracking exists. Theme lives on
+  the More sheet.
 - Desktop sidebar, table, kanban, and drawer chrome are unchanged.
 - Brand colors stay ink / aurora / amber. Page titles have no subtitles.
   Errors stay toasts.

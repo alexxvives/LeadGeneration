@@ -69,12 +69,9 @@ export default async function SettingsPage() {
     activeSend?.easyEmailProvider ?? ws?.easyEmailProvider ?? "resend";
 
   return (
-    <main className="studio-root relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-4 pb-4 pt-3 sm:px-5 sm:pt-8">
-      <div className="mb-3 flex min-w-0 items-center justify-between gap-3 lg:mb-0">
-        <h1
-          data-phone-large-title=""
-          className="font-display text-2xl font-semibold tracking-tight lg:text-[2rem]"
-        >
+    <main className="studio-root relative mx-auto h-full min-w-0 max-w-7xl overflow-x-hidden overflow-y-auto px-4 pb-4 pt-2 sm:px-5 sm:pt-8">
+      <div className="mb-3 hidden min-w-0 items-center justify-between gap-3 lg:mb-0 lg:flex">
+        <h1 className="hidden font-display text-2xl font-semibold tracking-tight lg:block lg:text-[2rem]">
           Settings
         </h1>
         <div className="hidden lg:block">

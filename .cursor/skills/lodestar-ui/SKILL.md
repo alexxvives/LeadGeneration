@@ -97,8 +97,8 @@ token becomes the page color in light mode).
 - **`lg+` (1024px):** expandable left sidebar with labels. Studio main is
   capped at `max-w-[1600px]` and centered. Cap forms (`max-w-5xl`), not
   kanban/tables.
-- **Below `lg`:** no in-flow rail. Top bar (view name, board pill, search)
-  + bottom tab bar (Search, Leads, Pipeline, Outreach, More). More opens a
+- **Below `lg`:** no in-flow rail. Large-title row (view name, board chip,
+  search) + bottom tab bar (Search, Leads, Pipeline, Outreach, More). More opens a
   labeled sheet with the remaining destinations, board picker, Settings,
   and the account card. Sign out is the logout icon on the profile card
   (same as desktop). Sheet: `role="dialog"`, focus trap, Escape / backdrop
@@ -107,8 +107,8 @@ token becomes the page color in light mode).
   — not a header UsageBar. Demo/unmetered stays quiet.
   Studio page titles have no subtitle under them. Board lock is `BoardLiveChip`: compact
   pill beside the desktop title; below `lg` a pulsating dot next to the
-  phone top-bar title (tap for who + Take). Search lives in the phone top
-  bar; the active board pill sits in the same top bar and in the collapsed
+  phone title (tap for who + Take). Search lives on the phone title row;
+  the active board chip sits on the same title row and in the collapsed
   desktop rail.
   Add collaborator / Create board / Add lead / Export Excel sit on the title
   row (desktop) or a `self-start` phone action — not a second toolbar that

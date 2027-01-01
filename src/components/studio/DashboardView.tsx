@@ -211,60 +211,58 @@ function DashboardLoaded({
         />
       </div>
 
-      <div className="studio-surface divide-y divide-stroke lg:hidden">
-        <MetricRow
-          label="Opened"
-          value={data.trackingAvailable ? (data.opened ?? 0) : "—"}
-          title={
-            data.trackingAvailable
-              ? "Sends with at least one open"
-              : "Opens are tracked on Maileroo boards only"
-          }
-        />
-        <MetricRow
-          label="Open rate"
-          value={data.trackingAvailable ? formatRate(data.openRate) : "—"}
-          title={
-            data.trackingAvailable
-              ? openRateHint(data.openRateBasis)
-              : "Opens are tracked on Maileroo boards only"
-          }
-        />
-        <MetricRow
-          label="Clicked"
-          value={data.trackingAvailable ? (data.clicked ?? 0) : "—"}
-          title={
-            data.trackingAvailable
-              ? "Sends with at least one click"
-              : "Clicks are tracked on Maileroo boards only"
-          }
-        />
-        <MetricRow
-          label="Click rate"
-          value={data.trackingAvailable ? formatRate(data.clickRate) : "—"}
-          title={
-            data.trackingAvailable
-              ? clickRateHint(data.openRateBasis)
-              : "Clicks are tracked on Maileroo boards only"
-          }
-        />
-        <MetricRow label="Delivered" value={data.delivered ?? 0} title="Delivery webhooks" />
-        <MetricRow
-          label="Bounced"
-          value={data.bounced ?? 0}
-          title="Includes SMTP reason on the lead"
-        />
-        <MetricRow
-          label="Deferred"
-          value={data.deferred ?? 0}
-          title="Delayed, not yet delivered"
-        />
-        <MetricRow label="Complaints" value={data.complained ?? 0} title="Spam complaints" />
-        <MetricRow
-          label="Delivery rate"
-          value={formatRate(data.deliveryRate)}
-          title="Delivered ÷ sent"
-        />
+      <div className="space-y-3 lg:hidden">
+        {data.trackingAvailable ? (
+          <div className="studio-surface divide-y divide-stroke">
+            <MetricRow
+              label="Opened"
+              value={data.opened ?? 0}
+              title="Sends with at least one open"
+            />
+            <MetricRow
+              label="Open rate"
+              value={formatRate(data.openRate)}
+              title={openRateHint(data.openRateBasis)}
+            />
+            <MetricRow
+              label="Clicked"
+              value={data.clicked ?? 0}
+              title="Sends with at least one click"
+            />
+            <MetricRow
+              label="Click rate"
+              value={formatRate(data.clickRate)}
+              title={clickRateHint(data.openRateBasis)}
+            />
+          </div>
+        ) : (
+          <div className="studio-surface px-4 py-4">
+            <p className="text-sm leading-relaxed text-mist-300">
+              Open and click stats appear after your first tracked send.
+            </p>
+          </div>
+        )}
+        {data.sentCount > 0 ? (
+          <div className="studio-surface divide-y divide-stroke">
+            <MetricRow label="Delivered" value={data.delivered ?? 0} title="Delivery webhooks" />
+            <MetricRow
+              label="Bounced"
+              value={data.bounced ?? 0}
+              title="Includes SMTP reason on the lead"
+            />
+            <MetricRow
+              label="Deferred"
+              value={data.deferred ?? 0}
+              title="Delayed, not yet delivered"
+            />
+            <MetricRow label="Complaints" value={data.complained ?? 0} title="Spam complaints" />
+            <MetricRow
+              label="Delivery rate"
+              value={formatRate(data.deliveryRate)}
+              title="Delivered ÷ sent"
+            />
+          </div>
+        ) : null}
       </div>
 
       <div className="hidden min-w-0 grid-cols-2 gap-3 lg:grid lg:grid-cols-4 lg:gap-4">

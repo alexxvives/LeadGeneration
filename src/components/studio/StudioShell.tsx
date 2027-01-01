@@ -15,6 +15,7 @@ import {
 import { XIcon } from "@/components/icons";
 import { signOut, useSession } from "next-auth/react";
 import { BrandMark } from "@/components/BrandMark";
+import { useTheme } from "@/components/ThemeProvider";
 import { AuthModal } from "@/components/AuthModal";
 import {
   GettingStartedWizard,
@@ -181,7 +182,7 @@ function StudioNavSheet({
             ),
           ).filter((el) => !el.hasAttribute("disabled"))
         : [];
-    focusables()[0]?.focus();
+    panel?.focus();
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -230,7 +231,8 @@ function StudioNavSheet({
       />
       <div
         ref={panelRef}
-        className="absolute inset-x-0 bottom-0 flex max-h-[min(44rem,94dvh)] flex-col rounded-t-2xl border-t border-stroke bg-ink-950 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl"
+        tabIndex={-1}
+        className="absolute inset-x-0 bottom-0 flex max-h-[min(44rem,94dvh)] flex-col rounded-t-2xl border-t border-stroke bg-ink-950 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl outline-none"
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-mist-500/40" aria-hidden />
         {children}
@@ -656,6 +658,7 @@ export function StudioShell({
   ];
 
   const wide = !sidebarCollapsed;
+  const { theme, toggleTheme } = useTheme();
   const viewTitle = studioViewTitle(settingsActive, displayView);
   const showBoardChrome =
     displayView !== "admin" && displayView !== "admin-users";
@@ -718,19 +721,19 @@ export function StudioShell({
     <div className="studio-root relative flex h-dvh flex-col overflow-hidden lg:flex-row">
       <div className="pointer-events-none fixed inset-0 -z-10 aurora-glow opacity-40" />
 
-      <header className="studio-phone-header sticky top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 overflow-hidden border-b border-stroke bg-ink-950/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <p className="studio-phone-title flex min-w-0 flex-1 items-center gap-1 font-display text-xl font-semibold tracking-tight text-mist-100">
+      <header className="studio-phone-header sticky top-0 z-40 flex shrink-0 flex-col overflow-visible bg-ink-950/90 px-4 pb-1 pt-[max(0.4rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+        <div className="flex min-h-11 min-w-0 items-center gap-1.5">
+          <h1 className="studio-phone-title flex min-w-0 flex-1 items-center gap-1 font-display text-[1.75rem] font-semibold leading-none tracking-tight text-mist-100">
             <span className="truncate">{viewTitle}</span>
             <span id="studio-phone-live" className="inline-flex shrink-0" />
-          </p>
+          </h1>
           {showBoardChrome ? (
             <div className="studio-phone-board min-w-0 shrink">
               <MobileBoardButton
                 boards={boards}
                 activeBoardId={activeBoardId}
                 onChange={setBoardFilter}
-                variant="bar"
+                variant="chip"
               />
             </div>
           ) : null}
@@ -1004,7 +1007,11 @@ export function StudioShell({
       >
         <div id="studio-nav-sheet" className="flex min-h-0 flex-1 flex-col">
           <div className="mb-3 flex items-center justify-between gap-2 px-1">
-            <Link href="/" onClick={closeNav} className="transition-opacity hover:opacity-80">
+            <Link
+              href="/"
+              onClick={closeNav}
+              className="rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
+            >
               <BrandMark />
             </Link>
             <button
@@ -1036,6 +1043,14 @@ export function StudioShell({
               />
             ) : null}
             <div className="overflow-hidden rounded-xl bg-ink-900/70">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-base text-mist-100 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-aurora-400/70"
+              >
+                <span className="min-w-0 flex-1">Appearance</span>
+                <span className="text-sm text-mist-500">{theme === "light" ? "Light" : "Dark"}</span>
+              </button>
               <StudioNavLink
                 href="/app/settings"
                 label="Settings"

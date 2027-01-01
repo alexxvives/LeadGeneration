@@ -91,5 +91,6 @@ Trade-offs, follow-ups, what this makes easy/hard.
 - [0055 — Per-board one-shot follow-up emails](0055-board-follow-up-emails.md)
 - [0056 — Mobile studio redesign: tab bar, wrapping chips, full-screen lead sheet](0056-mobile-studio-redesign.md) _(phone list/chip/pager patterns superseded by [0057](0057-native-phone-studio.md))_
 - [0057 — Native phone studio: lists, sheets, and swipe actions](0057-native-phone-studio.md)
+- [0058 — Phone title row holds the board chip and search](0058-phone-title-row-chrome.md)
 ### Research notes (not ADRs)
 - [Competitor features backlog (Smartlead / Instantly / Lemlist) — 2026-07](competitor-features-2026-07.md)

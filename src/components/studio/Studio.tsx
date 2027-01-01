@@ -2721,7 +2721,7 @@ export function Studio() {
 
   return (
     <BoardLockUiProvider locked={editLocked} holder={lockHolder} kind={lockKind}>
-    <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-4 pb-3 pt-3 sm:px-4 sm:pt-8 lg:px-6 lg:pb-[max(1rem,env(safe-area-inset-bottom))] lg:pt-8">
+    <main className="mx-auto flex h-full min-w-0 w-full max-w-[1600px] flex-col overflow-hidden px-4 pb-3 pt-2 sm:px-4 sm:pt-8 lg:px-6 lg:pb-[max(1rem,env(safe-area-inset-bottom))] lg:pt-8">
       <div
         className={`flex min-w-0 shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:gap-3 ${
           phoneHeader ? "mb-2 lg:mb-6" : "mb-0 lg:mb-6"
@@ -2941,12 +2941,6 @@ export function Studio() {
       {/* Dashboard */}
       {view === "dashboard" && (
         <div className="min-w-0">
-          <h1
-            data-phone-large-title=""
-            className="mb-3 font-display text-2xl font-semibold tracking-tight text-mist-100 lg:hidden"
-          >
-            Dashboard
-          </h1>
           <DashboardView
             boardFilterId={filterBoardId ?? boards[0]?.id ?? null}
             boards={boards}
@@ -2984,12 +2978,6 @@ export function Studio() {
       {/* Search view — always show the full panel */}
       {view === "board" && (
         <div className="mb-8 w-full">
-          <h1
-            data-phone-large-title=""
-            className="mb-3 font-display text-2xl font-semibold tracking-tight text-mist-100 lg:hidden"
-          >
-            Search
-          </h1>
           <SearchPanel
             onSearch={requestSearch}
             running={running}
@@ -3089,11 +3077,8 @@ export function Studio() {
             data-phone-large-title=""
             className="relative z-10 flex shrink-0 flex-col gap-3 lg:hidden"
           >
-            <div className="flex items-end justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h1 className="font-display text-2xl font-semibold tracking-tight text-mist-100">
-                  Leads
-                </h1>
                 <p className="text-sm text-mist-500">
                   <span className="tabular-nums text-mist-300">
                     {loading ||
@@ -3420,12 +3405,6 @@ export function Studio() {
       {/* Calendar — follow-ups, sends, and calls by day */}
       {view === "calendar" && (
         <div className="flex min-h-0 flex-1 flex-col pb-6">
-          <h1
-            data-phone-large-title=""
-            className="mb-3 shrink-0 font-display text-2xl font-semibold tracking-tight text-mist-100 lg:hidden"
-          >
-            Calendar
-          </h1>
           {boardError && !board?.leads.length ? (
             <LoadError what="leads" message={boardError} onRetry={retryBoard} />
           ) : leadsPending ? (

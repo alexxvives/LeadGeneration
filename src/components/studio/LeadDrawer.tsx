@@ -928,7 +928,7 @@ export function LeadDrawer(props: DrawerProps) {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden max-md:rounded-none md:rounded-xl2">
 
         {/* Header */}
-        <div className="sticky top-0 z-10 flex shrink-0 flex-col gap-3 border-b border-white/5 bg-ink-900/90 p-4 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xl md:flex-row md:items-start md:justify-between md:gap-3 md:p-6 md:pt-6">
+        <div className="sticky top-0 z-10 flex shrink-0 flex-col gap-2 bg-ink-900/90 p-4 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xl max-md:border-b-0 md:flex-row md:items-start md:justify-between md:gap-3 md:border-b md:border-white/5 md:p-6 md:pt-6">
           <div className="flex items-center justify-between gap-2 md:hidden">
             <button
               type="button"
@@ -1045,7 +1045,7 @@ export function LeadDrawer(props: DrawerProps) {
                   }}
                   aria-label="Company name"
                   onAnimationEnd={() => setCompanyShaking(false)}
-                  className={`min-h-11 w-full min-w-0 rounded-md py-1 font-display text-2xl font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 ${
+                  className={`min-h-11 w-full min-w-0 rounded-md py-1 font-display text-2xl font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70 max-md:min-h-0 max-md:py-0 max-md:text-[1.5rem] max-md:leading-tight ${
                     companyInvalid
                       ? `bg-ink-950/40 text-mist-100 ${
                           companyShaking ? "animate-field-shake" : ""
@@ -1075,6 +1075,14 @@ export function LeadDrawer(props: DrawerProps) {
                         </li>
                       ))}
                     </ul>
+                  </div>
+                ) : null}
+                {mode === "info" ? (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 md:hidden">
+                    {lead.companyType?.trim() ? (
+                      <span className="text-sm text-mist-400">{lead.companyType}</span>
+                    ) : null}
+                    <CrmStagePill stage={crmStage} />
                   </div>
                 ) : null}
               </div>
@@ -1159,12 +1167,6 @@ export function LeadDrawer(props: DrawerProps) {
           {mode === "info" ? (
             <>
           <div className="shrink-0 px-4 pb-3 md:hidden">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              {lead.companyType?.trim() ? (
-                <span className="text-sm text-mist-400">{lead.companyType}</span>
-              ) : null}
-              <CrmStagePill stage={crmStage} />
-            </div>
             <div className="grid grid-cols-4 gap-2">
               {(
                 [

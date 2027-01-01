@@ -560,15 +560,10 @@ export function OutreachView({
             />
           ) : null}
         </div>
-        <div data-phone-large-title="" className={`flex items-end justify-between gap-2 lg:hidden ${phoneComposer ? "hidden" : ""}`}>
-          <div>
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-mist-100">
-              Outreach
-            </h1>
-            <p className="text-sm text-mist-500">
-              <span className="tabular-nums text-mist-300">{rows.length}</span> in queue
-            </p>
-          </div>
+        <div className={`flex items-center justify-between gap-2 lg:hidden ${phoneComposer ? "hidden" : ""}`}>
+          <p className="text-sm text-mist-500">
+            <span className="tabular-nums text-mist-300">{rows.length}</span> in queue
+          </p>
           <button
             type="button"
             onClick={() => setPhoneFilterOpen(true)}

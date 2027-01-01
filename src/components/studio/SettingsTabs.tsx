@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ThemeToggle } from "@/components/ThemeToggle";
 
 export type SettingsTabId = "pitch" | "sending" | "team" | "keys";
 
@@ -57,11 +56,11 @@ export function SettingsTabs({
 
   return (
     <div className="mt-3 min-w-0 lg:mt-6">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="min-w-0">
         <div
           role="tablist"
           aria-label="Settings sections"
-          className="flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto rounded-xl border border-stroke bg-ink-900/60 p-1 [scrollbar-width:none]"
+          className="flex min-w-0 flex-nowrap gap-1 overflow-x-auto rounded-xl border border-stroke bg-ink-900/60 p-1 [scrollbar-width:none]"
         >
           {TABS.map((item) => {
             const selected = tab === item.id;
@@ -86,9 +85,6 @@ export function SettingsTabs({
               </button>
             );
           })}
-        </div>
-        <div className="shrink-0 lg:hidden">
-          <ThemeToggle />
         </div>
       </div>
 

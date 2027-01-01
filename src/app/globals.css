@@ -490,18 +490,19 @@ html[data-theme="light"] {
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  .studio-root:has([data-phone-large-title]) .studio-phone-title > span:first-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
+  .pipeline-stage-strip {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 1.5rem,
+      #000 calc(100% - 2.5rem),
+      transparent
+    );
   }
-  .studio-root:has([data-phone-large-title]) .studio-phone-title {
-    flex: 0 0 auto;
-  }
-  .studio-root:has([data-phone-large-title]) .studio-phone-board {
-    margin-right: auto;
+
+  /* Tap focus must not paint the UA rectangle; keyboard focus stays visible. */
+  :focus:not(:focus-visible) {
+    outline: none;
   }
 
   /* Next.js dev badge sits on the phone UI. Keep it out of the studio. */
@@ -519,7 +520,7 @@ html[data-theme="light"] {
     }
   }
 
-  /* Expanded lead search takes the phone header; title and board would overflow. */
+  /* Expanded lead search takes the title row; title and board would overflow. */
   .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) .studio-phone-title,
   .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) .studio-phone-board {
     display: none;
@@ -528,7 +529,6 @@ html[data-theme="light"] {
     flex: 1 1 auto;
     min-width: 0;
   }
-  /* Results hang below the 56px header; overflow:hidden would clip them. */
   .studio-phone-header:has(#studio-phone-search [data-testid="lead-search-input"]) {
     overflow: visible;
   }

@@ -243,7 +243,7 @@ export function CollapsibleLeadSearch({
       aria-label="Search leads"
       aria-expanded={open}
       onClick={() => setOpen(true)}
-      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 text-mist-100 transition-colors hover:border-white/20"
+      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-mist-100 outline-none transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-aurora-400/70"
     >
       <SearchIcon className="h-4 w-4" />
     </button>

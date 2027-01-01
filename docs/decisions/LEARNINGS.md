@@ -4,6 +4,15 @@ Append dated entries. Newest at top. Keep each entry short and factual.
 
 ---
 
+### 2027-01-01 — Phone board chrome belongs on the large-title row
+- A 56px bar above every large title wasted a row on 390×844. The title
+  row now holds the view name, a compact board chip, and search.
+- Opening a sheet focused the first control, so the More logo and stage
+  close button painted the UA rectangle. Sheets focus the dialog panel;
+  outlines stay on `:focus-visible`.
+- Untracked dashboard metrics rendered as a column of dashes. Phone
+  hides those rows and shows one empty card until the first tracked send.
+
 ### 2027-01-01 — Phone lead fields must shrink or the open icon clips
 - A long website URL set the grouped field row to its min-content width.
   The section stayed 358px and `overflow: hidden` clipped the 44px open icon

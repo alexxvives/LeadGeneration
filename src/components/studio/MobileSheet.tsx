@@ -22,11 +22,7 @@ export function MobileSheet({
   useEffect(() => {
     if (!open) return;
     prevFocus.current = document.activeElement as HTMLElement | null;
-    const panel = panelRef.current;
-    const first = panel?.querySelector<HTMLElement>(
-      "button, [href], input, select, textarea",
-    );
-    first?.focus();
+    panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -55,7 +51,8 @@ export function MobileSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="absolute inset-x-0 bottom-0 flex max-h-[min(40rem,88dvh)] flex-col rounded-t-2xl border-t border-stroke bg-ink-900 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+        tabIndex={-1}
+        className="absolute inset-x-0 bottom-0 flex max-h-[min(40rem,88dvh)] flex-col rounded-t-2xl border-t border-stroke bg-ink-900 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl outline-none"
       >
         <div className="flex shrink-0 flex-col items-center px-4 pt-2">
           <span className="mb-2 h-1 w-9 rounded-full bg-white/20" aria-hidden />
@@ -66,7 +63,7 @@ export function MobileSheet({
             <button
               type="button"
               onClick={onClose}
-              className="studio-icon-btn text-mist-400"
+              className="studio-icon-btn text-mist-400 outline-none focus-visible:ring-2 focus-visible:ring-aurora-400/70"
               aria-label="Close"
             >
               <XIcon className="h-5 w-5" />

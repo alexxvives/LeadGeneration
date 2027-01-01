@@ -59,9 +59,10 @@ Search  →  Enrich  →  Draft  →  Send
 - **`/app` Studio** — the core app (behind login when auth is enforced). Nav
   destinations: **Dashboard · Search · Leads · Pipeline · Conversations · Outreach · Tasks · Calendar · Collaborators · Boards · Runs**.
   At **`lg+`** these live in the left sidebar; the board filter sits above the
-  account card. **Below `lg`** the sidebar is hidden — a top bar shows the
-  view name, board pill, and search, and a bottom tab bar holds Search,
-  Leads, Pipeline, Outreach, and More (ADR 0056 / 0057). More opens the remaining
+  account card. **Below `lg`** the sidebar is hidden — the large-title row
+  shows the view name, a compact board chip, and search, and a bottom tab
+  bar holds Search, Leads, Pipeline, Outreach, and More (ADR 0056 / 0057 / 0058).
+  More opens the remaining
   destinations plus Settings and the account card (logout icon on that
   card, same as `lg+`). Settings follows the board
   selected in the sidebar (pitch, From/keys, mailbox pool, Test Send).
@@ -235,8 +236,8 @@ Search  →  Enrich  →  Draft  →  Send
     holds the board, the tick stays on screen but is disabled; hover explains they
     must **Take control**. Desktop shows a compact **Live · name · Take**
     pill beside the title. Below `lg` a pulsating dot sits next to the
-    phone top-bar title (tap to see who and take control). Search is the
-    top-bar icon; the active board pill sits in the same top bar.
+    phone title (tap to see who and take control). Search is the
+    title-row icon; the active board chip sits on the same title row.
     Day cells use that same split on phone and desktop: text for notes and
     tasks, icon plus count for the rest.
     The lead drawer

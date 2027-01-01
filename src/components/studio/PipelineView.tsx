@@ -263,11 +263,13 @@ export function PipelineFocusToggle({
   onChange,
   className = "",
   showContacted = false,
+  compact = false,
 }: {
   value: PipelineFocus;
   onChange: (next: PipelineFocus) => void;
   className?: string;
   showContacted?: boolean;
+  compact?: boolean;
 }) {
   const options: Array<[PipelineFocus, string]> = [
     ["stages", "Stages"],
@@ -288,7 +290,11 @@ export function PipelineFocusToggle({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(id)}
-            className={`inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium transition-colors md:min-h-0 md:py-1 md:text-xs ${
+            className={`inline-flex items-center rounded-full font-medium transition-colors ${
+              compact
+                ? "min-h-11 px-2.5 text-xs"
+                : "min-h-11 px-3 text-sm md:min-h-0 md:py-1 md:text-xs"
+            } ${
               on
                 ? "bg-aurora-400 text-on-accent"
                 : "text-mist-300 hover:text-mist-100"
@@ -522,6 +528,22 @@ export function PipelineView({
       : focus === "contacted"
         ? narrowContactedLeads.length
         : narrowCount;
+  const stageTabsRef = useRef<HTMLDivElement>(null);
+  const activeStageKey =
+    focus === "contacted"
+      ? narrowContacted
+      : focus === "conversation"
+        ? narrowBucket
+        : narrowStage;
+
+  useEffect(() => {
+    const root = stageTabsRef.current;
+    if (!root) return;
+    const active = root.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!active) return;
+    const left = active.offsetLeft - (root.clientWidth - active.offsetWidth) / 2;
+    root.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+  }, [activeStageKey, focus]);
 
   return (
     <PipelineCardActions.Provider
@@ -538,23 +560,19 @@ export function PipelineView({
         onDragEnd={handleDragEnd}
       >
       <>
-      <div data-phone-large-title="" className="flex shrink-0 items-end justify-between gap-2 lg:hidden">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-mist-100">
-            Pipeline
-          </h1>
-          <p className="text-sm text-mist-500">
-            <span className="tabular-nums text-mist-300">{headCount}</span>{" "}
-            {focus === "conversation"
-              ? `conversation${headCount === 1 ? "" : "s"}`
-              : `lead${headCount === 1 ? "" : "s"}`}
-          </p>
-        </div>
+      <div className="flex shrink-0 items-center justify-between gap-2 lg:hidden">
+        <p className="text-sm text-mist-500">
+          <span className="tabular-nums text-mist-300">{headCount}</span>{" "}
+          {focus === "conversation"
+            ? `conversation${headCount === 1 ? "" : "s"}`
+            : `lead${headCount === 1 ? "" : "s"}`}
+        </p>
         {onFocusChange ? (
           <PipelineFocusToggle
             value={focus}
             onChange={onFocusChange}
             showContacted={showContacted}
+            compact
           />
         ) : null}
       </div>
@@ -568,9 +586,10 @@ export function PipelineView({
           : " · drag to change stage"}
       </p>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:hidden">
         <div
-          className="flex shrink-0 flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none]"
+          ref={stageTabsRef}
+          className="pipeline-stage-strip -mx-4 flex shrink-0 flex-nowrap gap-2 overflow-x-auto px-4 pb-1 pr-8 [scrollbar-width:none]"
           role="tablist"
           aria-label={
             focus === "conversation"
@@ -735,9 +754,11 @@ export function PipelineView({
           ) : (
             <VirtualColumnList
               items={mobileLeads}
-              estimateSize={148}
-              padding={12}
-              gap={8}
+              estimateSize={72}
+              padding={0}
+              gap={0}
+              itemClassName=""
+              className="-mx-4"
               renderItem={(l) => (
                 <PhonePipelineCard
                   lead={l}
@@ -1190,10 +1211,12 @@ function PipelineCardFace({
   lead,
   onOpen,
   className = "",
+  phone = false,
 }: {
   lead: LeadWithOutreach;
   onOpen: (id: string) => void;
   className?: string;
+  phone?: boolean;
 }) {
   const { tasksByLeadId } = usePipelineCardActions();
   const { waitingOnUs, replied } =
@@ -1208,15 +1231,23 @@ function PipelineCardFace({
     <div
       onClick={() => onOpen(lead.id)}
       data-testid="pipeline-lead-card"
-      className={`group relative flex h-auto min-h-11 cursor-pointer items-start gap-1 rounded-xl px-3 py-3 transition-all lg:py-2.5 ${
-        replied
-          ? "border border-sky-400/50 bg-sky-400/10 shadow-[0_0_0_1px_rgba(56,189,248,0.25)] ring-1 ring-sky-400/30 hover:bg-sky-400/15"
-          : "border border-white/5 bg-ink-900/60 hover:bg-white/[0.03]"
+      className={`group relative flex h-auto min-h-11 cursor-pointer items-start gap-1 transition-all ${
+        phone
+          ? `min-h-[4.5rem] border-b border-stroke px-4 py-3 ${
+              replied ? "bg-sky-400/10" : "bg-transparent active:bg-white/[0.04]"
+            }`
+          : `rounded-xl px-3 py-3 lg:py-2.5 ${
+              replied
+                ? "border border-sky-400/50 bg-sky-400/10 shadow-[0_0_0_1px_rgba(56,189,248,0.25)] ring-1 ring-sky-400/30 hover:bg-sky-400/15"
+                : "border border-white/5 bg-ink-900/60 hover:bg-white/[0.03]"
+            }`
       } ${className}`}
     >
       {lead.unseenNote ? (
         <span
-          className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-ink-950"
+          className={`absolute h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-ink-950 ${
+            phone ? "right-4 top-3" : "-right-1 -top-1"
+          }`}
           title="Unseen note"
           aria-label="Unseen note"
           data-testid="pipeline-unseen-note"
@@ -1403,7 +1434,7 @@ function PhonePipelineCard({
         held.current = false;
       }}
     >
-      <PipelineCardFace lead={lead} onOpen={onOpen} />
+      <PipelineCardFace lead={lead} onOpen={onOpen} phone />
     </div>
   );
 }
